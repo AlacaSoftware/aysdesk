@@ -145,8 +145,8 @@ export const HeroVisual: React.FC<HeroVisualProps> = ({
           <rect x="16" y="24" width="768" height="552" rx="16" fill="var(--bg)" stroke="var(--border)" strokeWidth="2" />
 
           {/* Üstte kulaklık ikonu ve "Oturum sohbeti" balonu */}
-          <g transform="translate(310, 46)">
-            <rect x="0" y="0" width="222" height="52" rx="12" fill="#eff4ff" stroke="var(--accent)" strokeWidth="2" />
+          <g transform="translate(296, 46)">
+            <rect x="0" y="0" width="256" height="52" rx="12" fill="#eff4ff" stroke="var(--accent)" strokeWidth="2" />
             {/* Basit tek renk kulaklık çizimi */}
             <path d="M 22 30 A 11 11 0 0 1 44 30" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
             <rect x="18" y="28" width="6" height="11" rx="2" fill="none" stroke="var(--accent)" strokeWidth="2" />
@@ -397,14 +397,14 @@ export const HeroVisual: React.FC<HeroVisualProps> = ({
 
           {/* Altta "FirmaAdiniz.exe" dosya kartı */}
           <line x1="590" y1="354" x2="590" y2="432" stroke="var(--accent)" strokeWidth="2" strokeDasharray="5 5" />
-          <rect x="264" y="432" width="368" height="96" rx="12" fill="var(--bg-alt)" stroke="#1e293b" strokeWidth="2" />
+          <rect x="210" y="432" width="460" height="96" rx="12" fill="var(--bg-alt)" stroke="#1e293b" strokeWidth="2" />
           {/* Düz dosya ikonu */}
-          <path d="M 294 454 L 324 454 L 336 466 L 336 508 L 294 508 Z" fill="var(--bg)" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
-          <polyline points="324,454 324,466 336,466" fill="none" stroke="var(--accent)" strokeWidth="2" />
-          <text x="356" y="476" fill="var(--text)" fontSize="16" fontWeight="700" fontFamily="var(--font-mono)">
+          <path d="M 240 454 L 270 454 L 282 466 L 282 508 L 240 508 Z" fill="var(--bg)" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+          <polyline points="270,454 270,466 282,466" fill="none" stroke="var(--accent)" strokeWidth="2" />
+          <text x="302" y="476" fill="var(--text)" fontSize="16" fontWeight="700" fontFamily="var(--font-mono)">
             FirmaAdiniz.exe
           </text>
-          <text x="356" y="500" fill="var(--text-muted)" fontSize="13" fontFamily="var(--font-sans)">
+          <text x="302" y="500" fill="var(--text-muted)" fontSize="13" fontFamily="var(--font-sans)">
             Logo, sunucu adresi ve IP kuralları gömülü tek paket
           </text>
         </svg>

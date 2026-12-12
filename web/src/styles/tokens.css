@@ -110,6 +110,7 @@
 }
 
 /* Koyu Tema (Aynı düz kurumsal dil, glow yok, aynı --accent) */
+html[data-ds-theme='dark'],
 .ds-root[data-ds-theme='dark'] {
   --bg: #111418;
   --bg-alt: #191d23;
@@ -131,6 +132,12 @@
 
   --success: #22c55e;
   --danger: #f87171;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {

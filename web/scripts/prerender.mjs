@@ -36,6 +36,8 @@ function escapeHtmlText(value) {
 
 const baseHtml = fs.readFileSync(baseHtmlPath, 'utf8');
 const routes = JSON.parse(fs.readFileSync(routesPath, 'utf8'));
+const faqPath = path.join(webRoot, 'src/data/faqData.json');
+const faqItems = fs.existsSync(faqPath) ? JSON.parse(fs.readFileSync(faqPath, 'utf8')) : [];
 const appVersion = readSingleSourceVersion();
 
 for (const r of routes) {
@@ -80,6 +82,22 @@ for (const r of routes) {
       `<meta\n      name="twitter:description"\n      content="${descAttr}"\n    />`,
     )
     .replace(/"softwareVersion"\s*:\s*"[^"]*"/, `"softwareVersion": "${escapeHtmlAttr(appVersion)}"`);
+
+  if (r.path === '/faq' && faqItems.length > 0) {
+    const faqJsonLd = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqItems.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      })),
+    });
+    html = html.replace(
+      /<\/head>/i,
+      `    <script id="aysdesk-faq-jsonld" type="application/ld+json">${faqJsonLd}</script>\n  </head>`,
+    );
+  }
 
   if (r.path === '/') {
     fs.writeFileSync(baseHtmlPath, html, 'utf8');

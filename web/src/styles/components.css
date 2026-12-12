@@ -1716,3 +1716,9 @@
   flex-direction: column;
   gap: 10px;
 }
+
+/* Nötr Rota Yükleme Alanı (Suspense fallback: başka sayfa içeriği asla görünmez) */
+.ds-route-placeholder {
+  min-height: 70vh;
+  background-color: var(--bg);
+}

@@ -16,6 +16,7 @@ import {
   Terminal,
   Zap,
 } from 'lucide-react';
+import { FEATURED_HOME_FAQS } from '../data/faqData';
 import {
   Badge,
   Button,
@@ -28,7 +29,6 @@ import {
   ScreenshotFrame,
   ScreenshotPlaceholder,
   StickyMobileCta,
-  type FaqEntry,
 } from './ui';
 
 interface LandingPageProps {
@@ -180,45 +180,6 @@ const SECURITY_BULLETS = [
   'Sunucuda saklanan cihaz parolaları ve kurulum linkleri AES-256-GCM ile korunur.',
   'Pro konsolunda sahip, yönetici (admin) ve kullanıcı (agent) rol yetkileri ayrılır.',
   'CIDR IP beyaz listesi ve yalnızca yerel ağ (LAN-Only) modu doğrudan sunucuda uygulanır.',
-];
-
-// TODO: Gerçek müşteri ticari lisans veya kurumsal SLA detayları netleştiğinde "Ücretsiz mi?" ve "Destek" cevapları güncellenecek.
-const HOME_FAQS: FaqEntry[] = [
-  {
-    question: 'Kurulum gerekiyor mu?',
-    answer:
-      'Hayır. Standart AysDesk ve AysDesk Professional Windows bilgisayarlarda tek yürütülebilir (.exe) dosya olarak kurulum gerektirmeden çalışır. Kilit ekranı (Ctrl+Alt+Del) yönetimi gerektiğinde isteğe bağlı Windows sistem servisi etkinleştirilebilir.',
-  },
-  {
-    question: 'Ücretsiz mi?',
-    answer:
-      'AysDesk açık kaynaklı olarak geliştirilmektedir ve bireysel standart uzak masaüstü bağlantıları için ücretsiz kullanılabilir.',
-  },
-  {
-    question: 'Verilerim nereden geçiyor?',
-    answer:
-      'Oturum sinyalleşmesi AysDesk sunucusu üzerinden kurulur; canlı görüntü ve kontrol akışı WebRTC (DTLS) ile şifrelenir. Sunucu üzerinde kayıtlı cihaz parolaları AES-256-GCM ile saklanır.',
-  },
-  {
-    question: 'Kendi sunucuma kurabilir miyim?',
-    answer:
-      'Evet. AysDesk Server bileşenini Docker Compose ile Linux sunucunuza veya aysdesk-server.exe ile Windows Server ortamınıza kurarak tüm trafiği kendi altyapınızda barındırabilirsiniz.',
-  },
-  {
-    question: 'Hangi işletim sistemleri destekleniyor?',
-    answer:
-      'Masaüstü istemcisi Windows 10 ve Windows 11 (64-bit) sistemlerde çalışır. Web’den Bağlan arayüzü güncel tarayıcılardan erişilebilir; sunucu tarafı Linux Docker ve Windows Server destekler.',
-  },
-  {
-    question: 'Kendi markamla dağıtabilir miyim?',
-    answer:
-      'Evet. Özel Marka Oluşturucu sayfasından firma adınızı, logonuzu, vurgu renginizi ve sunucu adresinizi belirleyip doğrudan kurumunuza özel Windows EXE dosyasını indirebilirsiniz.',
-  },
-  {
-    question: 'Destek nasıl alırım?',
-    answer:
-      'Alaca Yazılım ve AYS Yazılım kurumsal destek hattı olan +90 216 354 6400 numarasından bize ulaşabilir veya Kullanım Kılavuzu ile Sunucu Kurulum PDF dokümanlarını inceleyebilirsiniz.',
-  },
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
@@ -881,8 +842,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 8. SSS (Beyaz Zemin) */}
-      <section id="sss" className="ds-band-white">
+      {/* 8. SSS ÖZET (Beyaz Zemin — 5 öne çıkan soru + /faq bağlantısı) */}
+      <section className="ds-band-white">
         <div className="ds-container">
           <Reveal>
             <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
@@ -890,7 +851,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               <h2 className="ds-marketing-h2">Merak edilenler</h2>
             </div>
             <div style={{ maxWidth: '840px' }}>
-              <FaqAccordion items={HOME_FAQS} idPrefix="home-faq" />
+              <FaqAccordion
+                items={FEATURED_HOME_FAQS.map((f) => ({ question: f.question, answer: f.answer }))}
+                idPrefix="home-faq"
+              />
+              <div style={{ marginTop: 'var(--space-24)' }}>
+                <InlineLink href="/faq" onClick={go('/faq')}>
+                  Tüm soruları gör
+                </InlineLink>
+              </div>
             </div>
           </Reveal>
         </div>

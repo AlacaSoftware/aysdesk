@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
     <link rel="icon" href="/favicon.ico" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('aysdesk_theme_pref');
+          var theme = saved === 'dark' ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-ds-theme', theme);
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+        } catch (e) {
+          document.documentElement.setAttribute('data-ds-theme', 'light');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -55,7 +67,7 @@
         "downloadUrl": "https://aysdesk.com/api/download/standard",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Windows 10, Windows 11, Web",
-        "softwareVersion": "2.2.17",
+        "softwareVersion": "2.2.20",
         "inLanguage": "tr",
         "description": "Alaca Yazılım tarafından geliştirilen WebRTC (DTLS) destekli şifreli, kurulumsuz ve self-hostable uzak masaüstü uygulaması.",
         "offers": {

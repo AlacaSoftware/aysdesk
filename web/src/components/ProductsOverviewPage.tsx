@@ -286,7 +286,7 @@ export const ProductsOverviewPage: React.FC<ProductsOverviewPageProps> = ({ onNa
               </p>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-16)' }}>
-              <Button variant="inverse" mobileFullWidth onClick={() => onNavigate('/#kurumsal')}>
+              <Button variant="inverse" mobileFullWidth onClick={() => onNavigate('/contact')}>
                 İletişime geç
               </Button>
               <InlineLink href="/downloads" onClick={go('/downloads')} inverse>

@@ -8,12 +8,14 @@ export interface SiteFooterProps {
   themePreference: ThemePreference;
   onThemeChange: (next: ThemePreference) => void;
   onNavigate?: (path: string) => void;
+  onPrefetch?: (path: string) => void;
 }
 
 export const SiteFooter: React.FC<SiteFooterProps> = ({
   themePreference,
   onThemeChange,
   onNavigate,
+  onPrefetch,
 }) => {
   const [openMobileCol, setOpenMobileCol] = useState<number | null>(null);
 
@@ -44,8 +46,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
           href: '/docs/aysdesk-sunucu-kurulum.pdf',
           download: true,
         },
-        { label: 'Docker ve Server dokümanı', href: '/server#hizli-kurulum' },
-        { label: 'Sık Sorulan Sorular', href: '/#sss' },
+        { label: 'Sunucu dokümanı', href: '/server' },
+        { label: 'Sık Sorulan Sorular', href: '/faq' },
       ],
     },
     {
@@ -59,9 +61,10 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
     {
       title: 'Kurumsal',
       links: [
+        { label: 'Hakkımızda', href: '/about' },
+        { label: 'İletişim', href: '/contact' },
         { label: 'Alaca Yazılım', href: 'https://alacayazilim.com.tr', external: true },
         { label: 'AYS Yazılım', href: 'https://www.aysyazilim.com/', external: true },
-        { label: 'İletişim', href: '/#kurumsal' },
         { label: '+90 216 354 6400', href: 'tel:+902163546400', externalLinkNoIcon: true },
       ],
     },
@@ -150,6 +153,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                       ) : (
                         <a
                           href={item.href}
+                          onMouseEnter={() => onPrefetch?.(item.href)}
+                          onFocus={() => onPrefetch?.(item.href)}
                           onClick={(e) => handleInternal(e, item.href)}
                           className="ds-footer-link"
                         >

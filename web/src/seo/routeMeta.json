@@ -56,10 +56,31 @@
     "robots": "index, follow"
   },
   {
+    "key": "faq",
+    "path": "/faq",
+    "title": "Sık Sorulan Sorular — AysDesk | Alaca Yazılım",
+    "description": "AysDesk kurulum, WebRTC (DTLS) şifreleme, kendi sunucunuzda barındırma ve kurumsal destek hakkında sık sorulan sorular.",
+    "robots": "index, follow"
+  },
+  {
     "key": "guide",
     "path": "/guide",
     "title": "Kullanım Kılavuzu — AysDesk | Alaca Yazılım",
     "description": "AysDesk 9 haneli adres paylaşımı, şifreli erişim ve oturum kontrolü adımları.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "about",
+    "path": "/about",
+    "title": "Hakkımızda — Alaca Yazılım & AYS Yazılım | AysDesk",
+    "description": "AysDesk uzak masaüstü platformunu geliştiren Alaca Yazılım ve AYS Yazılım Mühendisliği hakkında.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "contact",
+    "path": "/contact",
+    "title": "İletişim — AysDesk | Alaca Yazılım",
+    "description": "AysDesk kurumsal destek, sunucu kurulumu ve ekip hesabı talepleri için telefon ve iletişim kanalları.",
     "robots": "index, follow"
   },
   {

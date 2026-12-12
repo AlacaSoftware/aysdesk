@@ -18,6 +18,7 @@ export interface NavItem {
 export interface SiteHeaderProps {
   currentPath?: string;
   onNavigate?: (path: string) => void;
+  onPrefetch?: (path: string) => void;
   navItems?: NavItem[];
   ctaVariant?: 'primary' | 'secondary';
 }
@@ -34,23 +35,25 @@ const RESOURCES_LINKS = [
     download: true,
   },
   {
-    label: 'Docker ve Server Dokümanı',
-    href: '/server#hizli-kurulum',
+    label: 'Sunucu Dokümanı',
+    href: '/server',
     external: false,
     download: false,
   },
-  { label: 'Sık Sorulan Sorular', href: '/#sss', external: false, download: false },
+  { label: 'Sık Sorulan Sorular', href: '/faq', external: false, download: false },
 ];
 
 const CORPORATE_LINKS = [
+  { label: 'Hakkımızda', href: '/about', external: false },
+  { label: 'İletişim', href: '/contact', external: false },
   { label: 'Alaca Yazılım', href: 'https://alacayazilim.com.tr', external: true },
   { label: 'AYS Yazılım', href: 'https://www.aysyazilim.com/', external: true },
-  { label: 'İletişim (+90 216 354 6400)', href: '/#kurumsal', external: false },
 ];
 
 export const SiteHeader: React.FC<SiteHeaderProps> = ({
   currentPath = '',
   onNavigate,
+  onPrefetch,
   ctaVariant = 'primary',
 }) => {
   const [openMenu, setOpenMenu] = useState<DesktopMenuKey>(null);
@@ -73,7 +76,12 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   );
   const isDownloadsActive = currentPath === '/downloads';
   const isConnectActive = currentPath === '/connect';
-  const isResourcesActive = currentPath === '/guide';
+  const isResourcesActive = ['/guide', '/faq'].includes(currentPath);
+  const isCorporateActive = ['/about', '/contact'].includes(currentPath);
+
+  const prefetch = (path: string) => {
+    if (onPrefetch) onPrefetch(path);
+  };
 
   const cancelHoverClose = () => {
     if (hoverCloseTimerRef.current !== null) {
@@ -195,6 +203,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               <a
                 href="/products"
+                onMouseEnter={() => prefetch('/products')}
+                onFocus={() => prefetch('/products')}
                 onClick={(e) => handleInternalLink(e, '/products')}
                 onKeyDown={handleTriggerArrow('products')}
                 aria-expanded={openMenu === 'products'}
@@ -228,6 +238,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                         <a
                           key={prod.slug}
                           href={prod.href}
+                          onMouseEnter={() => prefetch(prod.href)}
+                          onFocus={() => prefetch(prod.href)}
                           onClick={(e) => handleInternalLink(e, prod.href)}
                           className="ds-mega-item"
                         >
@@ -263,6 +275,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
 
             <a
               href="/downloads"
+              onMouseEnter={() => prefetch('/downloads')}
+              onFocus={() => prefetch('/downloads')}
               onClick={(e) => handleInternalLink(e, '/downloads')}
               aria-current={isDownloadsActive ? 'page' : undefined}
               className={`ds-nav-link ${isDownloadsActive ? 'ds-nav-link-active' : ''}`.trim()}
@@ -272,6 +286,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
 
             <a
               href="/connect"
+              onMouseEnter={() => prefetch('/connect')}
+              onFocus={() => prefetch('/connect')}
               onClick={(e) => handleInternalLink(e, '/connect')}
               aria-current={isConnectActive ? 'page' : undefined}
               className={`ds-nav-link ${isConnectActive ? 'ds-nav-link-active' : ''}`.trim()}
@@ -344,6 +360,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                       <a
                         key={item.href}
                         href={item.href}
+                        onMouseEnter={() => prefetch(item.href)}
+                        onFocus={() => prefetch(item.href)}
                         onClick={(e) => handleInternalLink(e, item.href)}
                         className="ds-dropdown-item"
                       >
@@ -384,7 +402,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                   setOpenMenu((m) => (m === 'corporate' ? null : 'corporate'));
                 }}
                 onKeyDown={handleTriggerArrow('corporate')}
-                className="ds-nav-link"
+                className={`ds-nav-link ${isCorporateActive ? 'ds-nav-link-active' : ''}`.trim()}
               >
                 <span>Kurumsal</span>
                 <ChevronDown
@@ -422,6 +440,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                       <a
                         key={item.href}
                         href={item.href}
+                        onMouseEnter={() => prefetch(item.href)}
+                        onFocus={() => prefetch(item.href)}
                         onClick={(e) => handleInternalLink(e, item.href)}
                         className="ds-dropdown-item"
                       >
@@ -437,6 +457,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           <div className="ds-header-actions" style={{ gap: '12px' }}>
             <a
               href="/pro/connect"
+              onMouseEnter={() => prefetch('/pro/connect')}
+              onFocus={() => prefetch('/pro/connect')}
               onClick={(e) => handleInternalLink(e, '/pro/connect')}
               className="ds-nav-link"
               style={{ color: 'var(--accent)', fontWeight: 600 }}
@@ -445,6 +467,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             </a>
             <Button
               variant={ctaVariant}
+              onMouseEnter={() => prefetch('/downloads')}
+              onFocus={() => prefetch('/downloads')}
               onClick={() => {
                 if (onNavigate) onNavigate('/downloads');
                 else window.location.assign('/downloads');
@@ -612,6 +636,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               aria-expanded={mobileAcc === 'corporate'}
               onClick={() => setMobileAcc((a) => (a === 'corporate' ? null : 'corporate'))}
               className="ds-mobile-acc-btn"
+              style={isCorporateActive ? { color: 'var(--accent)', fontWeight: 600 } : undefined}
             >
               <span>Kurumsal</span>
               <ChevronDown

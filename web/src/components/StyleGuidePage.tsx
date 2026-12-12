@@ -12,11 +12,8 @@ import {
   InlineLink,
   RadioGroup,
   SelectInput,
-  SiteFooter,
-  SiteHeader,
   TextInput,
   Textarea,
-  type ThemePreference,
 } from './ui';
 
 interface StyleGuidePageProps {
@@ -64,7 +61,6 @@ const SAMPLE_SNIPPET = `docker compose -f /opt/aysdesk/docker-compose.yml up -d 
 curl -fsS https://aysdesk.com/api/status | jq '{latestVersion, hasTemplateExe}'`;
 
 export const StyleGuidePage: React.FC<StyleGuidePageProps> = ({ onNavigate }) => {
-  const [themePref, setThemePref] = useState<ThemePreference>('light');
   const [connectCode, setConnectCode] = useState('482 910 334');
   const [region, setRegion] = useState('tr-west');
   const [notes, setNotes] = useState('');
@@ -94,14 +90,9 @@ export const StyleGuidePage: React.FC<StyleGuidePageProps> = ({ onNavigate }) =>
     };
   }, []);
 
-  const resolvedTheme = themePref;
-
   return (
-    <div className="ds-root" data-ds-theme={resolvedTheme}>
-      <SiteHeader currentPath="/styleguide" onNavigate={onNavigate} />
-
-      <main style={{ flex: 1 }}>
-        {/* 1. Giriş ve Renk Tokenları */}
+    <div>
+      {/* 1. Giriş ve Renk Tokenları */}
         <section className="ds-section">
           <div className="ds-container">
             <div className="ds-prose">
@@ -522,13 +513,6 @@ export const StyleGuidePage: React.FC<StyleGuidePageProps> = ({ onNavigate }) =>
             <CodeBlock code={SAMPLE_SNIPPET} language="bash" />
           </div>
         </section>
-      </main>
-
-      <SiteFooter
-        themePreference={themePref}
-        onThemeChange={setThemePref}
-        onNavigate={onNavigate}
-      />
     </div>
   );
 };
