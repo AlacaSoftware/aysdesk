@@ -7,6 +7,13 @@
     "robots": "index, follow"
   },
   {
+    "key": "products",
+    "path": "/products",
+    "title": "Ürünler — AysDesk Uzak Masaüstü Ailesi | Alaca Yazılım",
+    "description": "AysDesk, AysDesk Professional, AysDesk Server ve Özel Marka çözümlerini karşılaştırın ve ihtiyacınıza uygun sürümü seçin.",
+    "robots": "index, follow"
+  },
+  {
     "key": "downloads",
     "path": "/downloads",
     "title": "İndirmeler — AysDesk | Alaca Yazılım",

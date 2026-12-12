@@ -920,7 +920,7 @@ export function listDeviceConnectionHistory(aysDeskId: string, limit = 100): Con
   if (clean.length !== 9) return [];
   const max = Math.min(Math.max(limit || 100, 1), 250);
   return loadDb()
-    .connectionLogs.filter((l) => l.targetAysId === clean || l.callerAysId === clean)
+    .connectionLogs.filter((l) => l.targetAysId === clean || (!l.proUserId && l.callerAysId === clean))
     .slice(0, max)
     .map(sanitizeConnectionEntryForPeer);
 }

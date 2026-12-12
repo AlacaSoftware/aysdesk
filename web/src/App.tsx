@@ -6,6 +6,7 @@ import { EnrollDownloadPage } from './components/EnrollDownloadPage';
 import { ProWorkspacePage } from './components/ProWorkspacePage';
 import { ProPromoPage } from './components/ProPromoPage';
 import { AysDeskProductPage } from './components/AysDeskProductPage';
+import { ProductsOverviewPage } from './components/ProductsOverviewPage';
 import { DownloadsStorePage } from './components/DownloadsStorePage';
 import { GuidePage } from './components/GuidePage';
 import { StyleGuidePage } from './components/StyleGuidePage';
@@ -15,6 +16,7 @@ import routeMetaList from './seo/routeMeta.json';
 
 type RouteKey =
   | 'landing'
+  | 'products'
   | 'aysdesk'
   | 'downloads'
   | 'connect'
@@ -29,6 +31,7 @@ interface ServerStatus {
   publicKey: string;
   githubRepoUrl: string;
   hasTemplateExe: boolean;
+  templateExeSizeBytes?: number;
   latestVersion?: string;
   adminPort?: number;
 }
@@ -50,6 +53,7 @@ function resolveRouteFromLocation(): RouteKey {
   const params = new URLSearchParams(window.location.search);
   if (/^\/pro\/(connect|portal|console)(\/|$)/.test(path)) return 'pro-connect';
   if (/^\/pro(\/|$)/.test(path)) return 'pro-promo';
+  if (/^\/(products|urunler)(\/|$)/.test(path)) return 'products';
   if (/^\/(downloads|store|indir)(\/|$)/.test(path)) return 'downloads';
   if (/^\/aysdesk(\/|$)/.test(path)) return 'aysdesk';
   if (/^\/(styleguide|stil-rehberi)(\/|$)/.test(path)) return 'styleguide';
@@ -61,11 +65,26 @@ function resolveRouteFromLocation(): RouteKey {
 }
 
 function getActiveNavPath(route: RouteKey): string {
-  if (route === 'aysdesk' || route === 'download' || route === 'builder') return '/aysdesk';
-  if (route === 'downloads') return '/downloads';
-  if (route === 'connect' || route === 'guide') return '/connect';
-  if (route === 'pro-promo') return '/pro';
-  return '';
+  switch (route) {
+    case 'products':
+      return '/products';
+    case 'aysdesk':
+      return '/aysdesk';
+    case 'pro-promo':
+      return '/pro';
+    case 'download':
+      return '/server';
+    case 'builder':
+      return '/custom';
+    case 'downloads':
+      return '/downloads';
+    case 'connect':
+      return '/connect';
+    case 'guide':
+      return '/guide';
+    default:
+      return '';
+  }
 }
 
 function updateDocumentHead(route: RouteKey, version: string) {
@@ -113,7 +132,7 @@ function updateDocumentHead(route: RouteKey, version: string) {
 export default function App() {
   const enrollMatch = window.location.pathname.match(/^\/d\/([A-Za-z0-9]{4,24})\/?$/);
   const [route, setRoute] = useState<RouteKey>(resolveRouteFromLocation);
-  const [proConnectReq, setProConnectReq] = useState<{ id: string; pass?: string } | null>(null);
+  const [proConnectReq, setProConnectReq] = useState<{ id: string; pass?: string; pro?: boolean } | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
 
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => {
@@ -139,12 +158,23 @@ export default function App() {
   const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const defaultServerUrl = `${wsProto}//${window.location.host}`;
 
-  const navigateTo = (path: string) => {
-    if (window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
+  const navigateTo = (target: string) => {
+    const [rawPath, hashPart] = target.split('#');
+    const cleanPath = rawPath || '/';
+    if (window.location.pathname + window.location.hash !== target) {
+      window.history.pushState({}, '', target);
     }
     setRoute(resolveRouteFromLocation());
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (hashPart) {
+      window.setTimeout(() => {
+        const el = document.getElementById(hashPart);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+    } else if (window.location.pathname === cleanPath) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   useEffect(() => {
@@ -193,22 +223,23 @@ export default function App() {
         <ProWorkspacePage
           latestVersion={effectiveVersion}
           hasTemplateExe={hasTemplateExe}
+          onGoHome={() => navigateTo('/')}
           onConnect={(id, pass) => {
             const clean = id.replace(/\D/g, '');
-            if (pass && clean.length === 9) {
+            if (clean.length === 9) {
               try {
                 localStorage.setItem(
                   `aysdesk_handoff_${clean}`,
-                  JSON.stringify({ pass, exp: Date.now() + 20_000 }),
+                  JSON.stringify({ pass: pass || '', pro: true, exp: Date.now() + 20_000 }),
                 );
               } catch {
                 // ignore
               }
             }
-            const targetUrl = `/connect?id=${encodeURIComponent(clean)}&auto=1`;
+            const targetUrl = `/connect?id=${encodeURIComponent(clean)}&auto=1&pro=1`;
             const opened = window.open(targetUrl, '_blank');
             if (!opened) {
-              setProConnectReq({ id: clean, pass });
+              setProConnectReq({ id: clean, pass, pro: true });
               navigateTo('/connect');
             }
           }}
@@ -216,6 +247,10 @@ export default function App() {
       </div>
     );
   }
+
+  // Hero veya üst kartta birincil dolu buton olan sayfalarda Header CTA'sı ikincil stilde kalır (tek dolu buton kuralı)
+  const headerCtaVariant =
+    route === 'products' || route === 'guide' ? 'primary' : 'secondary';
 
   return (
     <div
@@ -232,16 +267,18 @@ export default function App() {
       <SiteHeader
         currentPath={getActiveNavPath(route)}
         onNavigate={navigateTo}
-        ctaVariant={route === 'download' ? 'primary' : 'secondary'}
+        ctaVariant={headerCtaVariant}
       />
 
       <main style={{ flex: '1 1 auto', width: '100%' }}>
         {route === 'landing' && <LandingPage onNavigate={navigateTo} />}
+        {route === 'products' && <ProductsOverviewPage onNavigate={navigateTo} />}
         {route === 'downloads' && (
           <DownloadsStorePage
             latestVersion={effectiveVersion}
             githubRepoUrl={serverStatus?.githubRepoUrl}
             hasTemplateExe={hasTemplateExe}
+            templateExeSizeBytes={serverStatus?.templateExeSizeBytes}
             onNavigate={navigateTo}
           />
         )}
@@ -258,6 +295,7 @@ export default function App() {
             serverUrl={defaultServerUrl}
             initialTargetId={proConnectReq?.id}
             initialPassword={proConnectReq?.pass}
+            initialIsPro={Boolean(proConnectReq?.pro)}
             autoConnect={Boolean(proConnectReq)}
             onAutoConnectConsumed={() => setProConnectReq(null)}
           />
@@ -273,6 +311,7 @@ export default function App() {
           <DownloadSelfHostTab
             serverStatus={serverStatus}
             onGoCustomBuilder={() => navigateTo('/custom')}
+            onNavigate={navigateTo}
           />
         )}
         {route === 'builder' && (
@@ -280,6 +319,8 @@ export default function App() {
             defaultServerUrl={defaultServerUrl}
             defaultPublicKey={serverStatus?.publicKey || ''}
             hasTemplateExe={Boolean(serverStatus?.hasTemplateExe)}
+            latestVersion={effectiveVersion}
+            onNavigate={navigateTo}
           />
         )}
       </main>

@@ -117,13 +117,23 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
   app.get('/api/status', async (req, res) => {
     const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const latestVersion = await refreshLatestVersion(forceRefresh);
+    const hasTemplateExe = hasMasterTemplateExe();
+    let templateExeSizeBytes: number | undefined;
+    if (hasTemplateExe) {
+      try {
+        templateExeSizeBytes = fs.statSync(getMasterTemplateExePath()).size;
+      } catch {
+        // ignore stat error
+      }
+    }
     res.json({
       name: 'AysDesk Server',
       poweredBy: DEFAULT_BRANDING.poweredByText,
       version: '1.0.2',
       latestVersion,
       publicKey: identity.publicKey,
-      hasTemplateExe: hasMasterTemplateExe(),
+      hasTemplateExe,
+      templateExeSizeBytes,
       githubRepoUrl: securitySettings.githubRepoUrl,
       adminPort: cfg.adminPort,
     });

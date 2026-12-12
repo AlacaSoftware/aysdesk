@@ -923,6 +923,7 @@ function MainDesktopApp() {
   };
 
   const rememberDevice = (id: string, usedPass?: string) => {
+    if (proModeRef.current) return;
     const clean = id.replace(/\D/g, '');
     if (clean.length !== 9) return;
     setSavedDevices((prev) => {
@@ -1675,6 +1676,7 @@ function MainDesktopApp() {
         return undefined;
       };
 
+      let currentSocketId = '';
       ws.onmessage = async (event) => {
         const msg = JSON.parse(event.data) as SignalMessage;
         if (msg.type === 'ping') {
@@ -1728,6 +1730,7 @@ function MainDesktopApp() {
           return;
         }
         if (msg.type === 'registered') {
+          currentSocketId = msg.id;
           setMyId(msg.id);
           localStorage.setItem('aysdesk_desktop_id', msg.id);
           if (msg.iceServers?.length) iceRef.current = msg.iceServers;
@@ -1745,6 +1748,9 @@ function MainDesktopApp() {
             // ignore
           }
         } else if (msg.type === 'session-history-entry') {
+          if (proModeRef.current || (msg.entry.proUserId && msg.entry.callerAysId === currentSocketId)) {
+            return;
+          }
           setConnectionHistory((prev) => {
             const next = [msg.entry, ...prev.filter((x) => x.id !== msg.entry.id)].slice(0, 100);
             try {

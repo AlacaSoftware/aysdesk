@@ -4,6 +4,8 @@
   /* Renkler (Açık Tema - Varsayılan) */
   --bg: #ffffff;
   --bg-alt: #f5f6f7;
+  --bg-tint: #f1f5ff;
+  --bg-band-dark: #0f172a;
   --bg-dark: #1f2328;
   --bg-dark-border: #323842;
   --bg-dark-text: #e5e7eb;
@@ -16,6 +18,7 @@
   /* Tek Marka Vurgu Rengi */
   --accent: #2563eb;
   --accent-hover: #1d4fd8;
+  --brand-dark: #1e40af;
   --accent-contrast: #ffffff;
 
   /* Durum Renkleri (Sınırlı Kullanım) */
@@ -39,6 +42,11 @@
   --text-badge-size: 14px;
   --text-code-size: 14px;
 
+  /* Pazarlama Başlık Ölçekleri */
+  --text-hero-size: 36px;
+  --text-marketing-h2-size: 28px;
+  --text-stat-size: 28px;
+
   /* Boşluk Ölçeği (4, 8, 12, 16, 24, 32, 48, 72, 112) */
   --space-4: 4px;
   --space-8: 8px;
@@ -60,19 +68,34 @@
   /* Şekil & Çizgi */
   --radius: 8px;
   --radius-sm: 4px;
+  --radius-frame: 12px;
   --border-width: 1px;
   --shadow: none;
+  --shadow-screenshot: 0 20px 40px rgba(15, 23, 42, 0.12);
+  --shadow-dropdown: 0 12px 32px rgba(15, 23, 42, 0.12);
 
   /* Geçiş */
   --transition-fast: 150ms ease;
+  --transition-reveal: 200ms ease;
 }
 
 @media (min-width: 768px) {
   :root {
     --text-h1-size: 44px;
     --text-h2-size: 32px;
+    --text-hero-size: 46px;
+    --text-marketing-h2-size: 34px;
+    --text-stat-size: 30px;
     --section-gap: var(--space-112);
     --container-pad: var(--space-32);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --text-hero-size: 58px;
+    --text-marketing-h2-size: 40px;
+    --text-stat-size: 32px;
   }
 }
 
@@ -80,6 +103,8 @@
 .ds-root[data-ds-theme='dark'] {
   --bg: #111418;
   --bg-alt: #191d23;
+  --bg-tint: #161f33;
+  --bg-band-dark: #0b1120;
   --bg-dark: #0c0e12;
   --bg-dark-border: #262b33;
   --bg-dark-text: #e5e7eb;

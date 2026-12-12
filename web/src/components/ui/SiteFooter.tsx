@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
 
 export type ThemePreference = 'light' | 'dark';
 
@@ -13,6 +14,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
   onThemeChange,
   onNavigate,
 }) => {
+  const [openMobileCol, setOpenMobileCol] = useState<number | null>(null);
+
   const handleInternal = (e: React.MouseEvent, path: string) => {
     if (onNavigate) {
       e.preventDefault();
@@ -20,96 +23,154 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
     }
   };
 
+  const columns = [
+    {
+      title: 'Ürünler',
+      links: [
+        { label: 'AysDesk', href: '/aysdesk' },
+        { label: 'AysDesk Professional', href: '/pro' },
+        { label: 'AysDesk Server', href: '/server' },
+        { label: 'Özel Marka', href: '/custom' },
+        { label: 'Tüm ürünler', href: '/products' },
+      ],
+    },
+    {
+      title: 'Kaynaklar',
+      links: [
+        { label: 'Kullanım Kılavuzu', href: '/guide' },
+        {
+          label: 'Kurulum Kılavuzu (PDF)',
+          href: '/docs/aysdesk-sunucu-kurulum.pdf',
+          download: true,
+        },
+        { label: 'Docker ve Server dokümanı', href: '/server#hizli-kurulum' },
+        { label: 'Sık Sorulan Sorular', href: '/#sss' },
+      ],
+    },
+    {
+      title: 'Hızlı erişim',
+      links: [
+        { label: 'İndirmeler', href: '/downloads' },
+        { label: "Web'den Bağlan", href: '/connect' },
+        { label: 'Pro Girişi', href: '/pro/connect' },
+      ],
+    },
+    {
+      title: 'Kurumsal',
+      links: [
+        { label: 'Alaca Yazılım', href: 'https://alacayazilim.com.tr', external: true },
+        { label: 'AYS Yazılım', href: 'https://www.aysyazilim.com/', external: true },
+        { label: 'İletişim', href: '/#kurumsal' },
+        { label: '+90 216 354 6400', href: 'tel:+902163546400', externalLinkNoIcon: true },
+      ],
+    },
+  ];
+
   return (
     <footer className="ds-footer">
       <div className="ds-container">
         <div className="ds-footer-grid">
-          <div>
-            <h2 className="ds-footer-heading">AysDesk · Alaca Yazılım</h2>
-            <p className="ds-footer-text">
-              Alaca Yazılım ve AYS Yazılım mühendislik altyapısıyla geliştirilen kurumsal uzak
-              masaüstü ve destek çözümü.
-            </p>
-          </div>
+          {columns.map((col, idx) => {
+            const isMobileExpanded = openMobileCol === idx;
+            return (
+              <div key={col.title}>
+                {/* Masaüstü / tablet sabit başlık */}
+                <h2 className="ds-footer-heading hidden sm:block">{col.title}</h2>
 
-          <div>
-            <h2 className="ds-footer-heading">Ürün ve Kullanım</h2>
-            <ul className="ds-footer-list">
-              <li>
-                <a href="/aysdesk" onClick={(e) => handleInternal(e, '/aysdesk')} className="ds-footer-link">
-                  Ürünler
-                </a>
-              </li>
-              <li>
-                <a href="/downloads" onClick={(e) => handleInternal(e, '/downloads')} className="ds-footer-link">
-                  İndirmeler
-                </a>
-              </li>
-              <li>
-                <a href="/guide" onClick={(e) => handleInternal(e, '/guide')} className="ds-footer-link">
-                  Kullanım Kılavuzu
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h2 className="ds-footer-heading">Kurumsal &amp; İletişim</h2>
-            <ul className="ds-footer-list">
-              <li>
-                <a
-                  href="https://alacayazilim.com.tr"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ds-footer-link"
-                >
-                  alacayazilim.com.tr
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://www.aysyazilim.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ds-footer-link"
-                >
-                  aysyazilim.com
-                </a>
-              </li>
-              <li>
-                <a href="tel:+902163546400" className="ds-footer-link">
-                  +90 216 354 6400
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h2 className="ds-footer-heading">Görünüm</h2>
-            <div className="ds-theme-switcher" role="group" aria-label="Tema seçimi">
-              {(
-                [
-                  ['light', 'Açık'],
-                  ['dark', 'Koyu'],
-                ] as const
-              ).map(([key, label]) => (
+                {/* Mobil akordeon başlık */}
                 <button
-                  key={key}
                   type="button"
-                  aria-pressed={themePreference === key}
-                  onClick={() => onThemeChange(key)}
-                  className="ds-theme-btn"
+                  aria-expanded={isMobileExpanded}
+                  onClick={() => setOpenMobileCol((curr) => (curr === idx ? null : idx))}
+                  className="sm:hidden w-full flex items-center justify-between py-3 text-left"
+                  style={{
+                    minHeight: '44px',
+                    background: 'transparent',
+                    border: 0,
+                    borderBottom: '1px solid var(--bg-dark-border)',
+                    color: '#ffffff',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
                 >
-                  {label}
+                  <span>{col.title}</span>
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    style={{
+                      transform: isMobileExpanded ? 'rotate(180deg)' : 'none',
+                      transition: 'transform var(--transition-fast)',
+                    }}
+                  />
                 </button>
-              ))}
-            </div>
-          </div>
+
+                <ul className={`ds-footer-list ${isMobileExpanded ? 'flex' : 'hidden sm:flex'} pt-2 sm:pt-0`}>
+                  {col.links.map((item) => (
+                    <li key={item.label}>
+                      {'external' in item && item.external ? (
+                        <a
+                          href={item.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ds-footer-link"
+                          style={{ gap: '6px' }}
+                        >
+                          <span>{item.label}</span>
+                          <ExternalLink size={13} aria-hidden="true" style={{ opacity: 0.75 }} />
+                        </a>
+                      ) : 'externalLinkNoIcon' in item && item.externalLinkNoIcon ? (
+                        <a href={item.href} className="ds-footer-link">
+                          {item.label}
+                        </a>
+                      ) : 'download' in item && item.download ? (
+                        <a
+                          href={item.href}
+                          download="AysDesk-Sunucu-Kurulum-Kilavuzu.pdf"
+                          className="ds-footer-link"
+                        >
+                          {item.label}
+                        </a>
+                      ) : (
+                        <a
+                          href={item.href}
+                          onClick={(e) => handleInternal(e, item.href)}
+                          className="ds-footer-link"
+                        >
+                          {item.label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
 
         <div className="ds-footer-bottom">
-          <span>Powered by AysDesk</span>
-          <span>Alaca Yazılım · AYS Yazılım</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
+            <span>Powered by AysDesk · Alaca Yazılım &amp; AYS Yazılım</span>
+          </div>
+
+          <div className="ds-theme-switcher" role="group" aria-label="Tema seçimi">
+            {(
+              [
+                ['light', 'Açık'],
+                ['dark', 'Koyu'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={themePreference === key}
+                onClick={() => onThemeChange(key)}
+                className="ds-theme-btn"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </footer>

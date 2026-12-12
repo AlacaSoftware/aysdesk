@@ -162,6 +162,7 @@ interface ProWorkspacePageProps {
   latestVersion?: string;
   hasTemplateExe?: boolean;
   isDesktopPro?: boolean;
+  onGoHome?: () => void;
   onConnect: (aysDeskId: string, password?: string, label?: string) => void;
 }
 
@@ -172,6 +173,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   latestVersion,
   hasTemplateExe,
   isDesktopPro = false,
+  onGoHome,
   onConnect,
 }) => {
   const api = apiBaseUrl
@@ -871,7 +873,19 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
           </button>
 
           {!isDesktopPro && (
-            <div style={{ paddingTop: '4px', textAlign: 'center' }}>
+            <div style={{ paddingTop: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (onGoHome) {
+                    e.preventDefault();
+                    onGoHome();
+                  }
+                }}
+                className="ds-link ds-link-compact"
+              >
+                <span>Siteye dön</span>
+              </a>
               {hasTemplateExe === false ? (
                 <span className="ds-badge">Sürüm hazırlanıyor</span>
               ) : (
@@ -920,23 +934,53 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
           }}
         >
           {(isMobileDrawer || !sidebarCollapsed) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-              <img
-                src={isDesktopPro ? './alaca-logo.svg' : '/alaca-logo.svg'}
-                alt="Alaca Yazılım"
-                width={20}
-                height={20}
-                style={{ objectFit: 'contain', flexShrink: 0 }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
-                  AysDesk Professional
-                </div>
-                <div style={{ fontSize: '14px', color: 'var(--text-muted)' }} className="truncate">
-                  {session.organization.name}
+            isDesktopPro ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <img
+                  src="./alaca-logo.svg"
+                  alt="Alaca Yazılım"
+                  width={20}
+                  height={20}
+                  style={{ objectFit: 'contain', flexShrink: 0 }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+                    AysDesk Professional
+                  </div>
+                  <div style={{ fontSize: '14px', color: 'var(--text-muted)' }} className="truncate">
+                    {session.organization.name}
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (onGoHome) {
+                    e.preventDefault();
+                    onGoHome();
+                  }
+                }}
+                aria-label="AysDesk Ana Sayfaya Dön"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, textDecoration: 'none', color: 'inherit' }}
+              >
+                <img
+                  src="/alaca-logo.svg"
+                  alt="Alaca Yazılım"
+                  width={20}
+                  height={20}
+                  style={{ objectFit: 'contain', flexShrink: 0 }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+                    AysDesk Professional
+                  </div>
+                  <div style={{ fontSize: '14px', color: 'var(--text-muted)' }} className="truncate">
+                    {session.organization.name}
+                  </div>
+                </div>
+              </a>
+            )
           )}
           {isMobileDrawer ? (
             <button
@@ -1240,6 +1284,22 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <span>Çıkış</span>
             </button>
           </div>
+        )}
+
+        {!isDesktopPro && (isMobileDrawer || !sidebarCollapsed) && (
+          <a
+            href="/"
+            onClick={(e) => {
+              if (onGoHome) {
+                e.preventDefault();
+                onGoHome();
+              }
+            }}
+            className="ds-link ds-link-compact"
+            style={{ fontSize: '13px', marginTop: '2px' }}
+          >
+            <span>Siteye dön</span>
+          </a>
         )}
       </div>
     </div>

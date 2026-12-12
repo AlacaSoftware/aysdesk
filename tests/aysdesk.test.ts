@@ -647,10 +647,19 @@ test('AysSignalingServer: Pro ve son kullanıcı bağlantı geçmişini authMeth
   });
 
   let otherReceivedHistory = false;
+  let viewerReceivedProHistory = false;
   otherWs.on('message', (raw) => {
     try {
       const m = JSON.parse(raw.toString()) as SignalMessage;
       if (m.type === 'session-history-entry') otherReceivedHistory = true;
+    } catch {
+      // ignore
+    }
+  });
+  viewerWs.on('message', (raw) => {
+    try {
+      const m = JSON.parse(raw.toString()) as SignalMessage;
+      if (m.type === 'session-history-entry') viewerReceivedProHistory = true;
     } catch {
       // ignore
     }
@@ -683,10 +692,8 @@ test('AysSignalingServer: Pro ve son kullanıcı bağlantı geçmişini authMeth
   await new Promise((r) => setTimeout(r, 30));
 
   const hostHist1P = waitMsg(hostWs, 'session-history-entry');
-  const viewerHist1P = waitMsg(viewerWs, 'session-history-entry');
   viewerWs.send(JSON.stringify({ type: 'session-end', sessionId: inc1.sessionId, targetId: hostReg.id }));
   const hostHist1 = (await hostHist1P) as Extract<SignalMessage, { type: 'session-history-entry' }>;
-  const viewerHist1 = (await viewerHist1P) as Extract<SignalMessage, { type: 'session-history-entry' }>;
 
   assert.equal(hostHist1.entry.authMethod, 'approval');
   assert.equal(hostHist1.entry.proUserName, 'Mehmet Destek');
@@ -695,7 +702,9 @@ test('AysSignalingServer: Pro ve son kullanıcı bağlantı geçmişini authMeth
   assert.equal(hostHist1.entry.deviceId, undefined);
   assert.equal(hostHist1.entry.organizationId, undefined);
   assert.equal(hostHist1.entry.customerFolderName, undefined);
-  assert.equal(viewerHist1.entry.targetAysId, hostReg.id);
+  assert.equal(hostHist1.entry.targetAysId, hostReg.id);
+  // Pro oturumu çağıran Pro kullanıcısının kişisel geçmişine düşmemeli
+  assert.equal(viewerReceivedProHistory, false);
 
   // 2) Şifre ile bağlantı
   const inc2P = waitMsg(hostWs, 'incoming-request');
@@ -728,21 +737,56 @@ test('AysSignalingServer: Pro ve son kullanıcı bağlantı geçmişini authMeth
   const hostHist2 = (await hostHist2P) as Extract<SignalMessage, { type: 'session-history-entry' }>;
   assert.equal(hostHist2.entry.authMethod, 'password');
 
-  // Başka cihazın oturum geçmişi yayını almaması ve sorgusunun boş dönmesi gerekir
+  // Başka cihazın Pro oturum geçmişi yayını almaması ve sorgusunun boş dönmesi gerekir;
+  // Pro çağıran (viewerReg) kendi kişisel geçmişinde Pro çağrısını görmemelidir
   const otherHistP = waitMsg(otherWs, 'connection-history');
   otherWs.send(JSON.stringify({ type: 'get-connection-history' }));
   const otherHist = (await otherHistP) as Extract<SignalMessage, { type: 'connection-history' }>;
   assert.equal(otherReceivedHistory, false);
   assert.equal(otherHist.entries.length, 0);
+  assert.equal(viewerReceivedProHistory, false);
+  assert.equal(listDeviceConnectionHistory(viewerReg.id, 10).length, 0);
 
-  // Host get-connection-history ile 2 oturumu görmeli
+  // Host get-connection-history ile 2 Pro oturumunu görmeli
   const hostAllHistP = waitMsg(hostWs, 'connection-history');
   hostWs.send(JSON.stringify({ type: 'get-connection-history' }));
   const hostAllHist = (await hostAllHistP) as Extract<SignalMessage, { type: 'connection-history' }>;
   assert.ok(hostAllHist.entries.length >= 2);
   assert.equal(listDeviceConnectionHistory(hostReg.id, 10).length, 2);
 
-  // Organizasyon loglarında tüm Pro metadata alanları yer almalı
+  // 3) Pro olmayan normal bağlantı: hem çağıran (otherWs) hem hedef (hostWs) geçmişte görmeli
+  const inc3P = waitMsg(hostWs, 'incoming-request');
+  otherWs.send(
+    JSON.stringify({
+      type: 'connect-request',
+      targetId: hostReg.id,
+      requesterName: 'Kişisel İstemci',
+    }),
+  );
+  const inc3 = (await inc3P) as Extract<SignalMessage, { type: 'incoming-request' }>;
+  const resp3P = waitMsg(otherWs, 'connect-response');
+  hostWs.send(
+    JSON.stringify({
+      type: 'connect-response',
+      sessionId: inc3.sessionId,
+      targetId: inc3.fromId,
+      accepted: true,
+      authenticatedByPassword: false,
+      permissions: { controlInput: true, clipboard: true, fileTransfer: true, audio: false, privacyScreen: false },
+    }),
+  );
+  await resp3P;
+  const hostHist3P = waitMsg(hostWs, 'session-history-entry');
+  const otherHist3P = waitMsg(otherWs, 'session-history-entry');
+  otherWs.send(JSON.stringify({ type: 'session-end', sessionId: inc3.sessionId, targetId: hostReg.id }));
+  const [hostHist3, otherHist3] = (await Promise.all([hostHist3P, otherHist3P])) as [
+    Extract<SignalMessage, { type: 'session-history-entry' }>,
+    Extract<SignalMessage, { type: 'session-history-entry' }>,
+  ];
+  assert.equal(hostHist3.entry.proUserId, undefined);
+  assert.equal(otherHist3.entry.targetAysId, hostReg.id);
+
+  // Organizasyon loglarında Pro oturumlara ait tüm metadata alanları yer almalı (normal bağlantı hariç)
   const orgLogs = listOrganizationConnectionLogs(organization.id, { targetAysId: hostReg.id });
   assert.equal(orgLogs.length, 2);
   assert.equal(orgLogs[0].authMethod, 'password');

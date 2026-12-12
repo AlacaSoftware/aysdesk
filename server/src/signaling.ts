@@ -224,7 +224,10 @@ export class AysSignalingServer {
     });
 
     const peerSafeEntry = sanitizeConnectionEntryForPeer(recorded);
-    for (const pid of [session.callerId, session.calleeId]) {
+    const peerRecipients = session.proUserId
+      ? [session.calleeId]
+      : [session.callerId, session.calleeId];
+    for (const pid of peerRecipients) {
       const peer = this.peers.get(pid);
       if (peer) {
         this.send(peer.socket, {

@@ -48,6 +48,7 @@ import { BinaryFrameAssembler, formatAysId, normalizeVideoPointer } from '@aysde
 interface Props {
   initialTargetId?: string;
   initialPassword?: string;
+  initialIsPro?: boolean;
   autoConnect?: boolean;
   onAutoConnectConsumed?: () => void;
   serverUrl: string;
@@ -135,6 +136,7 @@ function formatBytes(bytes: number): string {
 export const WebViewerTab: React.FC<Props> = ({
   initialTargetId = '',
   initialPassword = '',
+  initialIsPro = false,
   autoConnect = false,
   onAutoConnectConsumed,
   serverUrl,
@@ -204,6 +206,9 @@ export const WebViewerTab: React.FC<Props> = ({
   const [deviceTab, setDeviceTab] = useState<'favorites' | 'recent' | 'history'>('recent');
   const [connectionHistory, setConnectionHistory] = useState<ConnectionHistoryEntry[]>(() => {
     try {
+      if (initialIsPro || new URLSearchParams(window.location.search).get('pro') === '1') {
+        return [];
+      }
       const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
       return Array.isArray(parsed) ? (parsed as ConnectionHistoryEntry[]) : [];
     } catch {
@@ -258,6 +263,10 @@ export const WebViewerTab: React.FC<Props> = ({
   const peerIdRef = useRef<string>('');
   const pendingTargetIdRef = useRef<string>('');
   const pendingPasswordRef = useRef<string>('');
+  const isProSessionRef = useRef<boolean>(
+    Boolean(initialIsPro || new URLSearchParams(window.location.search).get('pro') === '1'),
+  );
+  const pendingIsProRef = useRef<boolean>(isProSessionRef.current);
   const myIdRef = useRef<string>('');
   const chatOpenRef = useRef<boolean>(false);
   const localDisconnectRef = useRef<boolean>(false);
@@ -330,18 +339,21 @@ export const WebViewerTab: React.FC<Props> = ({
     const params = new URLSearchParams(window.location.search);
     const urlConnect = (params.get('id') || params.get('connect') || '').replace(/\D/g, '');
     const urlPass = params.get('pass') || '';
+    const urlPro = params.get('pro') === '1';
     const urlAuto = params.get('auto') === '1' || Boolean(urlConnect);
 
     const targetRaw = (initialTargetId || urlConnect).replace(/\D/g, '');
     let handoffPass = '';
-    if (!initialPassword && !urlPass && targetRaw.length === 9) {
+    let handoffPro = false;
+    if (targetRaw.length === 9) {
       try {
         const rawHandoff = localStorage.getItem(`aysdesk_handoff_${targetRaw}`);
         if (rawHandoff) {
           localStorage.removeItem(`aysdesk_handoff_${targetRaw}`);
-          const parsed = JSON.parse(rawHandoff) as { pass?: string; exp?: number };
-          if (parsed?.pass && (!parsed.exp || parsed.exp > Date.now())) {
-            handoffPass = parsed.pass;
+          const parsed = JSON.parse(rawHandoff) as { pass?: string; pro?: boolean; exp?: number };
+          if (!parsed.exp || parsed.exp > Date.now()) {
+            if (!initialPassword && !urlPass && parsed?.pass) handoffPass = parsed.pass;
+            if (parsed?.pro) handoffPro = true;
           }
         }
       } catch {
@@ -349,10 +361,12 @@ export const WebViewerTab: React.FC<Props> = ({
       }
     }
     const passRaw = initialPassword || urlPass || handoffPass;
+    const launchAsPro = Boolean(initialIsPro || urlPro || handoffPro);
+    if (launchAsPro) isProSessionRef.current = true;
     const shouldAuto = Boolean((initialTargetId && autoConnect) || (urlConnect && urlAuto));
 
     if (!shouldAuto || targetRaw.length !== 9) return;
-    const key = `${targetRaw}:${passRaw}`;
+    const key = `${targetRaw}:${passRaw}:${launchAsPro ? '1' : '0'}`;
     if (autoConnectConsumedRef.current === key) return;
     autoConnectConsumedRef.current = key;
 
@@ -366,9 +380,9 @@ export const WebViewerTab: React.FC<Props> = ({
       }
     }
     onAutoConnectConsumed?.();
-    initiateConnect(targetRaw, passRaw || undefined);
+    initiateConnect(targetRaw, passRaw || undefined, launchAsPro);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wsConnected, myId, inSession, initialTargetId, initialPassword, autoConnect]);
+  }, [wsConnected, myId, inSession, initialTargetId, initialPassword, initialIsPro, autoConnect]);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -810,7 +824,7 @@ export const WebViewerTab: React.FC<Props> = ({
         setWsConnected(true);
         if (!wasInSessionRef.current) setStatusText('Çevrimiçi · Bağlantıya hazır');
         // Sekme bazlı benzersiz ID (birden fazla tarayıcı sekmesi birbirinin soketini kesmesin)
-        const savedId = sessionStorage.getItem('aysdesk_web_id') || undefined;
+        const savedId = isProSessionRef.current ? undefined : sessionStorage.getItem('aysdesk_web_id') || undefined;
         sendSignal({
           type: 'register',
           preferredId: savedId,
@@ -868,27 +882,37 @@ export const WebViewerTab: React.FC<Props> = ({
         }
 
         if (msg.type === 'registered') {
+          myIdRef.current = msg.id;
           setMyId(msg.id);
-          sessionStorage.setItem('aysdesk_web_id', msg.id);
+          if (!isProSessionRef.current) {
+            sessionStorage.setItem('aysdesk_web_id', msg.id);
+          }
           if (msg.iceServers?.length) iceServersRef.current = msg.iceServers;
         } else if (msg.type === 'connection-history') {
           const list = Array.isArray(msg.entries) ? msg.entries : [];
-          setConnectionHistory(list);
-          try {
-            localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 100)));
-          } catch {
-            // ignore
-          }
-        } else if (msg.type === 'session-history-entry') {
-          setConnectionHistory((prev) => {
-            const next = [msg.entry, ...prev.filter((x) => x.id !== msg.entry.id)].slice(0, 100);
+          if (!isProSessionRef.current) {
+            setConnectionHistory(list);
             try {
-              localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+              localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 100)));
             } catch {
               // ignore
             }
-            return next;
-          });
+          }
+        } else if (msg.type === 'session-history-entry') {
+          if (msg.entry.proUserId && msg.entry.callerAysId === myIdRef.current) {
+            return;
+          }
+          if (!isProSessionRef.current) {
+            setConnectionHistory((prev) => {
+              const next = [msg.entry, ...prev.filter((x) => x.id !== msg.entry.id)].slice(0, 100);
+              try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+          }
         } else if (msg.type === 'error') {
           setPendingOutgoing(null);
           setPreChatLogs([]);
@@ -960,7 +984,9 @@ export const WebViewerTab: React.FC<Props> = ({
             return [];
           });
           const remoteId = msg.targetId || pendingTargetIdRef.current;
-          rememberDevice(remoteId, pendingPasswordRef.current);
+          if (!pendingIsProRef.current) {
+            rememberDevice(remoteId, pendingPasswordRef.current);
+          }
           sessionIdRef.current = msg.sessionId;
           peerIdRef.current = remoteId;
           wasInSessionRef.current = true;
@@ -1088,7 +1114,9 @@ export const WebViewerTab: React.FC<Props> = ({
     };
   }, [serverUrl]);
 
-  const initiateConnect = (idInput: string, passInput?: string) => {
+  const initiateConnect = (idInput: string, passInput?: string, forcePro?: boolean) => {
+    const useProAuth = Boolean(forcePro || isProSessionRef.current);
+    pendingIsProRef.current = useProAuth;
     setErrorText('');
     const clean = idInput.replace(/\D/g, '');
     if (clean.length !== 9) {
@@ -1124,11 +1152,13 @@ export const WebViewerTab: React.FC<Props> = ({
         : `${formatAysId(clean)} cihazının onayı bekleniyor...`,
     );
     let proToken: string | undefined;
-    try {
-      const rawPro = localStorage.getItem('aysdesk_pro_session_v1');
-      if (rawPro) proToken = (JSON.parse(rawPro) as { token?: string })?.token;
-    } catch {
-      // ignore
+    if (useProAuth) {
+      try {
+        const rawPro = localStorage.getItem('aysdesk_pro_session_v1');
+        if (rawPro) proToken = (JSON.parse(rawPro) as { token?: string })?.token;
+      } catch {
+        // ignore
+      }
     }
     sendSignal({
       type: 'connect-request',
