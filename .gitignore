@@ -4,7 +4,7 @@ build/
 release/
 *.log
 .env
-data/
+/data/
 server/data/
 server/templates/*.exe
 desktop/dist-electron/

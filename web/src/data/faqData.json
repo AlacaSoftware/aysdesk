@@ -1,0 +1,139 @@
+[
+  {
+    "id": "genel-nedir",
+    "category": "Genel",
+    "featured": true,
+    "question": "AysDesk nedir ve hangi platformlarda çalışır?",
+    "answer": "AysDesk, Alaca Yazılım tarafından geliştirilen uzak masaüstü ve teknik destek uygulamasıdır. Masaüstü istemcisi Windows 10 ve Windows 11 (64-bit) sistemlerde çalışır; Web’den Bağlan arayüzü güncel tarayıcılardan kullanılabilir ve AysDesk Server Linux Docker ile Windows Server ortamlarını destekler."
+  },
+  {
+    "id": "genel-kurulum",
+    "category": "Genel",
+    "featured": true,
+    "question": "Kurulum gerekiyor mu?",
+    "answer": "Hayır. Standart AysDesk (AysDesk.exe) ve AysDesk Professional (AysDeskPro.exe) tek yürütülebilir dosya olarak kurulum gerektirmeden doğrudan çalışır. Yalnızca kilit ekranı ve UAC yönetimi gerektiğinde isteğe bağlı Windows sistem servisi kurulabilir."
+  },
+  {
+    "id": "genel-kod-sabit-mi",
+    "category": "Genel",
+    "question": "Uygulamayı kapatıp açtığımda 9 haneli bağlantı kodum değişir mi?",
+    "answer": "Hayır. Masaüstü istemcisindeki 9 haneli cihaz adresi makine tanımlayıcısına bağlı olarak korunur; uygulama kapatılıp açılsa veya güncellense de kodunuz sabit kalır."
+  },
+  {
+    "id": "genel-coklu-oturum",
+    "category": "Genel",
+    "question": "Aynı anda birden fazla bilgisayara bağlanabilir miyim?",
+    "answer": "Evet. Masaüstü uygulamasında her uzak bağlantı ayrı sekmede açılır ve ihtiyaç duyduğunuz sekmeyi sürükleyip ayrı bir pencere olarak yan yana takip edebilirsiniz."
+  },
+  {
+    "id": "genel-web-baglanti",
+    "category": "Genel",
+    "question": "Karşı tarafta uygulama kurulu olmadan tarayıcıdan bağlanabilir miyim?",
+    "answer": "Bağlanacağınız bilgisayarda AysDesk çalışıyor olmalıdır. Bağlantıyı başlatan kişi ise masaüstü uygulaması kurmadan /connect sayfasından tarayıcı üzerinden 9 haneli kodu girerek bağlanabilir."
+  },
+  {
+    "id": "kurulum-kilit-ekrani",
+    "category": "Kurulum",
+    "question": "Kilit ekranında Ctrl+Alt+Del göndermek için ne gerekir?",
+    "answer": "Windows kilit ekranında ve yönetici izni (UAC) pencerelerinde işlem yapabilmek için AysDesk ayarlarından isteğe bağlı Windows sistem servisini bir kez kurmanız gerekir."
+  },
+  {
+    "id": "kurulum-guncelleme",
+    "category": "Kurulum",
+    "question": "Masaüstü uygulaması nasıl güncellenir?",
+    "answer": "Yeni bir sürüm yayınlandığında istemci bunu arka planda algılar ve güncel yürütülebilir dosyayı otomatik olarak uygular. Güncelleme sonrasında 9 haneli cihaz adresiniz değişmez."
+  },
+  {
+    "id": "kurulum-tek-kullanimlik-link",
+    "category": "Kurulum",
+    "question": "Müşteri cihazını tek kullanımlık kurulum linki ile nasıl eklerim?",
+    "answer": "AysDesk Professional konsolundaki İndirme Linkleri bölümünden müşteriye özel süreli bir bağlantı oluşturabilirsiniz. Kullanıcı bu linkten uygulamayı açtığında cihaz adı ve parolasıyla ilgili müşteri klasörüne otomatik eklenir."
+  },
+  {
+    "id": "kurulum-ozel-marka",
+    "category": "Kurulum",
+    "featured": true,
+    "question": "Kendi firma logom ve sunucu adresimle özel EXE oluşturabilir miyim?",
+    "answer": "Evet. Özel Marka Oluşturucu (/custom) üzerinden uygulama adını, firma adını, PNG/SVG logonuzu, 8 hazır vurgu renginden birini ve kilitli sunucu adresinizi tanımlayıp kurumunuza özel Windows EXE dosyasını indirebilirsiniz."
+  },
+  {
+    "id": "guvenlik-sifreleme",
+    "category": "Güvenlik",
+    "featured": true,
+    "question": "Verilerim nereden geçiyor ve nasıl şifreleniyor?",
+    "answer": "Oturum eşleşmesi AysDesk sinyal sunucusu üzerinden kurulur; canlı ekran görüntüsü, klavye/fare ve pano trafiği WebRTC (DTLS) ile şifrelenir. Sunucu üzerinde saklanan kayıtlı cihaz parolaları ile tek kullanımlık kurulum linki parolaları ise AES-256-GCM ile korunur."
+  },
+  {
+    "id": "guvenlik-onay",
+    "category": "Güvenlik",
+    "question": "Biri iznim olmadan bilgisayarıma bağlanabilir mi?",
+    "answer": "Hayır. Varsayılan olarak her gelen bağlantıda ekranda Kabul Et, Engelle ve Reddet seçenekli açık onay penceresi açılır. Gözetimsiz erişim parolası belirlenmedikçe onay verilmeden oturum başlamaz."
+  },
+  {
+    "id": "guvenlik-rbac",
+    "category": "Güvenlik",
+    "question": "AysDesk Professional ekibinde kimler şifreleri ve bağlantı loglarını görebilir?",
+    "answer": "Kayıtlı cihaz parolalarını görüntüleme, tek tıkla şifreli bağlanma ve Bağlantı Geçmişi loglarını inceleme yetkisi yalnızca Sahip (owner) ve Yönetici (admin) rollerine açıktır. Kullanıcı (agent) rolü yalnız açık onay ile bağlanır."
+  },
+  {
+    "id": "guvenlik-log-izolasyon",
+    "category": "Güvenlik",
+    "question": "Pro konsolundan yapılan bağlantılar kişisel geçmişe karışır mı?",
+    "answer": "Hayır. Pro konsolu üzerinden başlatılan oturumlar kişisel Web’den Bağlan son bağlantılar listesine yazılmaz; yalnızca yetkili yöneticilerin gördüğü Pro Bağlantı Geçmişi tablosunda ve bağlanılan cihazın kendi geçmişinde kaydedilir."
+  },
+  {
+    "id": "guvenlik-ip-kisiti",
+    "category": "Güvenlik",
+    "question": "Bağlantıları yalnızca ofis ağı veya belirli IP aralıklarıyla sınırlayabilir miyim?",
+    "answer": "Evet. Hem AysDesk Server yönetim panelinde (:8788) hem de Özel Marka Oluşturucu içinde CIDR formatında IP beyaz listesi ve yalnızca yerel ağ (LAN-Only) modu tanımlayabilirsiniz."
+  },
+  {
+    "id": "sunucu-kurulum",
+    "category": "Sunucu",
+    "featured": true,
+    "question": "AysDesk’i kendi sunucuma kurabilir miyim?",
+    "answer": "Evet. AysDesk Server bileşenini Linux sunucularda Docker Compose ile veya Windows Server ortamında tek dosya aysdesk-server.exe üzerinden kendi altyapınıza kurabilirsiniz."
+  },
+  {
+    "id": "sunucu-portlar",
+    "category": "Sunucu",
+    "question": "AysDesk Server hangi portları kullanır?",
+    "answer": "Varsayılan olarak 8787 portu istemci, WebSocket sinyali ve API trafiği için; 8788 portu ise şifre korumalı sunucu yönetim paneli için kullanılır."
+  },
+  {
+    "id": "sunucu-veritabani",
+    "category": "Sunucu",
+    "question": "Kendi sunucuma kurarken harici bir veritabanı kurmam gerekir mi?",
+    "answer": "Hayır. AysDesk Server yapılandırma ve organizasyon verilerini kendi veri dizininde (data/) saklar; ek veritabanı sunucusu olmadan tek konteyner veya tek EXE olarak çalışır."
+  },
+  {
+    "id": "sunucu-https",
+    "category": "Sunucu",
+    "question": "Kendi sunucumda HTTPS ve WSS nasıl etkinleştirilir?",
+    "answer": "AysDesk Server’ın önüne Nginx, Caddy veya Cloudflare Tunnel gibi bir ters vekil (reverse proxy) konumlandırarak 8787 portunu HTTPS/WSS üzerinden yayınlayabilirsiniz. Ayrıntılar Sunucu Kurulum Kılavuzu (PDF) içinde yer alır."
+  },
+  {
+    "id": "lisans-ucret",
+    "category": "Lisans ve Destek",
+    "question": "AysDesk’in kullanım ve lisans modeli nasıldır?",
+    "answer": "AysDesk açık kaynaklı olarak geliştirilmektedir ve standart masaüstü istemcisi doğrudan indirilebilir. Kurumsal destek, AysDesk Professional veya özel sunucu devreye alma ihtiyaçları için İletişim sayfası üzerinden Alaca Yazılım ekibiyle görüşebilirsiniz."
+  },
+  {
+    "id": "lisans-erp",
+    "category": "Lisans ve Destek",
+    "question": "Kendi ERP veya yardım masası yazılımımızla entegre edebilir miyiz?",
+    "answer": "Evet. AysDesk Professional sunucusu X-AysDesk-Key doğrulamalı REST API, tek kullanımlık kurulum linki uç noktaları ve webhook bildirimleri sunar."
+  },
+  {
+    "id": "lisans-kilavuz",
+    "category": "Lisans ve Destek",
+    "question": "Kurulum ve kullanım dokümanlarına nereden ulaşabilirim?",
+    "answer": "Adım adım kullanım rehberine Kullanım Kılavuzu (/guide) sayfasından, sunucu kurulum adımlarına ise AysDesk Server (/server) sayfasından ve indirilebilir Kurulum Kılavuzu (PDF) dosyasından ulaşabilirsiniz."
+  },
+  {
+    "id": "lisans-destek",
+    "category": "Lisans ve Destek",
+    "question": "Teknik destek ve kurumsal bilgi için nasıl ulaşabilirim?",
+    "answer": "Alaca Yazılım ve AYS Yazılım kurumsal destek hattı olan +90 216 354 6400 numarasından bizimle iletişime geçebilir veya İletişim (/contact) sayfasını kullanabilirsiniz."
+  }
+]
