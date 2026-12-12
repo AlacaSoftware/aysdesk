@@ -27,7 +27,6 @@ import {
   PRODUCTS_CATALOG,
   Reveal,
   ScreenshotFrame,
-  ScreenshotPlaceholder,
   StickyMobileCta,
 } from './ui';
 
@@ -749,24 +748,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 7. İNSAN / KULLANIM BAĞLAMI VE KURUMSAL GÜVENCE (Açık Mavi #F1F5FF) */}
-      {/* TODO: Lisanslı gerçek insan/ekip fotoğrafları eklendiğinde aşağıdaki iki 16:10 placeholder alanı doldurulacak. */}
+      {/* 7. KURUMSAL GÜVENCE VE GÜVENLİK (Açık Mavi #F1F5FF) */}
       <section id="kurumsal" className="ds-band-tint">
-        <div
-          className="ds-container"
-          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-72)' }}
-        >
+        <div className="ds-container">
           <Reveal>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
               <div className="lg:col-span-6">
-                <Eyebrow>Gerçek destek operasyonları</Eyebrow>
+                <Eyebrow>Kurumsal güvence</Eyebrow>
                 <h2 className="ds-marketing-h2">Alaca Yazılım ve AYS Yazılım mühendisliği</h2>
                 <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
                   AysDesk, kurumsal ERP ve teknik destek ekipleri için Alaca Yazılım ve AYS Yazılım
                   tarafından geliştirilmektedir. Kurumsal geçiş ve sunucu kurulumu için destek
                   hattımızdan doğrudan bilgi alabilirsiniz.
                 </p>
-                <div style={{ marginTop: 'var(--space-24)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ marginTop: 'var(--space-24)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text)' }}>
                     Kurumsal Destek ve Satış:{' '}
                     <a href="tel:+902163546400" style={{ color: 'var(--accent)', textDecoration: 'none' }}>
@@ -780,62 +775,52 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     <InlineLink href="https://www.aysyazilim.com/" target="_blank" rel="noopener noreferrer">
                       aysyazilim.com
                     </InlineLink>
+                    <InlineLink href="/contact" onClick={go('/contact')}>
+                      İletişim
+                    </InlineLink>
                   </div>
                 </div>
               </div>
 
               <div className="lg:col-span-6">
-                <ScreenshotPlaceholder
-                  label="LİSANSLI STOK FOTOĞRAF: ofis ortamında destek uzmanı"
-                  sublabel="16:10 kullanım bağlamı fotoğrafı alanı (TODO)"
-                />
-              </div>
-            </div>
-          </Reveal>
-
-          <Reveal>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-6 lg:order-2">
-                <Eyebrow>Güvenlik ve saha erişimi</Eyebrow>
-                <h2 className="ds-marketing-h2">Onaylı erişim ve şifreli veri iletimi</h2>
-                <ul
-                  style={{
-                    listStyle: 'none',
-                    padding: 0,
-                    margin: 'var(--space-24) 0 0 0',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                  }}
-                >
-                  {SECURITY_BULLETS.map((item) => (
-                    <li
-                      key={item}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '10px',
-                        fontSize: '16px',
-                        color: 'var(--text)',
-                      }}
-                    >
-                      <Lock
-                        size={18}
-                        strokeWidth={1.75}
-                        style={{ color: 'var(--accent)', flexShrink: 0, marginTop: '4px' }}
-                        aria-hidden="true"
-                      />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="lg:col-span-6 lg:order-1">
-                <ScreenshotPlaceholder
-                  label="LİSANSLI STOK FOTOĞRAF: dizüstü veya mobil cihazdan bağlanan saha çalışanı"
-                  sublabel="16:10 kullanım bağlamı fotoğrafı alanı (TODO)"
-                />
+                <div className="ds-card" style={{ backgroundColor: 'var(--bg)', padding: 'var(--space-32)' }}>
+                  <Eyebrow>Güvenlik mimarisi</Eyebrow>
+                  <h3 className="ds-h2" style={{ marginTop: '4px' }}>
+                    Onaylı erişim ve şifreli veri iletimi
+                  </h3>
+                  <ul
+                    style={{
+                      listStyle: 'none',
+                      padding: 0,
+                      margin: 'var(--space-16) 0 0 0',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '14px',
+                    }}
+                  >
+                    {SECURITY_BULLETS.map((item) => (
+                      <li
+                        key={item}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '10px',
+                          fontSize: '15px',
+                          lineHeight: 1.55,
+                          color: 'var(--text)',
+                        }}
+                      >
+                        <Lock
+                          size={18}
+                          strokeWidth={1.75}
+                          style={{ color: 'var(--accent)', flexShrink: 0, marginTop: '3px' }}
+                          aria-hidden="true"
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
           </Reveal>
