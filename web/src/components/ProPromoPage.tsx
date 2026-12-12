@@ -37,7 +37,7 @@ export const ProPromoPage: React.FC<ProPromoPageProps> = ({
         label: 'Destek Web Konsolu',
         onClick: () => onNavigate('/pro/connect'),
       }}
-      metaLine={`Dosya: AysDeskPro.exe · Sürüm: ${versionInfo}`}
+      metaLine="Windows 10/11 ve Web Konsolu · Rol bazlı yetki"
       heroScreenshotBarTitle="aysdesk.com/pro/connect"
       heroScreenshotLabel="AYSDESK PROFESSIONAL – Müşteri klasörleri ve cihaz bağlantı paneli"
       heroScreenshotSrc="/screenshots/pro-console.png"
@@ -141,10 +141,10 @@ export const ProPromoPage: React.FC<ProPromoPageProps> = ({
         },
       ]}
       specs={[
-        { id: 'client', label: 'İstemci uygulaması', value: 'AysDeskPro.exe (Windows 10/11) ve Web Konsolu (/pro/connect)' },
+        { id: 'client', label: 'İstemci uygulaması', value: `AysDeskPro.exe (${versionInfo}) ve Web Konsolu (/pro/connect)` },
         { id: 'roles', label: 'Yetki rolleri', value: 'Sahip (owner), Yönetici (admin), Kullanıcı (agent)' },
         { id: 'logs', label: 'Bağlantı geçmişi', value: 'Yalnızca Admin/Sahip erişimli API ve filtreli geçmiş tablosu' },
-        { id: 'crypto', label: 'Şifre saklama', value: 'AES-256-GCM sunucu tarafı şifreleme; canlı oturumda WebRTC (DTLS)' },
+        { id: 'crypto', label: 'Şifre saklama ve oturum', value: 'Sunucuda saklanan cihaz ve tek kullanımlık link parolaları AES-256-GCM; canlı oturum WebRTC (DTLS)' },
         { id: 'api', label: 'Entegrasyon', value: 'X-AysDesk-Key REST API + Enroll Link + Webhook bildirimi' },
       ]}
       faqs={[

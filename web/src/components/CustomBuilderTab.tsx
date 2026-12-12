@@ -477,7 +477,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
       slug="custom"
       productName="Özel Marka"
       eyebrow="Özel Marka Oluşturucu"
-      title="Kendi logosuyla kurumsal istemci oluşturun"
+      title="Kendi markanızla istemci oluşturun"
       description="Uygulama adı, kurum logosu, renk teması ve sunucu güvenlik kurallarını tek seferde gömüp müşterilerinize markalı bir uzak masaüstü uygulaması dağıtın."
       checklist={[
         'Özel ürün adı, firma adı ve PNG/SVG logo',
@@ -494,7 +494,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
         label: 'Sunucu Kurulumunu İncele',
         onClick: () => onNavigate('/server'),
       }}
-      metaLine={`Çıktı: FirmaAdiniz.exe · Şablon Sürümü: ${versionInfo}`}
+      metaLine="PNG/SVG logo · Kilitli sunucu ve IP kuralları"
       heroScreenshotBarTitle="Özel Marka Masaüstü İstemcisi"
       heroScreenshotLabel="ÖZEL MARKA – Firma adı ve logosuyla özelleştirilmiş istemci"
       heroScreenshotSrc="/screenshots/desktop-home.png"
@@ -599,7 +599,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
         },
       ]}
       specs={[
-        { id: 'format', label: 'Çıktı dosyası', value: 'Özel adlandırılmış Windows EXE (/api/build-custom)' },
+        { id: 'format', label: 'Çıktı dosyası ve şablon sürümü', value: `FirmaAdiniz.exe (${versionInfo}, /api/build-custom)` },
         { id: 'logo', label: 'Logo desteği', value: 'PNG veya SVG (tarayıcıda 256x256 formatlanır)' },
         { id: 'lock', label: 'Yapılandırma kilidi', value: 'Sunucu adresi, ortak anahtar ve LAN/CIDR kuralları gömülebilir' },
         { id: 'platform', label: 'Hedef platform', value: 'Windows 10 / Windows 11 (64-bit)' },

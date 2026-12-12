@@ -19,9 +19,9 @@ import {
 import {
   Badge,
   Button,
-  DeviceComposition,
   Eyebrow,
   FaqAccordion,
+  HeroVisual,
   InlineLink,
   PRODUCTS_CATALOG,
   Reveal,
@@ -145,13 +145,13 @@ const VALUE_HIGHLIGHTS = [
   },
   {
     value: '256 bit',
-    label: 'AES-256-GCM koruma',
-    desc: 'Sunucuda saklanan cihaz ve tek kullanımlık kurulum parolaları için.',
+    label: 'AES-256-GCM parola saklama',
+    desc: 'Sunucuda saklanan kayıtlı cihaz ve tek kullanımlık kurulum parolalarını korur.',
   },
   {
     value: 'DTLS',
     label: 'WebRTC oturum şifrelemesi',
-    desc: 'Canlı ekran görüntüsü ve klavye/fare aktarımında uçtan uca şifreli kanal.',
+    desc: 'Canlı ekran görüntüsü ve klavye/fare aktarımında WebRTC (DTLS) şifreli oturum.',
   },
   {
     value: '8 renk',
@@ -234,28 +234,56 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
   return (
     <div>
-      {/* 1. HERO (85vh+, Sol %40 + Sağ %60 Cihaz Kompozisyonu, Arka Planda Tek %6 Geometrik Daire) */}
+      {/* 1. HERO (5fr/6fr >=1024px, H1 <= 3 satır, Home'a özel HeroVisual) */}
       <section className="ds-hero-band">
         <div className="ds-hero-circle" aria-hidden="true" />
         <div className="ds-container" style={{ position: 'relative', zIndex: 2 }}>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-            <div className="lg:col-span-5">
+          <div className="ds-hero-grid">
+            <div className="ds-hero-copy">
               <Eyebrow>Alaca Yazılım · Kurumsal Uzak Masaüstü</Eyebrow>
-              <h1 className="ds-hero-h1">Uzak masaüstü erişimi, kendi kontrolünüzde.</h1>
-              <p className="ds-body" style={{ marginTop: 'var(--space-24)', maxWidth: '480px', fontSize: '18px' }}>
+              <h1 className="ds-hero-h1">Uzak masaüstü, kendi kontrolünüzde</h1>
+              <p className="ds-body" style={{ marginTop: 'var(--space-16)', fontSize: '17px' }}>
                 Windows bilgisayarlara kurulum gerektirmeden tarayıcıdan veya masaüstü istemcisiyle
-                saniyeler içinde bağlanın.
+                saniyeler içinde bağlanın. İsterseniz tüm altyapıyı kendi sunucunuzda barındırın.
               </p>
 
-              <div
+              <ul
                 style={{
+                  listStyle: 'none',
+                  margin: 'var(--space-24) 0 0 0',
+                  padding: 0,
                   display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 'var(--space-24)',
-                  marginTop: 'var(--space-32)',
+                  flexDirection: 'column',
+                  gap: '8px',
                 }}
               >
+                {[
+                  'Windows 10/11 (64-bit) ve güncel web tarayıcıları',
+                  'Kurulum gerektirmeyen tek dosya istemci',
+                  'WebRTC (DTLS) ile şifrelenmiş oturum bağlantısı',
+                ].map((item) => (
+                  <li
+                    key={item}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: '15px',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    <Check
+                      size={18}
+                      strokeWidth={2}
+                      style={{ color: 'var(--success)', flexShrink: 0 }}
+                      aria-hidden="true"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="ds-hero-actions">
                 <Button
                   variant="primary"
                   size="lg"
@@ -264,28 +292,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 >
                   İndir
                 </Button>
-                <InlineLink href="/connect" onClick={go('/connect')}>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  mobileFullWidth
+                  onClick={() => onNavigate('/connect')}
+                >
                   Web&apos;den Bağlan
-                </InlineLink>
+                </Button>
               </div>
 
+              {/* TODO: Lisans modeli (ücretsiz bireysel / ticari kapsam) netleştirildiğinde bu not güncellenecek. */}
               <p className="ds-muted" style={{ marginTop: 'var(--space-16)' }}>
-                Windows 10/11 · Kurulum gerektirmez · Ücretsiz bireysel kullanım
+                Windows 10/11 · Kurulum gerektirmez · Kendi sunucunuzda barındırılabilir
               </p>
             </div>
 
-            <div className="lg:col-span-7">
-              <DeviceComposition
-                laptopSrc="/screenshots/desktop-home.png"
-                laptopSrcSet="/screenshots/desktop-home.png 1x, /screenshots/desktop-home@2x.png 2x"
-                laptopAlt="AysDesk masaüstü bağlantı ekranı"
-                phoneSrc="/screenshots/connect-phone-portrait.png"
-                phoneSrcSet="/screenshots/connect-phone-portrait.png 1x, /screenshots/connect-phone-portrait.png 2x"
-                phoneAlt="AysDesk web bağlantı ekranı 9 haneli oturum adresi"
-                monitorSrc="/screenshots/pro-console.png"
-                monitorSrcSet="/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x"
-                monitorAlt="AysDesk Professional merkezi cihaz paneli"
-              />
+            <div>
+              <HeroVisual variant="home" />
             </div>
           </div>
         </div>

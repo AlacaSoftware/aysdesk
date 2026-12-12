@@ -116,7 +116,7 @@ export const DownloadSelfHostTab: React.FC<Props> = ({
       slug="server"
       productName="AysDesk Server"
       eyebrow="AysDesk Server · Kendi Sunucunuzda Kurulum"
-      title="Sinyal ve aktarım altyapınızı kendiniz yönetin"
+      title="Uzak masaüstü altyapısı, kendi sunucunuzda"
       description="AysDesk Server bileşenini şirket içi ağınıza veya kendi bulut sunucunuza kurarak tüm oturum sinyallerini ve cihaz kayıtlarını tamamen kendi kontrolünüzde tutun."
       checklist={[
         'Docker Compose (Linux) veya tek EXE (Windows Server)',
@@ -136,7 +136,7 @@ export const DownloadSelfHostTab: React.FC<Props> = ({
         label: 'Kurulum Kılavuzu (PDF)',
         href: '/docs/aysdesk-sunucu-kurulum.pdf',
       }}
-      metaLine={`Paket: aysdesk-server.exe / Docker · Sürüm: ${versionInfo}`}
+      metaLine="Linux Docker Compose · Windows Server (8787 / 8788)"
       heroScreenshotBarTitle="AysDesk Server — Yönetim Konsolu (:8788)"
       heroScreenshotLabel="AYSDESK SERVER – Aktif oturumlar ve IP güvenlik ayarları"
       heroScreenshotSrc="/screenshots/server-admin.png"
@@ -242,7 +242,7 @@ export const DownloadSelfHostTab: React.FC<Props> = ({
       ]}
       specs={[
         { id: 'linux', label: 'Linux kurulum', value: 'Docker Compose (deploy/docker-compose.yml)' },
-        { id: 'win', label: 'Windows kurulum', value: 'aysdesk-server.exe (ek bağımlılık gerektirmez)' },
+        { id: 'win', label: 'Windows kurulum', value: `aysdesk-server.exe (${versionInfo}, ek bağımlılık gerektirmez)` },
         { id: 'ports', label: 'Varsayılan portlar', value: '8787 (İstemci/API/WebSocket), 8788 (Yönetim Paneli)' },
         { id: 'security', label: 'Ağ güvenliği', value: 'CIDR IP beyaz listesi, LAN-Only modu, scrypt yönetici girişi' },
         { id: 'docs', label: 'Dokümantasyon', value: 'İndirilebilir Kurulum Kılavuzu (PDF) ve Docker Compose' },

@@ -5,6 +5,7 @@ import {
   Button,
   ButtonLink,
   Eyebrow,
+  HeroVisual,
   InlineLink,
   Reveal,
   StickyMobileCta,
@@ -98,14 +99,92 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
 
   return (
     <div>
-      {/* 1. Hero & Önerilen Ürün Kartı (#F1F5FF) */}
-      <section className="ds-band-tint" style={{ borderTop: 0, paddingBlock: 'var(--space-72)' }}>
+      {/* 1. Hero + Downloads HeroVisual (#F1F5FF) */}
+      <section className="ds-hero-band">
+        <div className="ds-hero-circle" aria-hidden="true" />
+        <div className="ds-container" style={{ position: 'relative', zIndex: 2 }}>
+          <div className="ds-hero-grid">
+            <div className="ds-hero-copy">
+              <Eyebrow>Dağıtım paketleri</Eyebrow>
+              <h1 className="ds-hero-h1">İndirmeler</h1>
+              <p className="ds-body" style={{ marginTop: 'var(--space-16)', fontSize: '17px' }}>
+                Kurulumsuz Windows masaüstü istemcisini, AysDesk Professional paketini veya kendi
+                sunucunuz için dağıtım dosyalarını doğrudan indirin.
+              </p>
+
+              <ul
+                style={{
+                  listStyle: 'none',
+                  margin: 'var(--space-24) 0 0 0',
+                  padding: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                {[
+                  'Windows 10/11 (64-bit) — kurulum gerektirmez',
+                  `Güncel paket sürümü: ${versionText}${sizeText ? ` · ${sizeText}` : ''}`,
+                  'İsteğe bağlı Windows servisi ile kilit ekranı desteği',
+                ].map((item) => (
+                  <li
+                    key={item}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px' }}
+                  >
+                    <Check
+                      size={18}
+                      strokeWidth={2}
+                      style={{ color: 'var(--success)', flexShrink: 0 }}
+                      aria-hidden="true"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="ds-hero-actions">
+                {templateMissing ? (
+                  <Badge>Sürüm hazırlanıyor</Badge>
+                ) : (
+                  <ButtonLink
+                    href="/api/download/standard"
+                    download="AysDesk.exe"
+                    variant="primary"
+                    size="lg"
+                    mobileFullWidth
+                  >
+                    İndir (AysDesk.exe)
+                  </ButtonLink>
+                )}
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  mobileFullWidth
+                  onClick={() => onNavigate('/connect')}
+                >
+                  Web&apos;den Bağlan
+                </Button>
+              </div>
+
+              <p className="ds-muted" style={{ marginTop: 'var(--space-16)' }}>
+                Dosya indirildikten sonra çift tıklayarak hemen çalıştırabilirsiniz.
+              </p>
+            </div>
+
+            <div>
+              <HeroVisual variant="downloads" version={versionText} sizeText={sizeText} />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Tüm Paket Kartları (Beyaz) */}
+      <section className="ds-band-white">
         <div className="ds-container">
-          <div className="ds-prose" style={{ marginBottom: 'var(--space-48)' }}>
-            <Eyebrow>Dağıtım paketleri</Eyebrow>
-            <h1 className="ds-hero-h1">İndirmeler</h1>
-            <p className="ds-body" style={{ marginTop: 'var(--space-16)', fontSize: '18px' }}>
-              İhtiyacınıza göre kurulumsuz masaüstü istemcisini veya sunucu paketini seçip doğrudan indirin.
+          <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
+            <h2 className="ds-h2">Dağıtım paketleri</h2>
+            <p className="ds-muted" style={{ marginTop: '8px' }}>
+              İhtiyacınız olan istemci veya sunucu paketini seçin; ek kurulum sihirbazı gerekmez.
             </p>
           </div>
 
@@ -115,14 +194,14 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
               backgroundColor: 'var(--bg)',
               padding: 'var(--space-32)',
               gap: 'var(--space-24)',
-              boxShadow: 'var(--shadow-screenshot)',
+              marginBottom: 'var(--space-32)',
             }}
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               <div className="lg:col-span-8" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                   <Monitor size={24} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-                  <h2 className="ds-h2" style={{ margin: 0 }}>AysDesk</h2>
+                  <h3 className="ds-h2" style={{ margin: 0 }}>AysDesk</h3>
                   <Badge tone="accent">Önerilen</Badge>
                 </div>
 
@@ -157,8 +236,7 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
                   <ButtonLink
                     href="/api/download/standard"
                     download="AysDesk.exe"
-                    variant="primary"
-                    size="lg"
+                    variant="secondary"
                     mobileFullWidth
                   >
                     AysDesk İndir ({versionText})
@@ -172,17 +250,8 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* 2. Diğer 3 Ürün Kartı (Beyaz) */}
-      <section className="ds-band-white">
-        <div className="ds-container">
           <Reveal>
-            <div className="ds-prose" style={{ marginBottom: 'var(--space-24)' }}>
-              <h2 className="ds-h2">Diğer paketler ve kurumsal araçlar</h2>
-            </div>
-
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {secondaryPackages.map((pkg) => {
                 const Icon = pkg.icon;

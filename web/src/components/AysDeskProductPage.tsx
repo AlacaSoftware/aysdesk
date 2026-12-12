@@ -20,7 +20,7 @@ export const AysDeskProductPage: React.FC<AysDeskProductPageProps> = ({
       slug="aysdesk"
       productName="AysDesk"
       eyebrow="AysDesk Masaüstü"
-      title="Kurulumsuz uzak masaüstü erişimi"
+      title="Kurulumsuz uzak masaüstü bağlantısı"
       description="Tek yürütülebilir dosya ile saniyeler içinde uzak Windows bilgisayarlara bağlanın veya kendi ekranınızı paylaşın. Oturumlar açık kullanıcı onayı ya da gözetimsiz erişim parolasıyla korunur."
       checklist={[
         'Windows 10/11 (64-bit)',
@@ -33,12 +33,11 @@ export const AysDeskProductPage: React.FC<AysDeskProductPageProps> = ({
         downloadFilename: 'AysDesk.exe',
         unavailable: hasTemplateExe === false,
       }}
-      secondaryLink={{
+      secondaryButton={{
         label: "Web'den Bağlan",
-        href: '/connect',
         onClick: () => onNavigate('/connect'),
       }}
-      metaLine={`Dosya: AysDesk.exe · Sürüm: ${versionInfo}`}
+      metaLine="Windows 10/11 (64-bit) · Kurulum gerektirmez"
       heroScreenshotBarTitle="AysDesk Masaüstü — Ana Ekran"
       heroScreenshotLabel="AYSDESK MASAÜSTÜ – 9 haneli oturum adresi ve bağlantı ekranı"
       heroScreenshotSrc="/screenshots/desktop-home.png"
@@ -143,7 +142,7 @@ export const AysDeskProductPage: React.FC<AysDeskProductPageProps> = ({
       ]}
       specs={[
         { id: 'os', label: 'İşletim sistemi', value: 'Windows 10 / Windows 11 (64-bit)' },
-        { id: 'pkg', label: 'Dağıtım biçimi', value: 'Kurulumsuz tek dosya (AysDesk.exe)' },
+        { id: 'pkg', label: 'Dağıtım biçimi ve sürüm', value: `AysDesk.exe (${versionInfo}) — kurulumsuz tek dosya` },
         { id: 'crypto', label: 'Oturum şifrelemesi', value: 'WebRTC (DTLS) ile şifreli medya ve veri kanalı' },
         { id: 'tabs', label: 'Çoklu oturum', value: 'Sekmeli çalışma + ayrılabilir bağımsız pencere' },
         { id: 'update', label: 'Güncelleme', value: 'Arka planda otomatik sürüm yenileme' },

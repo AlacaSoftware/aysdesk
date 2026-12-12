@@ -5,10 +5,11 @@ import {
   Button,
   ButtonLink,
   DataTable,
-  DeviceComposition,
   type DeviceCompositionProps,
   Eyebrow,
   FaqAccordion,
+  HeroVisual,
+  type HeroVisualVariant,
   InlineLink,
   OtherProductsSection,
   ProductBreadcrumb,
@@ -78,6 +79,7 @@ export interface ProductPageTemplateProps {
   mobileHeroScreenshotSrcSet?: string;
   heroScreenshotBarTitle?: string;
   heroScreenshotAlt?: string;
+  heroVisualVariant?: HeroVisualVariant;
   deviceComposition?: DeviceCompositionProps;
   benefitStrip?: ProductBenefitItem[];
   overlayChipText?: string;
@@ -114,7 +116,6 @@ function renderFeatureVisual(feat: ProductFeatureBlock, priority = false) {
 export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
   slug,
   productName,
-  eyebrow,
   title,
   description,
   checklist,
@@ -122,11 +123,7 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
   secondaryButton,
   secondaryLink,
   metaLine,
-  heroScreenshotLabel,
-  heroScreenshotSrc,
-  heroScreenshotSrcSet,
-  heroScreenshotAlt,
-  deviceComposition,
+  heroVisualVariant,
   benefitStrip,
   overlayChipText,
   onNavigate,
@@ -138,19 +135,15 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
   ctaTitle,
   ctaDescription,
 }) => {
-  const effectiveComposition: DeviceCompositionProps = deviceComposition || {
-    laptopSrc: heroScreenshotSrc || '/screenshots/desktop-home.png',
-    laptopSrcSet:
-      heroScreenshotSrcSet || '/screenshots/desktop-home.png 1x, /screenshots/desktop-home@2x.png 2x',
-    laptopAlt: heroScreenshotAlt || heroScreenshotLabel,
-    phoneSrc: '/screenshots/connect-phone-portrait.png',
-    phoneSrcSet:
-      '/screenshots/connect-phone-portrait.png 1x, /screenshots/connect-phone-portrait.png 2x',
-    phoneAlt: `${productName} mobil web bağlantı görünümü`,
-    monitorSrc: '/screenshots/pro-console.png',
-    monitorSrcSet: '/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x',
-    monitorAlt: `${productName} yönetim ve oturum görünümü`,
-  };
+  const resolvedVisualVariant: HeroVisualVariant =
+    heroVisualVariant ||
+    (slug === 'aysdesk'
+      ? 'standard'
+      : slug === 'pro'
+        ? 'pro'
+        : slug === 'server'
+          ? 'server'
+          : 'custom');
 
   const resolvedBenefits: ProductBenefitItem[] =
     benefitStrip && benefitStrip.length > 0
@@ -181,18 +174,14 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
 
   return (
     <div>
-      {/* 1. HERO (85vh+ Açık Mavi #F1F5FF + %6 Daire + Cihaz Kompozisyonu) */}
+      {/* 1. HERO (5fr/6fr >=1024px, Breadcrumb tekrar eyebrow olmadan, sayfaya özel HeroVisual) */}
       <section className="ds-hero-band">
         <div className="ds-hero-circle" aria-hidden="true" />
         <div className="ds-container" style={{ position: 'relative', zIndex: 2 }}>
           <ProductBreadcrumb productName={productName} onNavigate={onNavigate} />
 
-          <div
-            className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center"
-            style={{ marginTop: 'var(--space-16)' }}
-          >
-            <div className="lg:col-span-5">
-              <Eyebrow>{eyebrow}</Eyebrow>
+          <div className="ds-hero-grid" style={{ marginTop: 'var(--space-16)' }}>
+            <div className="ds-hero-copy">
               <h1 className="ds-hero-h1">{title}</h1>
               <p className="ds-body" style={{ marginTop: 'var(--space-16)', fontSize: '17px' }}>
                 {description}
@@ -230,15 +219,7 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
                 ))}
               </ul>
 
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 'var(--space-16)',
-                  marginTop: 'var(--space-32)',
-                }}
-              >
+              <div className="ds-hero-actions">
                 {primaryAction?.unavailable ? (
                   <Badge>Sürüm hazırlanıyor</Badge>
                 ) : primaryAction?.onClick ? (
@@ -298,13 +279,15 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
                   ))}
               </div>
 
-              <p className="ds-muted" style={{ marginTop: 'var(--space-16)' }}>
-                {metaLine}
-              </p>
+              {metaLine && (
+                <p className="ds-muted" style={{ marginTop: 'var(--space-16)' }}>
+                  {metaLine}
+                </p>
+              )}
             </div>
 
-            <div className="lg:col-span-7">
-              <DeviceComposition {...effectiveComposition} />
+            <div>
+              <HeroVisual variant={resolvedVisualVariant} />
             </div>
           </div>
         </div>
