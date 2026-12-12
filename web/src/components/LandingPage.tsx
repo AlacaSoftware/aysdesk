@@ -1,27 +1,32 @@
 import React, { useState } from 'react';
 import {
+  Activity,
+  Briefcase,
   Check,
   ChevronDown,
+  FolderTree,
   Globe,
+  Headphones,
   KeyRound,
+  Laptop,
   Lock,
   Minus,
-  Monitor,
-  Paintbrush,
   Server,
   ShieldCheck,
+  Terminal,
   Zap,
 } from 'lucide-react';
 import {
   Badge,
   Button,
-  Card,
+  DeviceComposition,
   Eyebrow,
   FaqAccordion,
   InlineLink,
   PRODUCTS_CATALOG,
   Reveal,
   ScreenshotFrame,
+  ScreenshotPlaceholder,
   StickyMobileCta,
   type FaqEntry,
 } from './ui';
@@ -30,49 +35,128 @@ interface LandingPageProps {
   onNavigate: (path: string) => void;
 }
 
-const HIGHLIGHT_BAND_ITEMS = [
+const TRUST_STATEMENTS = [
   {
     icon: KeyRound,
-    title: '9 haneli kod ile bağlantı',
-    desc: 'Tek oturum adresiyle saniyeler içinde destek başlatın.',
+    title: '9 haneli kodla bağlantı',
+    desc: 'Tek oturum adresi paylaşarak saniyeler içinde uzak erişim başlatın.',
   },
   {
     icon: Zap,
     title: 'Kurulum gerektirmez',
-    desc: 'Windows istemcisi tek yürütülebilir dosya olarak çalışır.',
+    desc: 'Windows istemcisi tek yürütülebilir (.exe) dosya olarak hemen açılır.',
   },
   {
     icon: Globe,
-    title: 'Tarayıcıdan bağlantı',
-    desc: 'Ek yazılım yüklemeden doğrudan web ekranından bağlanın.',
+    title: 'Tarayıcıdan bağlanın',
+    desc: 'Ek yazılım yüklemeden doğrudan web üzerinden oturum yönetin.',
   },
   {
     icon: Server,
-    title: 'Kendi sunucunda barındırma',
-    desc: 'Sinyal ve aktarım altyapısını kendi ağınızda yönetin.',
+    title: 'Kendi sunucunuzda barındırın',
+    desc: 'Tüm sinyal ve aktarım altyapısını şirket ağınız içinde çalıştırın.',
   },
 ];
 
-const WHY_ITEMS = [
+const TEAM_SCENARIOS = [
   {
-    icon: Zap,
-    title: 'Kurulumsuz kullanım',
-    desc: 'Müşteriniz karmaşık kurulum adımlarıyla uğraşmaz; indirdiği dosyayı çalıştırıp 9 haneli kodu paylaşır.',
+    id: 'support',
+    label: 'BT Destek',
+    icon: Headphones,
+    headline: 'Müşteri taleplerini tek konsoldan yanıtlayın',
+    bullets: [
+      'Müşteri ve şube cihazlarını klasör ağacında düzenli yönetin',
+      'Tek kullanımlık kurulum linki ile cihazları doğrudan listenize kaydedin',
+      'Admin yetkili Bağlantı Geçmişi ile kimin ne kadar süre bağlandığını izleyin',
+    ],
+    linkLabel: "AysDesk Professional'ı incele",
+    href: '/pro',
+    src: '/screenshots/pro-console.png',
+    srcSet: '/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x',
+    mobileSrc: '/screenshots/pro-console-mobile.png',
+    mobileSrcSet: '/screenshots/pro-console-mobile.png 1x, /screenshots/pro-console-mobile@2x.png 2x',
+    barTitle: 'aysdesk.com/pro/connect',
+    alt: 'BT destek ekipleri için AysDesk Professional cihaz yönetim paneli',
   },
   {
-    icon: Server,
-    title: 'Kendi sunucunda barındırma',
-    desc: 'Docker Compose veya Windows Server paketiyle verilerinizi tamamen kurum ağınız içinde tutarsınız.',
+    id: 'accounting',
+    label: 'Muhasebe ve Ofis',
+    icon: Briefcase,
+    headline: 'Birden fazla şube ve ERP ekranını yan yana izleyin',
+    bullets: [
+      'Aynı pencere içinde birden fazla oturumu sekmeler halinde açık tutun',
+      'İstediğiniz oturum sekmesini dışarı sürükleyip yan yana pencereye taşıyın',
+      'Kopyalanan belge ve metinleri iki yönlü pano ile hızla aktarın',
+    ],
+    linkLabel: 'Çoklu sekme özelliklerini gör',
+    href: '/aysdesk',
+    src: '/screenshots/desktop-tabs.png',
+    srcSet: '/screenshots/desktop-tabs.png 1x, /screenshots/desktop-tabs@2x.png 2x',
+    mobileSrc: '/screenshots/desktop-tabs-mobile.png',
+    mobileSrcSet: '/screenshots/desktop-tabs-mobile.png 1x, /screenshots/desktop-tabs-mobile@2x.png 2x',
+    barTitle: 'AysDesk Masaüstü — Sekmeler',
+    alt: 'Muhasebe ve ofis bilgisayarları için yan yana çoklu oturum ekranı',
   },
   {
-    icon: KeyRound,
-    title: 'Rol bazlı yetki',
-    desc: 'Yalnızca yetkili yöneticiler kayıtlı cihaz şifrelerini görüntüleyip bağlantı loglarını denetleyebilir.',
+    id: 'remote',
+    label: 'Uzaktan Çalışma',
+    icon: Laptop,
+    headline: 'Ofisteki bilgisayarınıza her yerden güvenle bağlanın',
+    bullets: [
+      'Gözetimsiz erişim parolası ile onay beklemeden kendi makinenize bağlanın',
+      'Windows sistem servisi sayesinde kilit ekranı ve Ctrl+Alt+Del kontrolünü kullanın',
+      'Gelen bağlantılarda kabul, ret veya engelleme tercihlerini anında uygulayın',
+    ],
+    linkLabel: "AysDesk'i incele",
+    href: '/aysdesk',
+    src: '/screenshots/security-approval.png',
+    srcSet: '/screenshots/security-approval.png 1x, /screenshots/security-approval@2x.png 2x',
+    mobileSrc: '/screenshots/security-approval-mobile.png',
+    mobileSrcSet: '/screenshots/security-approval-mobile.png 1x, /screenshots/security-approval-mobile@2x.png 2x',
+    barTitle: 'AysDesk — Erişim Onayı & Güvenlik',
+    alt: 'Uzaktan çalışma için güvenli bağlantı onayı ve ön sohbet ekranı',
   },
   {
-    icon: Paintbrush,
-    title: 'Özel marka (kendi logonla EXE)',
-    desc: 'Kurum logosu, ürün adı ve sabit sunucu adresi gömülü özel istemci paketini webden üretin.',
+    id: 'sysadmin',
+    label: 'Sistem Yöneticileri',
+    icon: Terminal,
+    headline: 'Ağ politikalarınızı ve markalı istemcilerinizi yönetin',
+    bullets: [
+      '8788 portundaki yönetim konsolundan aktif oturumları ve eşleşmeleri izleyin',
+      'CIDR destekli IP beyaz listesi ve yalnızca yerel ağ (LAN-Only) kısıtlaması uygulayın',
+      'Kendi logonuz ve kilitli sunucu adresinizle Özel Marka EXE derleyin',
+    ],
+    linkLabel: 'Sunucu kurulumunu incele',
+    href: '/server',
+    src: '/screenshots/server-admin.png',
+    srcSet: '/screenshots/server-admin.png 1x, /screenshots/server-admin@2x.png 2x',
+    mobileSrc: '/screenshots/server-admin-mobile.png',
+    mobileSrcSet: '/screenshots/server-admin-mobile.png 1x, /screenshots/server-admin-mobile@2x.png 2x',
+    barTitle: 'AysDesk Server — Yönetim (:8788)',
+    alt: 'Sistem yöneticileri için AysDesk Server yönetim ve güvenlik ekranı',
+  },
+];
+
+const VALUE_HIGHLIGHTS = [
+  {
+    value: '9 haneli',
+    label: 'Kodla eşleşme',
+    desc: 'Kurulum gerektirmeden sabit makine veya web adresiyle bağlantı.',
+  },
+  {
+    value: '256 bit',
+    label: 'AES-256-GCM koruma',
+    desc: 'Sunucuda saklanan cihaz ve tek kullanımlık kurulum parolaları için.',
+  },
+  {
+    value: 'DTLS',
+    label: 'WebRTC oturum şifrelemesi',
+    desc: 'Canlı ekran görüntüsü ve klavye/fare aktarımında uçtan uca şifreli kanal.',
+  },
+  {
+    value: '8 renk',
+    label: 'Özel marka teması',
+    desc: 'Firma logosu ve seçtiğiniz kurumsal vurgu rengiyle EXE derleme.',
   },
 ];
 
@@ -91,33 +175,14 @@ const COMPARISON_MATRIX: Array<{
   { feature: 'Kendi sunucu', aysdesk: false, pro: true, server: true, custom: true },
 ];
 
-const HOW_IT_WORKS_STEPS = [
-  {
-    step: '1',
-    title: 'İndir',
-    desc: 'Tek dosya AysDesk istemcisini çalıştırın veya doğrudan Web’den Bağlan ekranını açın.',
-  },
-  {
-    step: '2',
-    title: 'Kodu paylaş',
-    desc: 'Ekranda oluşan 9 haneli oturum adresini ya da Pro tek kullanımlık kurulum linkini iletin.',
-  },
-  {
-    step: '3',
-    title: 'Bağlan',
-    desc: 'Onay veya kayıtlı erişim parolasıyla şifreli uzak masaüstü oturumunu anında başlatın.',
-  },
-];
-
 const SECURITY_BULLETS = [
-  'Canlı ekran ve kontrol trafiği WebRTC (DTLS) ile şifreli olarak iletilir.',
-  'Sunucuda saklanan cihaz ve tek kullanımlık kurulum şifreleri AES-256-GCM ile korunur.',
-  'Pro konsolunda sahip, yönetici (admin) ve destek kullanıcısı (agent) için rol bazlı yetki uygulanır.',
-  'Bağlantı günlükleri yalnızca yönetici yetkisiyle ve zaman, süre, yöntem detaylarıyla izlenir.',
-  'CIDR destekli IP izin listesi ve yalnızca yerel ağ (LAN-Only) modu sunucu tarafında zorunlu kılınabilir.',
+  'Canlı ekran ve kontrol akışı WebRTC (DTLS) ile şifreli olarak taşınır.',
+  'Sunucuda saklanan cihaz parolaları ve kurulum linkleri AES-256-GCM ile korunur.',
+  'Pro konsolunda sahip, yönetici (admin) ve kullanıcı (agent) rol yetkileri ayrılır.',
+  'CIDR IP beyaz listesi ve yalnızca yerel ağ (LAN-Only) modu doğrudan sunucuda uygulanır.',
 ];
 
-// TODO: Gerçek müşteri ticari lisans veya kurumsal SLA detayları netleştiğinde "Ücretsiz mi?" ve "Destek" cevapları genişletilebilir.
+// TODO: Gerçek müşteri ticari lisans veya kurumsal SLA detayları netleştiğinde "Ücretsiz mi?" ve "Destek" cevapları güncellenecek.
 const HOME_FAQS: FaqEntry[] = [
   {
     question: 'Kurulum gerekiyor mu?',
@@ -132,7 +197,7 @@ const HOME_FAQS: FaqEntry[] = [
   {
     question: 'Verilerim nereden geçiyor?',
     answer:
-      'Oturum sinyalleşmesi AysDesk sunucusu üzerinden kurulur; canlı görüntü ve kontrol akışı WebRTC (DTLS) ile peer-to-peer ya da ağ kısıtlarında yapılandırılmış aktarım kanalı üzerinden iletilir. Sunucu üzerinde kayıtlı cihaz parolaları ise AES-256-GCM ile şifrelenerek saklanır.',
+      'Oturum sinyalleşmesi AysDesk sunucusu üzerinden kurulur; canlı görüntü ve kontrol akışı WebRTC (DTLS) ile şifrelenir. Sunucu üzerinde kayıtlı cihaz parolaları AES-256-GCM ile saklanır.',
   },
   {
     question: 'Kendi sunucuma kurabilir miyim?',
@@ -142,12 +207,12 @@ const HOME_FAQS: FaqEntry[] = [
   {
     question: 'Hangi işletim sistemleri destekleniyor?',
     answer:
-      'Masaüstü istemcisi Windows 10 ve Windows 11 (64-bit) sistemlerde çalışır. Web’den Bağlan arayüzü ise güncel tarayıcılar üzerinden farklı işletim sistemlerinden erişilebilir; sunucu tarafı Linux Docker ve Windows Server destekler.',
+      'Masaüstü istemcisi Windows 10 ve Windows 11 (64-bit) sistemlerde çalışır. Web’den Bağlan arayüzü güncel tarayıcılardan erişilebilir; sunucu tarafı Linux Docker ve Windows Server destekler.',
   },
   {
     question: 'Kendi markamla dağıtabilir miyim?',
     answer:
-      'Evet. Özel Marka Oluşturucu sayfasından firma adınızı, logonuzu, vurgu renginizi ve sunucu adresinizi belirleyip doğrudan kurumunuza özel derlenmiş Windows EXE dosyasını indirebilirsiniz.',
+      'Evet. Özel Marka Oluşturucu sayfasından firma adınızı, logonuzu, vurgu renginizi ve sunucu adresinizi belirleyip doğrudan kurumunuza özel Windows EXE dosyasını indirebilirsiniz.',
   },
   {
     question: 'Destek nasıl alırım?',
@@ -157,7 +222,10 @@ const HOME_FAQS: FaqEntry[] = [
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
+  const [activeTeamId, setActiveTeamId] = useState<string>(TEAM_SCENARIOS[0].id);
   const [compareExpanded, setCompareExpanded] = useState(false);
+
+  const activeTeam = TEAM_SCENARIOS.find((t) => t.id === activeTeamId) || TEAM_SCENARIOS[0];
 
   const go = (path: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -166,17 +234,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
   return (
     <div>
-      {/* 1. HERO (Açık Mavi-Gri #F1F5FF) */}
-      <section className="ds-band-tint" style={{ borderTop: 0 }}>
-        <div className="ds-container">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      {/* 1. HERO (85vh+, Sol %40 + Sağ %60 Cihaz Kompozisyonu, Arka Planda Tek %6 Geometrik Daire) */}
+      <section className="ds-hero-band">
+        <div className="ds-hero-circle" aria-hidden="true" />
+        <div className="ds-container" style={{ position: 'relative', zIndex: 2 }}>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
             <div className="lg:col-span-5">
               <Eyebrow>Alaca Yazılım · Kurumsal Uzak Masaüstü</Eyebrow>
-              <h1 className="ds-hero-h1">Uzak masaüstü bağlantısı, kendi kontrolünüzde.</h1>
-              <p className="ds-body" style={{ marginTop: 'var(--space-16)', maxWidth: '520px' }}>
+              <h1 className="ds-hero-h1">Uzak masaüstü erişimi, kendi kontrolünüzde.</h1>
+              <p className="ds-body" style={{ marginTop: 'var(--space-24)', maxWidth: '480px', fontSize: '18px' }}>
                 Windows bilgisayarlara kurulum gerektirmeden tarayıcıdan veya masaüstü istemcisiyle
-                saniyeler içinde bağlanın. Müşterilerinizi tek merkezden yönetin ya da tüm altyapıyı
-                kendi sunucunuzda çalıştırın.
+                saniyeler içinde bağlanın.
               </p>
 
               <div
@@ -184,16 +252,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: 'var(--space-12)',
-                  marginTop: 'var(--space-24)',
+                  gap: 'var(--space-24)',
+                  marginTop: 'var(--space-32)',
                 }}
               >
-                <Button variant="primary" mobileFullWidth onClick={() => onNavigate('/downloads')}>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  mobileFullWidth
+                  onClick={() => onNavigate('/downloads')}
+                >
                   İndir
                 </Button>
-                <Button variant="secondary" mobileFullWidth onClick={() => onNavigate('/connect')}>
+                <InlineLink href="/connect" onClick={go('/connect')}>
                   Web&apos;den Bağlan
-                </Button>
+                </InlineLink>
               </div>
 
               <p className="ds-muted" style={{ marginTop: 'var(--space-16)' }}>
@@ -202,29 +275,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             </div>
 
             <div className="lg:col-span-7">
-              <ScreenshotFrame
-                priority
-                barTitle="aysdesk.com/connect"
-                src="/screenshots/connect-screen.png"
-                srcSet="/screenshots/connect-screen.png 1x, /screenshots/connect-screen@2x.png 2x"
-                mobileSrc="/screenshots/connect-screen-mobile.png"
-                mobileSrcSet="/screenshots/connect-screen-mobile.png 1x, /screenshots/connect-screen-mobile@2x.png 2x"
-                alt="AysDesk Web'den Bağlan ekranı: 9 haneli oturum adresi ve kod girişi"
+              <DeviceComposition
+                laptopSrc="/screenshots/desktop-home.png"
+                laptopSrcSet="/screenshots/desktop-home.png 1x, /screenshots/desktop-home@2x.png 2x"
+                laptopAlt="AysDesk masaüstü bağlantı ekranı"
+                phoneSrc="/screenshots/connect-phone-portrait.png"
+                phoneSrcSet="/screenshots/connect-phone-portrait.png 1x, /screenshots/connect-phone-portrait.png 2x"
+                phoneAlt="AysDesk web bağlantı ekranı 9 haneli oturum adresi"
+                monitorSrc="/screenshots/pro-console.png"
+                monitorSrcSet="/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x"
+                monitorAlt="AysDesk Professional merkezi cihaz paneli"
               />
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. SAYISAL / YETKİNLİK VURGU BANDI (Marka Mavisi #2563EB, Beyaz Yazı) */}
-      <section className="ds-band-brand" aria-label="Temel yetenekler">
+      {/* 2. GÜVEN / YETKİNLİK ŞERİDİ (Beyaz Zemin) */}
+      {/* TODO: Gerçek müşteri referans logoları sağlandığında gri tonlu tek satır logo şeridi eklenecek. */}
+      <section className="ds-band-white" aria-label="Temel yetkinlikler">
         <div className="ds-container">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {HIGHLIGHT_BAND_ITEMS.map(({ icon: Icon, title, desc }) => (
-              <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <Icon size={24} strokeWidth={1.75} aria-hidden="true" style={{ color: '#ffffff' }} />
-                <h2 className="ds-stat-title">{title}</h2>
-                <p className="ds-muted" style={{ margin: 0 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
+            {TRUST_STATEMENTS.map(({ icon: Icon, title, desc }) => (
+              <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <Icon size={28} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                <h2 className="ds-stat-title" style={{ color: 'var(--text)' }}>
+                  {title}
+                </h2>
+                <p className="ds-muted" style={{ fontSize: '15px' }}>
                   {desc}
                 </p>
               </div>
@@ -233,52 +311,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 3. ÖZELLİKLER (Beyaz Zemin, Zigzag, %58 Görsel) */}
-      <section className="ds-band-white">
-        <div
-          className="ds-container"
-          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-72)' }}
-        >
+      {/* 3A. ÖZELLİK BLOK A (Açık Mavi-Gri #F1F5FF, Sol %60 Büyük Cihaz Görseli + Sağ Metin) */}
+      <section className="ds-band-tint">
+        <div className="ds-container">
           <Reveal>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-5">
-                <Eyebrow>Çoklu oturum üretkenliği</Eyebrow>
-                <h2 className="ds-marketing-h2">Aynı anda birden fazla bilgisayarı yönetin</h2>
-                <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
-                  Tek masaüstü penceresindeki sekmeler arasında geçiş yaparak farklı cihazlara
-                  eşzamanlı destek verin. İhtiyaç duyduğunuz sekmeyi sürükleyip ayrı pencerede yan
-                  yana çalıştırmaya devam edin.
-                </p>
-                <ul
-                  style={{
-                    listStyle: 'none',
-                    padding: 0,
-                    margin: 'var(--space-16) 0 0 0',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                  }}
-                >
-                  {[
-                    'Ayrılabilir sekmelerle yan yana çoklu ekran izleme',
-                    'İki yönlü metin ve dosya pano aktarımı',
-                    'Windows servisi ile kilit ekranında Ctrl+Alt+Del desteği',
-                  ].map((pt) => (
-                    <li
-                      key={pt}
-                      style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px' }}
-                    >
-                      <Check size={17} strokeWidth={2} style={{ color: 'var(--success)', flexShrink: 0 }} aria-hidden="true" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div style={{ marginTop: 'var(--space-16)' }}>
-                  <InlineLink href="/aysdesk" onClick={go('/aysdesk')}>
-                    AysDesk masaüstü istemcisini incele
-                  </InlineLink>
-                </div>
-              </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-7">
                 <ScreenshotFrame
                   barTitle="AysDesk Masaüstü — Çoklu Sekme"
@@ -286,76 +323,114 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   srcSet="/screenshots/desktop-tabs.png 1x, /screenshots/desktop-tabs@2x.png 2x"
                   mobileSrc="/screenshots/desktop-tabs-mobile.png"
                   mobileSrcSet="/screenshots/desktop-tabs-mobile.png 1x, /screenshots/desktop-tabs-mobile@2x.png 2x"
-                  alt="AysDesk masaüstü istemcisinde çoklu oturum sekmeleri"
-                  caption="Aktif destek oturumları üst sekme çubuğunda listelenir ve ayrı pencereye taşınabilir."
+                  alt="Aynı anda birden fazla uzak bilgisayara bağlı sekmeli AysDesk penceresi"
                 />
               </div>
-            </div>
-          </Reveal>
-
-          <Reveal>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-5 lg:order-2">
-                <Eyebrow>Destek operasyonları</Eyebrow>
-                <h2 className="ds-marketing-h2">Müşteri cihazlarını tek panelden kontrol edin</h2>
-                <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
-                  Müşteri ve şube makinelerini alt klasörler halinde gruplayın, çevrimiçi durumu anlık
-                  izleyin. Tek kullanımlık indirme linki ile kurulumdan hemen sonra cihazı müşteri
-                  klasörüne kaydedin.
-                </p>
+              <div className="lg:col-span-5">
+                <Eyebrow>Çoklu oturum üretkenliği</Eyebrow>
+                <h2 className="ds-marketing-h2">Aynı anda birden fazla bilgisayarı yönetin</h2>
                 <ul
                   style={{
                     listStyle: 'none',
                     padding: 0,
-                    margin: 'var(--space-16) 0 0 0',
+                    margin: 'var(--space-24) 0 0 0',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '8px',
+                    gap: '12px',
                   }}
                 >
                   {[
-                    'Klasör hiyerarşisi ve canlı çevrimiçi/çevrimdışı göstergesi',
-                    'Yönetici yetkili şifre görünürlüğü ve bağlantı günlükleri',
-                    'Harici ERP sistemleri için API anahtarı ve webhook uyumu',
+                    'Ayrılabilir sekmelerle farklı cihazları yan yana pencerelerde izleyin.',
+                    'Metin ve kopyalanan dosyaları iki yönlü pano üzerinden anında aktarın.',
+                    'Windows servisi ile kilit ekranında Ctrl+Alt+Del gönderip oturum açın.',
                   ].map((pt) => (
                     <li
                       key={pt}
-                      style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px' }}
+                      style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '16px' }}
                     >
-                      <Check size={17} strokeWidth={2} style={{ color: 'var(--success)', flexShrink: 0 }} aria-hidden="true" />
+                      <Check
+                        size={18}
+                        strokeWidth={2}
+                        style={{ color: 'var(--success)', flexShrink: 0, marginTop: '4px' }}
+                        aria-hidden="true"
+                      />
                       <span>{pt}</span>
                     </li>
                   ))}
                 </ul>
-                <div style={{ marginTop: 'var(--space-16)' }}>
-                  <InlineLink href="/pro" onClick={go('/pro')}>
-                    AysDesk Professional&apos;ı incele
+                <div style={{ marginTop: 'var(--space-24)' }}>
+                  <InlineLink href="/aysdesk" onClick={go('/aysdesk')}>
+                    AysDesk özelliklerini incele
                   </InlineLink>
                 </div>
               </div>
-              <div className="lg:col-span-7 lg:order-1">
-                <ScreenshotFrame
-                  barTitle="aysdesk.com/pro/connect"
-                  src="/screenshots/pro-console.png"
-                  srcSet="/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x"
-                  mobileSrc="/screenshots/pro-console-mobile.png"
-                  mobileSrcSet="/screenshots/pro-console-mobile.png 1x, /screenshots/pro-console-mobile@2x.png 2x"
-                  alt="AysDesk Professional konsolu: müşteri klasörleri ve çevrimiçi cihaz listesi"
-                  caption="Destek konsolunda müşteri klasörleri, çevrimiçi cihazlar ve tek tıkla bağlantı butonları yer alır."
-                />
-              </div>
             </div>
           </Reveal>
+        </div>
+      </section>
 
+      {/* 3B. ÖZELLİK BLOK B (Tam Genişlik Marka Mavisi #2563EB + Alt Bandı Taşan Görsel) */}
+      <section className="ds-band-overflow-top">
+        <div className="ds-container">
           <Reveal>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div style={{ maxWidth: '760px', margin: '0 auto', textAlign: 'center' }}>
+              <Eyebrow>AysDesk Professional</Eyebrow>
+              <h2 className="ds-marketing-h2">Destek ekibinizi tek merkezde toplayın</h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8" style={{ marginTop: 'var(--space-48)' }}>
+              {[
+                {
+                  icon: FolderTree,
+                  title: 'Klasörlü cihaz ağacı',
+                  desc: 'Müşteri ve şube makinelerini alt klasörlerde toplayıp çevrimiçi durumunu anlık görün.',
+                },
+                {
+                  icon: ShieldCheck,
+                  title: 'Rol bazlı erişim ve log',
+                  desc: 'Yalnızca yetkili yöneticiler cihaz parolalarını ve bağlantı geçmişini denetler.',
+                },
+                {
+                  icon: KeyRound,
+                  title: 'Tek kullanımlık kurulum linki',
+                  desc: 'Müşteriye özel indirme linkiyle cihazı ilk açılışta ilgili klasöre otomatik kaydedin.',
+                },
+              ].map(({ icon: Icon, title, desc }) => (
+                <div key={title} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <Icon size={22} strokeWidth={1.75} style={{ color: '#ffffff' }} aria-hidden="true" />
+                  <h3 className="ds-h3">{title}</h3>
+                  <p className="ds-muted" style={{ margin: 0 }}>
+                    {desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="ds-band-overflow-visual" style={{ maxWidth: '1040px', marginInline: 'auto' }}>
+              <ScreenshotFrame
+                barTitle="aysdesk.com/pro/connect"
+                src="/screenshots/pro-console.png"
+                srcSet="/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x"
+                mobileSrc="/screenshots/pro-console-mobile.png"
+                mobileSrcSet="/screenshots/pro-console-mobile.png 1x, /screenshots/pro-console-mobile@2x.png 2x"
+                alt="AysDesk Professional merkezi cihaz ve müşteri yönetim paneli"
+              />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 3C. ÖZELLİK BLOK C (Beyaz Zemin, Ters Zigzag + Üzerine Bindirilmiş Bilgi Kartı) */}
+      <section className="ds-band-white ds-band-after-overflow">
+        <div className="ds-container">
+          <Reveal>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-5">
                 <Eyebrow>Altyapı egemenliği</Eyebrow>
-                <h2 className="ds-marketing-h2">Bağlantı trafiğini kendi ağınızda barındırın</h2>
+                <h2 className="ds-marketing-h2">Tüm bağlantı trafiğini kendi ağınızda yönetin</h2>
                 <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
-                  Sinyal ve aktarım sunucusunu Docker Compose veya Windows Server üzerinde şirket
-                  içi sunucunuza kurun. Ayrı yönetim panelinden IP izin listesi ve yerel ağ modunu
-                  anında yönetin.
+                  Sinyal sunucusunu Docker Compose veya tek Windows Server dosyasıyla kendi
+                  sunucunuza kurun. Şirket içi erişimi IP beyaz listesi ve yerel ağ moduyla koruyun.
                 </p>
                 <ul
                   style={{
@@ -364,13 +439,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     margin: 'var(--space-16) 0 0 0',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '8px',
+                    gap: '10px',
                   }}
                 >
                   {[
-                    '8787 istemci portu ve şifreli 8788 yönetim konsolu',
+                    '8788 portunda dahili sunucu yönetim paneli',
                     'CIDR IP beyaz listesi ve yalnızca yerel ağ (LAN) kısıtı',
-                    'Kendi alan adınızla Özel Marka istemci derleme',
+                    'Kendi alan adınızla Özel Marka istemci üretimi',
                   ].map((pt) => (
                     <li
                       key={pt}
@@ -381,21 +456,123 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     </li>
                   ))}
                 </ul>
-                <div style={{ marginTop: 'var(--space-16)' }}>
+                <div style={{ marginTop: 'var(--space-24)' }}>
                   <InlineLink href="/server" onClick={go('/server')}>
-                    Kendi sunucunuzda kurulumu incele
+                    Sunucu kurulumunu incele
                   </InlineLink>
                 </div>
               </div>
-              <div className="lg:col-span-7">
+
+              <div className="lg:col-span-7" style={{ position: 'relative' }}>
                 <ScreenshotFrame
                   barTitle="AysDesk Server — Yönetim Paneli (:8788)"
                   src="/screenshots/server-admin.png"
                   srcSet="/screenshots/server-admin.png 1x, /screenshots/server-admin@2x.png 2x"
                   mobileSrc="/screenshots/server-admin-mobile.png"
                   mobileSrcSet="/screenshots/server-admin-mobile.png 1x, /screenshots/server-admin-mobile@2x.png 2x"
-                  alt="AysDesk sunucu yönetim paneli: aktif oturumlar ve IP güvenlik ayarları"
-                  caption="Sunucu yönetim paneli çevrimiçi cihazları, aktif oturumları ve IP erişim kurallarını gösterir."
+                  alt="AysDesk Server yönetim konsolu ve aktif oturum listesi"
+                />
+                <div className="ds-overlay-chip">
+                  <Activity size={18} strokeWidth={2} style={{ color: 'var(--success)' }} aria-hidden="true" />
+                  <span>Bağlantı kuruldu · 3 cihaz çevrimiçi</span>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 4. KULLANIM SENARYOLARI (Sekmeli, Açık Mavi-Gri #F1F5FF) */}
+      <section className="ds-band-tint">
+        <div className="ds-container">
+          <Reveal>
+            <div style={{ textAlign: 'center', maxWidth: '680px', margin: '0 auto var(--space-32)' }}>
+              <Eyebrow>Kullanım senaryoları</Eyebrow>
+              <h2 className="ds-marketing-h2">Her ekip için</h2>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Ekip kullanım senaryoları"
+              style={{
+                display: 'flex',
+                gap: '8px',
+                overflowX: 'auto',
+                scrollbarWidth: 'none',
+                paddingBottom: '4px',
+                justifyContent: 'flex-start',
+              }}
+              className="md:justify-center"
+            >
+              {TEAM_SCENARIOS.map((tab) => {
+                const Icon = tab.icon;
+                const isSelected = tab.id === activeTeam.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActiveTeamId(tab.id)}
+                    className={`ds-btn ${isSelected ? 'ds-btn-primary' : 'ds-btn-secondary'}`.trim()}
+                  >
+                    <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              key={activeTeam.id}
+              role="tabpanel"
+              className="ds-tab-pane grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
+              style={{ marginTop: 'var(--space-48)' }}
+            >
+              <div className="lg:col-span-5">
+                <h3 className="ds-h2" style={{ color: 'var(--text)' }}>
+                  {activeTeam.headline}
+                </h3>
+                <ul
+                  style={{
+                    listStyle: 'none',
+                    padding: 0,
+                    margin: 'var(--space-24) 0 0 0',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                  }}
+                >
+                  {activeTeam.bullets.map((b) => (
+                    <li
+                      key={b}
+                      style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '16px' }}
+                    >
+                      <Check
+                        size={18}
+                        strokeWidth={2}
+                        style={{ color: 'var(--success)', flexShrink: 0, marginTop: '4px' }}
+                        aria-hidden="true"
+                      />
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div style={{ marginTop: 'var(--space-24)' }}>
+                  <InlineLink href={activeTeam.href} onClick={go(activeTeam.href)}>
+                    {activeTeam.linkLabel}
+                  </InlineLink>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7">
+                <ScreenshotFrame
+                  barTitle={activeTeam.barTitle}
+                  src={activeTeam.src}
+                  srcSet={activeTeam.srcSet}
+                  mobileSrc={activeTeam.mobileSrc}
+                  mobileSrcSet={activeTeam.mobileSrcSet}
+                  alt={activeTeam.alt}
                 />
               </div>
             </div>
@@ -403,101 +580,123 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 4. NEDEN AYSDESK (Tek Koyu #0F172A Bant) */}
-      <section className="ds-band-dark">
+      {/* 5. BÜYÜK DEĞER BANDI (Koyu Bant #0F172A — Tek Koyu Bölüm) */}
+      <section className="ds-band-dark" aria-label="Doğrulanabilir teknik değerler">
         <div className="ds-container">
           <Reveal>
-            <div className="ds-prose" style={{ marginBottom: 'var(--space-48)' }}>
-              <Eyebrow>Neden AysDesk</Eyebrow>
-              <h2 className="ds-marketing-h2">Karmaşık kurulumlar olmadan kurumsal kontrol</h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
-              {WHY_ITEMS.map(({ icon: Icon, title, desc }) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
+              {VALUE_HIGHLIGHTS.map((item) => (
                 <div
-                  key={title}
+                  key={item.value}
                   style={{
+                    borderTop: '1px solid rgba(148, 163, 184, 0.25)',
+                    paddingTop: 'var(--space-24)',
                     display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 'var(--space-16)',
-                    paddingBottom: 'var(--space-24)',
-                    borderBottom: '1px solid rgba(148, 163, 184, 0.22)',
+                    flexDirection: 'column',
+                    gap: '8px',
                   }}
                 >
-                  <Icon
-                    size={22}
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                    style={{ color: '#60a5fa', flexShrink: 0, marginTop: '3px' }}
-                  />
-                  <div>
-                    <h3 className="ds-h3" style={{ color: '#ffffff' }}>
-                      {title}
-                    </h3>
-                    <p className="ds-muted" style={{ marginTop: '8px' }}>
-                      {desc}
-                    </p>
+                  <div className="ds-big-value" style={{ color: '#ffffff' }}>
+                    {item.value}
                   </div>
+                  <div style={{ fontSize: '16px', fontWeight: 600, color: '#93c5fd', marginTop: '4px' }}>
+                    {item.label}
+                  </div>
+                  <p className="ds-muted" style={{ margin: 0 }}>
+                    {item.desc}
+                  </p>
                 </div>
               ))}
-            </div>
-
-            <div style={{ marginTop: 'var(--space-32)' }}>
-              <InlineLink href="/products" onClick={go('/products')} inverse>
-                Detayları incele
-              </InlineLink>
             </div>
           </Reveal>
         </div>
       </section>
 
-      {/* 5. ÇÖZÜMLER (Beyaz Zemin — 4 Kart + Açılır Karşılaştırma Tablosu) */}
+      {/* 6. ÜRÜN KARTLARI (4 Kart, Üstte 16:10 Ekran Görüntüsü, Beyaz Zemin) */}
       <section className="ds-band-white">
         <div className="ds-container">
           <Reveal>
-            <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
-              <Eyebrow>Çözümler</Eyebrow>
+            <div className="ds-prose" style={{ marginBottom: 'var(--space-48)' }}>
+              <Eyebrow>Ürün ailesi</Eyebrow>
               <h2 className="ds-marketing-h2">İhtiyacınıza uygun AysDesk sürümünü seçin</h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {PRODUCTS_CATALOG.map((prod) => (
-                <Card
+                <article
                   key={prod.slug}
-                  interactive
-                  icon={prod.icon}
-                  badge={prod.recommended ? <Badge tone="accent">Önerilen</Badge> : undefined}
-                  title={prod.name}
-                  description={prod.audience}
-                  linkLabel="İncele"
-                  linkHref={prod.href}
-                  onLinkClick={go(prod.href)}
+                  className={`ds-card ds-card-interactive ${prod.recommended ? 'ds-card-featured' : ''}`.trim()}
+                  style={{ padding: 'var(--space-16)' }}
                 >
-                  <ul
+                  <div
                     style={{
-                      listStyle: 'none',
-                      padding: 0,
-                      margin: '4px 0 8px 0',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '6px',
-                      fontSize: '14px',
-                      color: 'var(--text)',
+                      aspectRatio: '16 / 10',
+                      borderRadius: '12px',
+                      overflow: 'hidden',
+                      border: '1px solid var(--border)',
+                      backgroundColor: 'var(--bg-alt)',
                     }}
                   >
-                    {prod.highlights.map((h) => (
-                      <li key={h} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                        <Check
-                          size={15}
-                          strokeWidth={2}
-                          style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }}
-                          aria-hidden="true"
-                        />
-                        <span>{h}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
+                    <img
+                      src={prod.previewSrc}
+                      srcSet={prod.previewSrcSet}
+                      alt={prod.previewAlt}
+                      loading="lazy"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'top center',
+                        display: 'block',
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '4px 8px 8px 8px', flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                      <h3 className="ds-h3">{prod.name}</h3>
+                      {prod.recommended && <Badge tone="accent">Önerilen</Badge>}
+                    </div>
+
+                    <p className="ds-muted">{prod.audience}</p>
+
+                    <ul
+                      style={{
+                        listStyle: 'none',
+                        padding: 0,
+                        margin: '4px 0 12px 0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                        fontSize: '14px',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      {prod.highlights.map((h) => (
+                        <li key={h} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                          <Check
+                            size={15}
+                            strokeWidth={2}
+                            style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }}
+                            aria-hidden="true"
+                          />
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div style={{ marginTop: 'auto' }}>
+                      <Button
+                        variant="secondary"
+                        mobileFullWidth
+                        style={{ width: '100%' }}
+                        onClick={() => onNavigate(prod.href)}
+                      >
+                        İncele
+                      </Button>
+                    </div>
+                  </div>
+                </article>
               ))}
             </div>
 
@@ -565,87 +764,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* 6. NASIL ÇALIŞIR (Açık Mavi-Gri #F1F5FF) */}
-      <section className="ds-band-tint">
-        <div className="ds-container">
+      {/* 7. İNSAN / KULLANIM BAĞLAMI VE KURUMSAL GÜVENCE (Açık Mavi #F1F5FF) */}
+      {/* TODO: Lisanslı gerçek insan/ekip fotoğrafları eklendiğinde aşağıdaki iki 16:10 placeholder alanı doldurulacak. */}
+      <section id="kurumsal" className="ds-band-tint">
+        <div
+          className="ds-container"
+          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-72)' }}
+        >
           <Reveal>
-            <div className="ds-prose" style={{ marginBottom: 'var(--space-48)' }}>
-              <Eyebrow>Nasıl çalışır</Eyebrow>
-              <h2 className="ds-marketing-h2">Üç adımda uzak masaüstüne bağlanın</h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {HOW_IT_WORKS_STEPS.map((item) => (
-                <div
-                  key={item.step}
-                  style={{
-                    backgroundColor: 'var(--bg)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 'var(--radius)',
-                    padding: 'var(--space-24)',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: '36px',
-                      lineHeight: 1,
-                      fontWeight: 600,
-                      color: 'var(--accent)',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {item.step}
-                  </div>
-                  <h3 className="ds-h3" style={{ marginTop: 'var(--space-16)' }}>
-                    {item.title}
-                  </h3>
-                  <p className="ds-muted" style={{ marginTop: '8px' }}>
-                    {item.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ marginTop: 'var(--space-48)', maxWidth: '880px', marginInline: 'auto' }}>
-              <ScreenshotFrame
-                barTitle="AysDesk Masaüstü — Bağlantı Kartı"
-                src="/screenshots/desktop-home.png"
-                srcSet="/screenshots/desktop-home.png 1x, /screenshots/desktop-home@2x.png 2x"
-                mobileSrc="/screenshots/desktop-home-mobile.png"
-                mobileSrcSet="/screenshots/desktop-home-mobile.png 1x, /screenshots/desktop-home-mobile@2x.png 2x"
-                alt="AysDesk masaüstü istemcisi ana ekranında 9 haneli oturum adresi ve bağlan alanı"
-                caption="Oturum adresi sol üstte gösterilir; karşı tarafın 9 haneli kodunu yazarak bağlantı isteği gönderilir."
-              />
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* 7. GÜVEN VE KURUMSAL (Beyaz Zemin) */}
-      {/* TODO: Müşteri referans logoları ve doğrulanmış müşteri yorumları sağlandığında bu bölüme eklenecek. */}
-      <section id="kurumsal" className="ds-band-white">
-        <div className="ds-container">
-          <Reveal>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               <div className="lg:col-span-6">
-                <Eyebrow>Güven ve kurumsal altyapı</Eyebrow>
+                <Eyebrow>Gerçek destek operasyonları</Eyebrow>
                 <h2 className="ds-marketing-h2">Alaca Yazılım ve AYS Yazılım mühendisliği</h2>
                 <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
-                  AysDesk, kurumsal ERP ve teknik destek operasyonları için Alaca Yazılım ve AYS
-                  Yazılım mühendislik ekipleri tarafından geliştirilmektedir. Kurumsal kurulum ve
-                  entegrasyon sorularınız için ekibimizle doğrudan iletişime geçebilirsiniz.
+                  AysDesk, kurumsal ERP ve teknik destek ekipleri için Alaca Yazılım ve AYS Yazılım
+                  tarafından geliştirilmektedir. Kurumsal geçiş ve sunucu kurulumu için destek
+                  hattımızdan doğrudan bilgi alabilirsiniz.
                 </p>
                 <div style={{ marginTop: 'var(--space-24)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text)' }}>
-                    Kurumsal Destek ve Satış Hattı:{' '}
-                    <a
-                      href="tel:+902163546400"
-                      style={{ color: 'var(--accent)', textDecoration: 'none' }}
-                    >
+                    Kurumsal Destek ve Satış:{' '}
+                    <a href="tel:+902163546400" style={{ color: 'var(--accent)', textDecoration: 'none' }}>
                       +90 216 354 6400
                     </a>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-24)', marginTop: '4px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-24)' }}>
                     <InlineLink href="https://alacayazilim.com.tr" target="_blank" rel="noopener noreferrer">
                       alacayazilim.com.tr
                     </InlineLink>
@@ -657,68 +800,79 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               </div>
 
               <div className="lg:col-span-6">
-                <div
-                  className="ds-card"
-                  style={{ backgroundColor: 'var(--bg-alt)' }}
+                <ScreenshotPlaceholder
+                  label="LİSANSLI STOK FOTOĞRAF: ofis ortamında destek uzmanı"
+                  sublabel="16:10 kullanım bağlamı fotoğrafı alanı (TODO)"
+                />
+              </div>
+            </div>
+          </Reveal>
+
+          <Reveal>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-6 lg:order-2">
+                <Eyebrow>Güvenlik ve saha erişimi</Eyebrow>
+                <h2 className="ds-marketing-h2">Onaylı erişim ve şifreli veri iletimi</h2>
+                <ul
+                  style={{
+                    listStyle: 'none',
+                    padding: 0,
+                    margin: 'var(--space-24) 0 0 0',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                  }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Lock size={20} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-                    <h3 className="ds-h3">Güvenlik mimarisi</h3>
-                  </div>
-                  <ul
-                    style={{
-                      listStyle: 'none',
-                      padding: 0,
-                      margin: '4px 0 0 0',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '12px',
-                    }}
-                  >
-                    {SECURITY_BULLETS.map((item) => (
-                      <li
-                        key={item}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: '10px',
-                          fontSize: '15px',
-                          color: 'var(--text)',
-                        }}
-                      >
-                        <ShieldCheck
-                          size={18}
-                          strokeWidth={1.75}
-                          style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }}
-                          aria-hidden="true"
-                        />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                  {SECURITY_BULLETS.map((item) => (
+                    <li
+                      key={item}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '10px',
+                        fontSize: '16px',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      <Lock
+                        size={18}
+                        strokeWidth={1.75}
+                        style={{ color: 'var(--accent)', flexShrink: 0, marginTop: '4px' }}
+                        aria-hidden="true"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="lg:col-span-6 lg:order-1">
+                <ScreenshotPlaceholder
+                  label="LİSANSLI STOK FOTOĞRAF: dizüstü veya mobil cihazdan bağlanan saha çalışanı"
+                  sublabel="16:10 kullanım bağlamı fotoğrafı alanı (TODO)"
+                />
               </div>
             </div>
           </Reveal>
         </div>
       </section>
 
-      {/* 8. SSS (Açık Mavi-Gri #F1F5FF) */}
-      <section id="sss" className="ds-band-tint">
+      {/* 8. SSS (Beyaz Zemin) */}
+      <section id="sss" className="ds-band-white">
         <div className="ds-container">
           <Reveal>
             <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
               <Eyebrow>Sık sorulan sorular</Eyebrow>
               <h2 className="ds-marketing-h2">Merak edilenler</h2>
             </div>
-            <div style={{ maxWidth: '820px' }}>
+            <div style={{ maxWidth: '840px' }}>
               <FaqAccordion items={HOME_FAQS} idPrefix="home-faq" />
             </div>
           </Reveal>
         </div>
       </section>
 
-      {/* 9. KAPANIŞ CTA BANDI (Marka Mavisi #2563EB, Beyaz Yazı) */}
+      {/* 9. KAPANIŞ CTA BANDI (Marka Mavisi #2563EB) */}
       <section className="ds-band-brand" data-cta-band="true">
         <div className="ds-container">
           <div
@@ -727,21 +881,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 'var(--space-24)',
+              gap: 'var(--space-32)',
             }}
           >
             <div className="ds-prose">
               <h2 className="ds-marketing-h2">Uzak masaüstü bağlantısını bugün başlatın</h2>
-              <p className="ds-muted" style={{ marginTop: '10px' }}>
-                Tek dosya istemciyi indirerek veya web konsolundan saniyeler içinde oturum açın.
+              <p className="ds-muted" style={{ marginTop: '12px', fontSize: '18px' }}>
+                Tek dosya istemciyi indirerek veya web üzerinden saniyeler içinde oturum açın.
               </p>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-16)' }}>
-              <Button variant="inverse" mobileFullWidth onClick={() => onNavigate('/downloads')}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-24)' }}>
+              <Button variant="inverse" size="lg" mobileFullWidth onClick={() => onNavigate('/downloads')}>
                 İndir
               </Button>
               <InlineLink href="tel:+902163546400" inverse>
-                Satış ile iletişime geç
+                Satış ile iletişim
               </InlineLink>
             </div>
           </div>

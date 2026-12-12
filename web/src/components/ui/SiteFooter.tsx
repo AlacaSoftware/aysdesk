@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
+import { Button } from './Button';
 
 export type ThemePreference = 'light' | 'dark';
 
@@ -69,6 +70,21 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
   return (
     <footer className="ds-footer">
       <div className="ds-container">
+        <div className="ds-footer-cta">
+          <p className="ds-h3" style={{ color: '#ffffff', margin: 0 }}>
+            Başlamaya hazır mısınız?
+          </p>
+          <Button
+            variant="inverse"
+            onClick={() => {
+              if (onNavigate) onNavigate('/downloads');
+              else window.location.assign('/downloads');
+            }}
+          >
+            İndir
+          </Button>
+        </div>
+
         <div className="ds-footer-grid">
           {columns.map((col, idx) => {
             const isMobileExpanded = openMobileCol === idx;

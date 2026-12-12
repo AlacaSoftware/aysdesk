@@ -56,9 +56,17 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   const [openMenu, setOpenMenu] = useState<DesktopMenuKey>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileAcc, setMobileAcc] = useState<MobileAccordionKey>('products');
+  const [scrolled, setScrolled] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
   const hoverCloseTimerRef = useRef<number | null>(null);
   const hoverOpenedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const isProductActive = ['/products', '/aysdesk', '/pro', '/server', '/custom'].includes(
     currentPath,
@@ -145,7 +153,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
 
   return (
     <>
-      <header ref={headerRef} className="ds-header">
+      <header ref={headerRef} className={`ds-header ${scrolled ? 'ds-header-scrolled' : ''}`.trim()}>
         <div className="ds-container ds-header-inner">
           <a
             href="/"

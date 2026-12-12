@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building, Lock, Server } from 'lucide-react';
+import { Building, Cpu, Lock, Network, Server, ShieldCheck } from 'lucide-react';
 import { CodeBlock, DataTable, Eyebrow } from './ui';
 import { ProductDetailTemplate } from './ProductDetailTemplate';
 
@@ -144,6 +144,24 @@ export const DownloadSelfHostTab: React.FC<Props> = ({
       mobileHeroScreenshotSrc="/screenshots/server-admin-mobile.png"
       mobileHeroScreenshotSrcSet="/screenshots/server-admin-mobile.png 1x, /screenshots/server-admin-mobile@2x.png 2x"
       heroScreenshotAlt="AysDesk Server yönetim paneli aktif oturumlar ve IP güvenlik ekranı"
+      deviceComposition={{
+        laptopSrc: '/screenshots/server-admin.png',
+        laptopSrcSet: '/screenshots/server-admin.png 1x, /screenshots/server-admin@2x.png 2x',
+        laptopAlt: 'AysDesk Server 8788 yönetim paneli',
+        phoneSrc: '/screenshots/connect-phone-portrait.png',
+        phoneSrcSet: '/screenshots/connect-phone-portrait.png 1x, /screenshots/connect-phone-portrait.png 2x',
+        phoneAlt: 'Kendi sunucunuzdan Web bağlantı sayfası',
+        monitorSrc: '/screenshots/pro-console.png',
+        monitorSrcSet: '/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x',
+        monitorAlt: 'Sunucuya gömülü AysDesk Pro yönetim konsolu',
+      }}
+      benefitStrip={[
+        { icon: Server, title: 'Docker veya tek EXE', desc: 'Linux Compose veya Windows Server üzerinde bağımsız çalışır.' },
+        { icon: Cpu, title: '8787 & 8788 portları', desc: 'Sinyal servisi ve şifre korumalı yönetim paneli tek pakette.' },
+        { icon: Network, title: 'CIDR IP & LAN modu', desc: 'Yalnızca onaylı ağ aralıklarına erişim izni verebilirsiniz.' },
+        { icon: ShieldCheck, title: 'Dahili Pro API & konsol', desc: 'Pro web konsolu ve cihaz kayıtları kendi diskinizde tutulur.' },
+      ]}
+      overlayChipText="Port 8787 / 8788 aktif · Kendi sunucunuz"
       onNavigate={onNavigate}
       interactiveSection={interactiveSetup}
       features={[

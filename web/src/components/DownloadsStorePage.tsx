@@ -99,28 +99,29 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
   return (
     <div>
       {/* 1. Hero & Önerilen Ürün Kartı (#F1F5FF) */}
-      <section className="ds-band-tint" style={{ borderTop: 0 }}>
+      <section className="ds-band-tint" style={{ borderTop: 0, paddingBlock: 'var(--space-72)' }}>
         <div className="ds-container">
-          <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
+          <div className="ds-prose" style={{ marginBottom: 'var(--space-48)' }}>
             <Eyebrow>Dağıtım paketleri</Eyebrow>
             <h1 className="ds-hero-h1">İndirmeler</h1>
-            <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
+            <p className="ds-body" style={{ marginTop: 'var(--space-16)', fontSize: '18px' }}>
               İhtiyacınıza göre kurulumsuz masaüstü istemcisini veya sunucu paketini seçip doğrudan indirin.
             </p>
           </div>
 
           <div
-            className="ds-card"
+            className="ds-card ds-card-featured"
             style={{
               backgroundColor: 'var(--bg)',
               padding: 'var(--space-32)',
               gap: 'var(--space-24)',
+              boxShadow: 'var(--shadow-screenshot)',
             }}
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               <div className="lg:col-span-8" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <Monitor size={22} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                  <Monitor size={24} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
                   <h2 className="ds-h2" style={{ margin: 0 }}>AysDesk</h2>
                   <Badge tone="accent">Önerilen</Badge>
                 </div>
@@ -147,7 +148,7 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'stretch',
-                  gap: '10px',
+                  gap: '12px',
                 }}
               >
                 {templateMissing ? (
@@ -157,8 +158,8 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
                     href="/api/download/standard"
                     download="AysDesk.exe"
                     variant="primary"
+                    size="lg"
                     mobileFullWidth
-                    style={{ height: '50px', fontSize: '16px' }}
                   >
                     AysDesk İndir ({versionText})
                   </ButtonLink>

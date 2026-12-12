@@ -1,10 +1,12 @@
 import React from 'react';
-import { Check, LucideIcon } from 'lucide-react';
+import { Activity, Check, Lock, LucideIcon, Monitor, ShieldCheck, Zap } from 'lucide-react';
 import {
   Badge,
   Button,
   ButtonLink,
   DataTable,
+  DeviceComposition,
+  type DeviceCompositionProps,
   Eyebrow,
   FaqAccordion,
   InlineLink,
@@ -46,6 +48,12 @@ export interface ProductSpecRow {
   value: string;
 }
 
+export interface ProductBenefitItem {
+  icon?: LucideIcon;
+  title: string;
+  desc: string;
+}
+
 export interface ProductPageTemplateProps {
   slug: ProductSlug;
   productName: string;
@@ -70,6 +78,9 @@ export interface ProductPageTemplateProps {
   mobileHeroScreenshotSrcSet?: string;
   heroScreenshotBarTitle?: string;
   heroScreenshotAlt?: string;
+  deviceComposition?: DeviceCompositionProps;
+  benefitStrip?: ProductBenefitItem[];
+  overlayChipText?: string;
   onNavigate: (path: string) => void;
   interactiveSection?: React.ReactNode;
   features: ProductFeatureBlock[];
@@ -78,6 +89,26 @@ export interface ProductPageTemplateProps {
   faqs: FaqEntry[];
   ctaTitle: string;
   ctaDescription: string;
+}
+
+const DEFAULT_BENEFIT_ICONS: LucideIcon[] = [Zap, ShieldCheck, Lock, Monitor];
+
+function renderFeatureVisual(feat: ProductFeatureBlock, priority = false) {
+  if (feat.screenshotSrc) {
+    return (
+      <ScreenshotFrame
+        priority={priority}
+        barTitle={feat.screenshotBarTitle}
+        src={feat.screenshotSrc}
+        srcSet={feat.screenshotSrcSet}
+        mobileSrc={feat.mobileScreenshotSrc}
+        mobileSrcSet={feat.mobileScreenshotSrcSet}
+        alt={feat.screenshotAlt || feat.screenshotLabel}
+        caption={feat.caption}
+      />
+    );
+  }
+  return <ScreenshotPlaceholder label={feat.screenshotLabel} caption={feat.caption} />;
 }
 
 export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
@@ -94,10 +125,10 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
   heroScreenshotLabel,
   heroScreenshotSrc,
   heroScreenshotSrcSet,
-  mobileHeroScreenshotSrc,
-  mobileHeroScreenshotSrcSet,
-  heroScreenshotBarTitle,
   heroScreenshotAlt,
+  deviceComposition,
+  benefitStrip,
+  overlayChipText,
   onNavigate,
   interactiveSection,
   features,
@@ -107,20 +138,63 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
   ctaTitle,
   ctaDescription,
 }) => {
-  const featuresBandClass = interactiveSection ? 'ds-band-tint' : 'ds-band-white';
+  const effectiveComposition: DeviceCompositionProps = deviceComposition || {
+    laptopSrc: heroScreenshotSrc || '/screenshots/desktop-home.png',
+    laptopSrcSet:
+      heroScreenshotSrcSet || '/screenshots/desktop-home.png 1x, /screenshots/desktop-home@2x.png 2x',
+    laptopAlt: heroScreenshotAlt || heroScreenshotLabel,
+    phoneSrc: '/screenshots/connect-phone-portrait.png',
+    phoneSrcSet:
+      '/screenshots/connect-phone-portrait.png 1x, /screenshots/connect-phone-portrait.png 2x',
+    phoneAlt: `${productName} mobil web bağlantı görünümü`,
+    monitorSrc: '/screenshots/pro-console.png',
+    monitorSrcSet: '/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x',
+    monitorAlt: `${productName} yönetim ve oturum görünümü`,
+  };
+
+  const resolvedBenefits: ProductBenefitItem[] =
+    benefitStrip && benefitStrip.length > 0
+      ? benefitStrip
+      : [
+          ...checklist.slice(0, 3).map((item, idx) => ({
+            icon: DEFAULT_BENEFIT_ICONS[idx % DEFAULT_BENEFIT_ICONS.length],
+            title: item,
+            desc: `${productName} kurulumu ve günlük destek akışında hazır çalışır.`,
+          })),
+          {
+            icon: Lock,
+            title: 'WebRTC (DTLS) şifreleme',
+            desc: 'Canlı görüntü ve kontrol kanalı şifreli oturum üzerinden aktarılır.',
+          },
+        ];
+
+  const featA = features[0];
+  const featB = features[1];
+  const featC = features[2];
+  const extraFeatures = features.slice(3);
+
+  // Arka plan ritmi: her bölüm bir öncekinden farklı zeminde yer alır.
+  // interactiveSection varsa: Hero (tint) -> Faydalar (white) -> Interactive (tint) -> Blok A (white) -> Blok B (brand overflow) -> Blok C (white)
+  // interactiveSection yoksa: Hero (tint) -> Faydalar (white) -> Blok A (tint) -> Blok B (brand overflow) -> Blok C (white)
+  const featABandClass = interactiveSection ? 'ds-band-white' : 'ds-band-tint';
+  const darkAfterOverflow = !featC && Boolean(featB);
 
   return (
     <div>
-      {/* 1. HERO (Açık Mavi #F1F5FF) */}
-      <section className="ds-band-tint" style={{ borderTop: 0 }}>
-        <div className="ds-container">
+      {/* 1. HERO (85vh+ Açık Mavi #F1F5FF + %6 Daire + Cihaz Kompozisyonu) */}
+      <section className="ds-hero-band">
+        <div className="ds-hero-circle" aria-hidden="true" />
+        <div className="ds-container" style={{ position: 'relative', zIndex: 2 }}>
           <ProductBreadcrumb productName={productName} onNavigate={onNavigate} />
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          <div
+            className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center"
+            style={{ marginTop: 'var(--space-16)' }}
+          >
             <div className="lg:col-span-5">
               <Eyebrow>{eyebrow}</Eyebrow>
               <h1 className="ds-hero-h1">{title}</h1>
-              <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
+              <p className="ds-body" style={{ marginTop: 'var(--space-16)', fontSize: '17px' }}>
                 {description}
               </p>
 
@@ -161,14 +235,19 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: 'var(--space-12)',
-                  marginTop: 'var(--space-24)',
+                  gap: 'var(--space-16)',
+                  marginTop: 'var(--space-32)',
                 }}
               >
                 {primaryAction?.unavailable ? (
                   <Badge>Sürüm hazırlanıyor</Badge>
                 ) : primaryAction?.onClick ? (
-                  <Button variant="primary" mobileFullWidth onClick={primaryAction.onClick}>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    mobileFullWidth
+                    onClick={primaryAction.onClick}
+                  >
                     {primaryAction.label || 'İndir'}
                   </Button>
                 ) : primaryAction?.href ? (
@@ -178,6 +257,7 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
                     target={primaryAction.downloadFilename ? undefined : '_blank'}
                     rel={primaryAction.downloadFilename ? undefined : 'noopener noreferrer'}
                     variant="primary"
+                    size="lg"
                     mobileFullWidth
                   >
                     {primaryAction.label || 'İndir'}
@@ -185,7 +265,12 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
                 ) : null}
 
                 {secondaryButton && (
-                  <Button variant="secondary" mobileFullWidth onClick={secondaryButton.onClick}>
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    mobileFullWidth
+                    onClick={secondaryButton.onClick}
+                  >
                     {secondaryButton.label}
                   </Button>
                 )}
@@ -203,13 +288,9 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
                     <InlineLink
                       href={secondaryLink.href}
                       onClick={(e) => {
-                        if (secondaryLink.onClick) {
-                          e.preventDefault();
-                          secondaryLink.onClick();
-                        } else {
-                          e.preventDefault();
-                          onNavigate(secondaryLink.href);
-                        }
+                        e.preventDefault();
+                        if (secondaryLink.onClick) secondaryLink.onClick();
+                        else onNavigate(secondaryLink.href);
                       }}
                     >
                       {secondaryLink.label}
@@ -223,19 +304,7 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
             </div>
 
             <div className="lg:col-span-7">
-              {heroScreenshotSrc ? (
-                <ScreenshotFrame
-                  priority
-                  barTitle={heroScreenshotBarTitle}
-                  src={heroScreenshotSrc}
-                  srcSet={heroScreenshotSrcSet}
-                  mobileSrc={mobileHeroScreenshotSrc}
-                  mobileSrcSet={mobileHeroScreenshotSrcSet}
-                  alt={heroScreenshotAlt || heroScreenshotLabel}
-                />
-              ) : (
-                <ScreenshotPlaceholder label={heroScreenshotLabel} />
-              )}
+              <DeviceComposition {...effectiveComposition} />
             </div>
           </div>
         </div>
@@ -244,85 +313,252 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
       {/* Yatay Ürün Sekmeleri (Non-Sticky) */}
       <ProductSubTabs activeSlug={slug} onNavigate={onNavigate} />
 
-      {/* 2B. Opsiyonel Etkileşimli Alan (Sunucu / Özel Marka Oluşturucu — Beyaz) */}
+      {/* 2. FAYDA ŞERİDİ (Beyaz) */}
+      <section className="ds-band-white" style={{ paddingBlock: 'var(--space-48)' }}>
+        <div className="ds-container">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {resolvedBenefits.map((item, idx) => {
+              const Icon = item.icon || DEFAULT_BENEFIT_ICONS[idx % DEFAULT_BENEFIT_ICONS.length];
+              return (
+                <div
+                  key={item.title}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+                >
+                  <Icon
+                    size={24}
+                    strokeWidth={1.75}
+                    style={{ color: 'var(--accent)' }}
+                    aria-hidden="true"
+                  />
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 700,
+                      lineHeight: 1.25,
+                      letterSpacing: '-0.015em',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {item.title}
+                  </div>
+                  <p className="ds-muted" style={{ margin: 0 }}>
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 2B. Opsiyonel Etkileşimli Alan (/server Hızlı Kurulum veya /custom Marka Oluşturucu — Açık Mavi #F1F5FF) */}
       {interactiveSection && (
-        <section id="hizli-kurulum" className="ds-band-white">
+        <section id="hizli-kurulum" className="ds-band-tint">
           <div className="ds-container">{interactiveSection}</div>
         </section>
       )}
 
-      {/* 3. ÖZELLİKLER ZİGZAG */}
-      <section className={featuresBandClass}>
-        <div
-          className="ds-container"
-          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-72)' }}
-        >
-          {features.map((feat, idx) => {
-            const reverseDesktop = idx % 2 === 1;
-            return (
-              <Reveal key={feat.title}>
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-                  <div className={`lg:col-span-5 ${reverseDesktop ? 'lg:order-2' : ''}`}>
-                    {feat.eyebrow && <Eyebrow>{feat.eyebrow}</Eyebrow>}
-                    <h2 className="ds-marketing-h2">{feat.title}</h2>
-                    <p className="ds-body" style={{ marginTop: 'var(--space-12)' }}>
-                      {feat.description}
-                    </p>
-                    {feat.bullets && feat.bullets.length > 0 && (
-                      <ul
-                        style={{
-                          listStyle: 'none',
-                          padding: 0,
-                          margin: 'var(--space-16) 0 0 0',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '8px',
-                        }}
-                      >
-                        {feat.bullets.map((b) => (
-                          <li
-                            key={b}
-                            style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px' }}
-                          >
-                            <Check
-                              size={16}
-                              strokeWidth={2}
-                              style={{ color: 'var(--success)', flexShrink: 0 }}
-                              aria-hidden="true"
-                            />
-                            <span>{b}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div className={`lg:col-span-7 ${reverseDesktop ? 'lg:order-1' : ''}`}>
-                    {feat.screenshotSrc ? (
-                      <ScreenshotFrame
-                        barTitle={feat.screenshotBarTitle}
-                        src={feat.screenshotSrc}
-                        srcSet={feat.screenshotSrcSet}
-                        mobileSrc={feat.mobileScreenshotSrc}
-                        mobileSrcSet={feat.mobileScreenshotSrcSet}
-                        alt={feat.screenshotAlt || feat.screenshotLabel}
-                        caption={feat.caption}
+      {/* 3A. ÖZELLİK BLOK A (Zigzag: Sol %60 Büyük Görsel, Sağ Metin) */}
+      {featA && (
+        <section className={featABandClass}>
+          <div className="ds-container">
+            <Reveal>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <div className="lg:col-span-7">{renderFeatureVisual(featA)}</div>
+                <div className="lg:col-span-5">
+                  {featA.eyebrow && <Eyebrow>{featA.eyebrow}</Eyebrow>}
+                  <h2 className="ds-marketing-h2">{featA.title}</h2>
+                  <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
+                    {featA.description}
+                  </p>
+                  {featA.bullets && featA.bullets.length > 0 && (
+                    <ul
+                      style={{
+                        listStyle: 'none',
+                        padding: 0,
+                        margin: 'var(--space-16) 0 0 0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      {featA.bullets.map((b) => (
+                        <li
+                          key={b}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '8px',
+                            fontSize: '15px',
+                          }}
+                        >
+                          <Check
+                            size={18}
+                            strokeWidth={2}
+                            style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }}
+                            aria-hidden="true"
+                          />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
+
+      {/* 3B. ÖZELLİK BLOK B (Tam Genişlik Marka Mavisi #2563EB + Alt Bandı Taşan Görsel) */}
+      {featB && (
+        <section className="ds-band-overflow-top">
+          <div className="ds-container">
+            <Reveal>
+              <div style={{ maxWidth: '760px', margin: '0 auto', textAlign: 'center' }}>
+                {featB.eyebrow && <Eyebrow>{featB.eyebrow}</Eyebrow>}
+                <h2 className="ds-marketing-h2">{featB.title}</h2>
+                <p
+                  className="ds-muted"
+                  style={{ marginTop: 'var(--space-16)', fontSize: '17px' }}
+                >
+                  {featB.description}
+                </p>
+              </div>
+
+              {featB.bullets && featB.bullets.length > 0 && (
+                <div
+                  className="grid grid-cols-1 md:grid-cols-3 gap-6"
+                  style={{ marginTop: 'var(--space-32)' }}
+                >
+                  {featB.bullets.slice(0, 3).map((b) => (
+                    <div
+                      key={b}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '10px',
+                        fontSize: '15px',
+                        fontWeight: 500,
+                      }}
+                    >
+                      <Check
+                        size={18}
+                        strokeWidth={2}
+                        style={{ color: '#ffffff', flexShrink: 0, marginTop: '3px' }}
+                        aria-hidden="true"
                       />
-                    ) : (
-                      <ScreenshotPlaceholder label={feat.screenshotLabel} caption={feat.caption} />
-                    )}
+                      <span>{b}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div
+                className="ds-band-overflow-visual"
+                style={{ maxWidth: '1040px', marginInline: 'auto' }}
+              >
+                {renderFeatureVisual({ ...featB, caption: undefined })}
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
+
+      {/* 3C. ÖZELLİK BLOK C (Beyaz Zemin, Ters Zigzag + Üzerine Bindirilmiş Durum Kartı) */}
+      {featC && (
+        <section
+          className={`ds-band-white ${featB ? 'ds-band-after-overflow' : ''}`.trim()}
+        >
+          <div className="ds-container">
+            <Reveal>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <div className="lg:col-span-5">
+                  {featC.eyebrow && <Eyebrow>{featC.eyebrow}</Eyebrow>}
+                  <h2 className="ds-marketing-h2">{featC.title}</h2>
+                  <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
+                    {featC.description}
+                  </p>
+                  {featC.bullets && featC.bullets.length > 0 && (
+                    <ul
+                      style={{
+                        listStyle: 'none',
+                        padding: 0,
+                        margin: 'var(--space-16) 0 0 0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      {featC.bullets.map((b) => (
+                        <li
+                          key={b}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '8px',
+                            fontSize: '15px',
+                          }}
+                        >
+                          <Check
+                            size={18}
+                            strokeWidth={2}
+                            style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }}
+                            aria-hidden="true"
+                          />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="lg:col-span-7" style={{ position: 'relative' }}>
+                  {renderFeatureVisual(featC)}
+                  <div className="ds-overlay-chip">
+                    <Activity
+                      size={18}
+                      strokeWidth={2}
+                      style={{ color: 'var(--success)' }}
+                      aria-hidden="true"
+                    />
+                    <span>{overlayChipText || `${productName} · WebRTC DTLS oturum`}</span>
                   </div>
                 </div>
-              </Reveal>
-            );
-          })}
-        </div>
-      </section>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
+
+      {/* Olası 4. özellik bloğu varsa sırayı bozmadan göster */}
+      {extraFeatures.map((feat, idx) => (
+        <section
+          key={feat.title}
+          className={idx % 2 === 0 ? 'ds-band-tint' : 'ds-band-white'}
+        >
+          <div className="ds-container">
+            <Reveal>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <div className="lg:col-span-5">
+                  {feat.eyebrow && <Eyebrow>{feat.eyebrow}</Eyebrow>}
+                  <h2 className="ds-marketing-h2">{feat.title}</h2>
+                  <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
+                    {feat.description}
+                  </p>
+                </div>
+                <div className="lg:col-span-7">{renderFeatureVisual(feat)}</div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      ))}
 
       {/* 4. BU ÜRÜN KİMİN İÇİN? (Tek Koyu #0F172A Bant) */}
-      <section className="ds-band-dark">
+      <section className={`ds-band-dark ${darkAfterOverflow ? 'ds-band-after-overflow' : ''}`.trim()}>
         <div className="ds-container">
           <Reveal>
-            <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
+            <div className="ds-prose" style={{ marginBottom: 'var(--space-48)' }}>
               <Eyebrow>Kullanım senaryoları</Eyebrow>
               <h2 className="ds-marketing-h2">Bu ürün kimin için?</h2>
             </div>
@@ -336,10 +572,10 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
                     paddingTop: 'var(--space-24)',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '10px',
+                    gap: '12px',
                   }}
                 >
-                  <Icon size={22} strokeWidth={1.75} style={{ color: '#60a5fa' }} aria-hidden="true" />
+                  <Icon size={24} strokeWidth={1.75} style={{ color: '#60a5fa' }} aria-hidden="true" />
                   <h3 className="ds-h3" style={{ color: '#ffffff' }}>
                     {ucTitle}
                   </h3>
@@ -355,7 +591,7 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
       <section className="ds-band-white">
         <div className="ds-container">
           <Reveal>
-            <div className="ds-prose" style={{ marginBottom: 'var(--space-24)' }}>
+            <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
               <Eyebrow>Teknik özet</Eyebrow>
               <h2 className="ds-marketing-h2">Teknik özellikler</h2>
             </div>
@@ -384,7 +620,7 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
               <Eyebrow>Sık sorulan sorular</Eyebrow>
               <h2 className="ds-marketing-h2">{productName} hakkında sorular</h2>
             </div>
-            <div style={{ maxWidth: '820px' }}>
+            <div style={{ maxWidth: '860px' }}>
               <FaqAccordion items={faqs} idPrefix={`faq-${slug}`} />
             </div>
           </Reveal>
@@ -408,12 +644,17 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
           >
             <div className="ds-prose">
               <h2 className="ds-marketing-h2">{ctaTitle}</h2>
-              <p className="ds-muted" style={{ marginTop: '10px' }}>
+              <p className="ds-muted" style={{ marginTop: '12px', fontSize: '18px' }}>
                 {ctaDescription}
               </p>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-16)' }}>
-              <Button variant="inverse" mobileFullWidth onClick={() => onNavigate('/downloads')}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-24)' }}>
+              <Button
+                variant="inverse"
+                size="lg"
+                mobileFullWidth
+                onClick={() => onNavigate('/downloads')}
+              >
                 İndir
               </Button>
               <InlineLink href="tel:+902163546400" inverse>

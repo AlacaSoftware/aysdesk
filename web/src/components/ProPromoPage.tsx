@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, ClipboardCheck, ShieldCheck } from 'lucide-react';
+import { Building2, ClipboardCheck, FolderTree, KeyRound, ShieldCheck, Users } from 'lucide-react';
 import { ProductDetailTemplate } from './ProductDetailTemplate';
 
 interface ProPromoPageProps {
@@ -45,6 +45,24 @@ export const ProPromoPage: React.FC<ProPromoPageProps> = ({
       mobileHeroScreenshotSrc="/screenshots/pro-console-mobile.png"
       mobileHeroScreenshotSrcSet="/screenshots/pro-console-mobile.png 1x, /screenshots/pro-console-mobile@2x.png 2x"
       heroScreenshotAlt="AysDesk Professional müşteri klasörleri ve cihaz listesi görünümü"
+      deviceComposition={{
+        laptopSrc: '/screenshots/pro-console.png',
+        laptopSrcSet: '/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x',
+        laptopAlt: 'AysDesk Professional merkezi cihaz ve müşteri konsolu',
+        phoneSrc: '/screenshots/connect-phone-portrait.png',
+        phoneSrcSet: '/screenshots/connect-phone-portrait.png 1x, /screenshots/connect-phone-portrait.png 2x',
+        phoneAlt: 'Mobil müşteri cihaz listesi ve çevrimiçi durumu',
+        monitorSrc: '/screenshots/pro-rbac.png',
+        monitorSrcSet: '/screenshots/pro-rbac.png 1x, /screenshots/pro-rbac@2x.png 2x',
+        monitorAlt: 'Ekip rolleri ve bağlantı geçmişi yönetimi',
+      }}
+      benefitStrip={[
+        { icon: FolderTree, title: 'Klasörlü cihaz ağacı', desc: 'Müşteri ve şubeleri hiyerarşik klasörlerde düzenleyin.' },
+        { icon: Users, title: 'Rol bazlı ekip yetkisi', desc: 'Sahip, yönetici (admin) ve kullanıcı (agent) haklarını ayırın.' },
+        { icon: ClipboardCheck, title: 'Merkezi bağlantı logları', desc: 'Kim, ne zaman, kaç dakika ve nasıl bağlandı bilgisini izleyin.' },
+        { icon: KeyRound, title: 'Tek kullanımlık link ve API', desc: 'Müşteri cihazını tek linkle kaydedin, ERP sisteminizle eşitleyin.' },
+      ]}
+      overlayChipText="ERP Webhook & REST API · AES-256-GCM parola"
       onNavigate={onNavigate}
       features={[
         {

@@ -83,66 +83,110 @@ export const ProductsOverviewPage: React.FC<ProductsOverviewPageProps> = ({ onNa
         <div className="ds-container">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {PRODUCTS_CATALOG.map((prod) => {
+              const Icon = prod.icon;
               const isDownloadFile = prod.secondaryCtaHref.endsWith('.pdf');
               return (
-                <Card
+                <article
                   key={prod.slug}
-                  interactive
-                  icon={prod.icon}
-                  badge={prod.recommended ? <Badge tone="accent">Önerilen</Badge> : undefined}
-                  title={prod.name}
-                  description={prod.audience}
-                  linkLabel="İncele"
-                  linkHref={prod.href}
-                  onLinkClick={go(prod.href)}
+                  className={`ds-card ds-card-interactive ${prod.recommended ? 'ds-card-featured' : ''}`.trim()}
+                  style={{ padding: 0, overflow: 'hidden', gap: 0 }}
                 >
-                  <ul
+                  <div
                     style={{
-                      listStyle: 'none',
-                      padding: 0,
-                      margin: '4px 0 8px 0',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '6px',
-                      fontSize: '14px',
-                      color: 'var(--text)',
+                      aspectRatio: '16 / 10',
+                      backgroundColor: 'var(--bg-alt)',
+                      borderBottom: '1px solid var(--border)',
+                      overflow: 'hidden',
                     }}
                   >
-                    {prod.highlights.map((h) => (
-                      <li key={h} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                        <Check
-                          size={15}
-                          strokeWidth={2}
-                          style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }}
-                          aria-hidden="true"
-                        />
-                        <span>{h}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div style={{ paddingTop: '4px' }}>
-                    {isDownloadFile ? (
-                      <ButtonLink
-                        href={prod.secondaryCtaHref}
-                        download="AysDesk-Sunucu-Kurulum-Kilavuzu.pdf"
-                        variant="secondary"
-                        mobileFullWidth
-                        style={{ width: '100%' }}
-                      >
-                        {prod.secondaryCtaLabel}
-                      </ButtonLink>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        mobileFullWidth
-                        style={{ width: '100%' }}
-                        onClick={() => onNavigate(prod.secondaryCtaHref)}
-                      >
-                        {prod.secondaryCtaLabel}
-                      </Button>
-                    )}
+                    <img
+                      src={prod.previewSrc}
+                      srcSet={prod.previewSrcSet}
+                      alt={prod.previewAlt}
+                      loading="lazy"
+                      decoding="async"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'top center',
+                        display: 'block',
+                      }}
+                    />
                   </div>
-                </Card>
+                  <div
+                    style={{
+                      padding: 'var(--space-24)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 'var(--space-12)',
+                      flex: 1,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                      }}
+                    >
+                      <Icon size={20} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                      {prod.recommended && <Badge tone="accent">Önerilen</Badge>}
+                    </div>
+                    <h3 className="ds-h3">{prod.name}</h3>
+                    <p className="ds-muted">{prod.audience}</p>
+                    <ul
+                      style={{
+                        listStyle: 'none',
+                        padding: 0,
+                        margin: '4px 0 8px 0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                        fontSize: '14px',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      {prod.highlights.map((h) => (
+                        <li key={h} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                          <Check
+                            size={15}
+                            strokeWidth={2}
+                            style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }}
+                            aria-hidden="true"
+                          />
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '6px' }}>
+                      {isDownloadFile ? (
+                        <ButtonLink
+                          href={prod.secondaryCtaHref}
+                          download="AysDesk-Sunucu-Kurulum-Kilavuzu.pdf"
+                          variant="secondary"
+                          mobileFullWidth
+                          style={{ width: '100%' }}
+                        >
+                          {prod.secondaryCtaLabel}
+                        </ButtonLink>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          mobileFullWidth
+                          style={{ width: '100%' }}
+                          onClick={() => onNavigate(prod.secondaryCtaHref)}
+                        >
+                          {prod.secondaryCtaLabel}
+                        </Button>
+                      )}
+                      <InlineLink href={prod.href} onClick={go(prod.href)} compact>
+                        İncele
+                      </InlineLink>
+                    </div>
+                  </div>
+                </article>
               );
             })}
           </div>

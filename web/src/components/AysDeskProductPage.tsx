@@ -1,5 +1,5 @@
 import React from 'react';
-import { Headphones, Laptop, Shield } from 'lucide-react';
+import { Headphones, KeyRound, Laptop, Lock, Monitor, Shield, Zap } from 'lucide-react';
 import { ProductDetailTemplate } from './ProductDetailTemplate';
 
 interface AysDeskProductPageProps {
@@ -46,6 +46,24 @@ export const AysDeskProductPage: React.FC<AysDeskProductPageProps> = ({
       mobileHeroScreenshotSrc="/screenshots/desktop-home-mobile.png"
       mobileHeroScreenshotSrcSet="/screenshots/desktop-home-mobile.png 1x, /screenshots/desktop-home-mobile@2x.png 2x"
       heroScreenshotAlt="AysDesk masaüstü istemcisinde 9 haneli oturum adresi ve bağlantı alanı"
+      deviceComposition={{
+        laptopSrc: '/screenshots/desktop-home.png',
+        laptopSrcSet: '/screenshots/desktop-home.png 1x, /screenshots/desktop-home@2x.png 2x',
+        laptopAlt: 'AysDesk masaüstü istemcisi ana ekranı',
+        phoneSrc: '/screenshots/connect-phone-portrait.png',
+        phoneSrcSet: '/screenshots/connect-phone-portrait.png 1x, /screenshots/connect-phone-portrait.png 2x',
+        phoneAlt: 'Tarayıcı üzerinden 9 haneli kodla bağlanma',
+        monitorSrc: '/screenshots/desktop-tabs.png',
+        monitorSrcSet: '/screenshots/desktop-tabs.png 1x, /screenshots/desktop-tabs@2x.png 2x',
+        monitorAlt: 'Çoklu oturum sekmeleri ve yan yana pencereler',
+      }}
+      benefitStrip={[
+        { icon: Zap, title: 'Kurulum gerektirmez', desc: 'Tek AysDesk.exe dosyası ile Windows 10/11 üzerinde anında başlar.' },
+        { icon: KeyRound, title: '9 haneli sabit kod', desc: 'Kapatıp açıldığında veya güncellendiğinde bağlantı kodunuz korunur.' },
+        { icon: Monitor, title: 'Çoklu sekme çalışma', desc: 'Birden fazla uzak oturumu sekme veya ayrı pencere olarak yönetin.' },
+        { icon: Lock, title: 'WebRTC (DTLS) şifreli', desc: 'Açık kullanıcı onayı veya gözetimsiz parola korumasıyla çalışır.' },
+      ]}
+      overlayChipText="Oturum şifreli · Pano ve dosya aktarımı hazır"
       onNavigate={onNavigate}
       features={[
         {

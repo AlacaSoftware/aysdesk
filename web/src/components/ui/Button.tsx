@@ -5,6 +5,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'inverse' | 'inverse-outline';
 
 interface CommonButtonProps {
   variant?: ButtonVariant;
+  size?: 'md' | 'lg';
   mobileFullWidth?: boolean;
   className?: string;
   children: React.ReactNode;
@@ -21,6 +22,7 @@ export type ButtonProps = CommonButtonProps & React.ButtonHTMLAttributes<HTMLBut
 
 export const Button: React.FC<ButtonProps> = ({
   variant = 'primary',
+  size = 'md',
   mobileFullWidth = false,
   className = '',
   type = 'button',
@@ -28,11 +30,12 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const variantClass = VARIANT_CLASSES[variant];
+  const sizeClass = size === 'lg' ? 'ds-btn-lg' : '';
   const mobileClass = mobileFullWidth ? 'ds-btn-mobile-full' : '';
   return (
     <button
       type={type}
-      className={`ds-btn ${variantClass} ${mobileClass} ${className}`.trim()}
+      className={`ds-btn ${variantClass} ${sizeClass} ${mobileClass} ${className}`.trim()}
       {...rest}
     >
       {children}
@@ -44,15 +47,17 @@ export type ButtonLinkProps = CommonButtonProps & React.AnchorHTMLAttributes<HTM
 
 export const ButtonLink: React.FC<ButtonLinkProps> = ({
   variant = 'primary',
+  size = 'md',
   mobileFullWidth = false,
   className = '',
   children,
   ...rest
 }) => {
   const variantClass = VARIANT_CLASSES[variant];
+  const sizeClass = size === 'lg' ? 'ds-btn-lg' : '';
   const mobileClass = mobileFullWidth ? 'ds-btn-mobile-full' : '';
   return (
-    <a className={`ds-btn ${variantClass} ${mobileClass} ${className}`.trim()} {...rest}>
+    <a className={`ds-btn ${variantClass} ${sizeClass} ${mobileClass} ${className}`.trim()} {...rest}>
       {children}
     </a>
   );

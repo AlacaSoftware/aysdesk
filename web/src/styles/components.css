@@ -119,8 +119,8 @@
   gap: var(--space-8);
   height: 44px;
   min-width: 44px;
-  padding: 0 20px;
-  border-radius: var(--radius);
+  padding: 0 22px;
+  border-radius: var(--radius-pill);
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 500;
@@ -133,7 +133,15 @@
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast),
-    color var(--transition-fast);
+    color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.ds-btn-lg {
+  height: 56px;
+  padding: 0 32px;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .ds-btn svg {
@@ -212,12 +220,16 @@
 .ds-card {
   background-color: var(--bg);
   border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   padding: var(--space-24);
   box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
+}
+
+.ds-card-featured {
+  border: 2px solid var(--accent);
 }
 
 .ds-card-icon {
@@ -540,6 +552,11 @@
   height: var(--header-height);
   background-color: var(--bg);
   border-bottom: var(--border-width) solid var(--border);
+  transition: box-shadow var(--transition-fast);
+}
+
+.ds-header-scrolled {
+  box-shadow: var(--shadow-header);
 }
 
 .ds-header-inner {
@@ -967,14 +984,14 @@
   font-size: var(--text-hero-size);
   line-height: 1.08;
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: var(--text);
   margin: 0;
 }
 
 .ds-marketing-h2 {
   font-size: var(--text-marketing-h2-size);
-  line-height: 1.18;
+  line-height: 1.15;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -987,6 +1004,47 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   margin: 0;
+}
+
+.ds-big-value {
+  font-size: var(--text-big-value-size);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+/* Hero Sahnesi (85vh+, Arka Planda Tek Düz Geometrik Daire %6) */
+.ds-hero-band {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-tint);
+  color: var(--text);
+  border-bottom: var(--border-width) solid var(--border);
+  padding-top: 48px;
+  padding-bottom: 64px;
+}
+
+@media (min-width: 1024px) {
+  .ds-hero-band {
+    min-height: 85vh;
+    display: flex;
+    align-items: center;
+    padding-top: 64px;
+    padding-bottom: 72px;
+  }
+}
+
+.ds-hero-circle {
+  position: absolute;
+  right: -120px;
+  top: -140px;
+  width: 780px;
+  height: 780px;
+  border-radius: 9999px;
+  background-color: rgba(37, 99, 235, 0.06);
+  pointer-events: none;
 }
 
 /* Yüzey Bantları */
@@ -1009,8 +1067,44 @@
 .ds-band-brand {
   background-color: var(--accent);
   color: #ffffff;
+  padding-top: var(--section-gap);
+  padding-bottom: var(--section-gap);
+}
+
+.ds-band-brand-compact {
+  background-color: var(--accent);
+  color: #ffffff;
   padding-top: 72px;
   padding-bottom: 72px;
+}
+
+.ds-band-overflow-top {
+  position: relative;
+  background-color: var(--accent);
+  color: #ffffff;
+  padding-top: var(--section-gap);
+  padding-bottom: 0;
+}
+
+.ds-band-overflow-visual {
+  position: relative;
+  z-index: 5;
+  margin-top: var(--space-48);
+  margin-bottom: -120px;
+}
+
+.ds-band-after-overflow {
+  padding-top: calc(var(--section-gap) + 100px);
+}
+
+@media (max-width: 767px) {
+  .ds-band-overflow-visual {
+    margin-bottom: -64px;
+  }
+
+  .ds-band-after-overflow {
+    padding-top: calc(var(--section-gap) + 56px);
+  }
 }
 
 .ds-band-brand-dark {
@@ -1026,6 +1120,12 @@
 .ds-band-brand .ds-marketing-h2,
 .ds-band-brand .ds-eyebrow,
 .ds-band-brand .ds-body,
+.ds-band-overflow-top .ds-h1,
+.ds-band-overflow-top .ds-h2,
+.ds-band-overflow-top .ds-h3,
+.ds-band-overflow-top .ds-marketing-h2,
+.ds-band-overflow-top .ds-eyebrow,
+.ds-band-overflow-top .ds-body,
 .ds-band-brand-dark .ds-h1,
 .ds-band-brand-dark .ds-h2,
 .ds-band-brand-dark .ds-h3,
@@ -1036,6 +1136,7 @@
 }
 
 .ds-band-brand .ds-muted,
+.ds-band-overflow-top .ds-muted,
 .ds-band-brand-dark .ds-muted {
   color: rgba(255, 255, 255, 0.9);
 }
@@ -1099,11 +1200,13 @@
 .ds-card-interactive {
   transition:
     transform var(--transition-fast),
+    box-shadow var(--transition-fast),
     border-color var(--transition-fast);
 }
 
 .ds-card-interactive:hover {
-  transform: translateY(-2px);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-card-hover);
   border-color: var(--accent);
 }
 
@@ -1166,10 +1269,10 @@
   text-overflow: ellipsis;
 }
 
-/* Scroll Reveal (200ms fade + 8px translateY) */
+/* Scroll Reveal (300ms fade + 16px translateY) */
 .ds-reveal {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(16px);
   transition:
     opacity var(--transition-reveal),
     transform var(--transition-reveal);
@@ -1178,6 +1281,182 @@
 .ds-reveal-visible {
   opacity: 1;
   transform: none;
+}
+
+@keyframes dsHeroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ds-hero-compose {
+  animation: dsHeroFadeUp 500ms ease forwards;
+}
+
+@keyframes dsTabFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ds-tab-pane {
+  animation: dsTabFade 200ms ease forwards;
+}
+
+/* Cihaz Kompozisyonu (Düz SVG/CSS Çizgili Laptop + Monitör + Telefon) */
+.ds-compose-stage {
+  position: relative;
+  width: 100%;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+@media (min-width: 1024px) {
+  .ds-compose-stage {
+    width: calc(100% + 48px);
+    padding-top: 32px;
+    padding-bottom: 32px;
+  }
+}
+
+.ds-device-monitor {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .ds-device-monitor {
+    display: block;
+    position: absolute;
+    right: -12px;
+    top: 0;
+    width: 66%;
+    background-color: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 8px 8px 14px 8px;
+    box-shadow: var(--shadow-screenshot);
+    z-index: 1;
+  }
+}
+
+.ds-device-laptop {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  padding: 10px 10px 0 10px;
+  box-shadow: var(--shadow-screenshot);
+}
+
+@media (min-width: 640px) {
+  .ds-device-laptop {
+    width: 82%;
+    margin: 56px auto 0 auto;
+  }
+}
+
+.ds-device-laptop-screen {
+  border-radius: 10px 10px 2px 2px;
+  overflow: hidden;
+  background-color: #ffffff;
+  aspect-ratio: 16 / 10;
+}
+
+.ds-device-laptop-base {
+  height: 12px;
+  width: 106%;
+  margin-left: -3%;
+  background-color: #cbd5e1;
+  border-radius: 0 0 12px 12px;
+  border-top: 1px solid #94a3b8;
+}
+
+.ds-device-phone {
+  position: relative;
+  z-index: 3;
+  width: 58%;
+  margin: -36px 0 0 auto;
+  background-color: #0f172a;
+  border: 2px solid #334155;
+  border-radius: 22px;
+  padding: 10px 8px 12px 8px;
+  box-shadow: var(--shadow-screenshot);
+}
+
+@media (min-width: 640px) {
+  .ds-device-phone {
+    position: absolute;
+    left: 0;
+    bottom: 6px;
+    width: 30%;
+    margin: 0;
+  }
+}
+
+.ds-device-phone-notch {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background-color: #475569;
+  margin: 0 auto 6px auto;
+}
+
+.ds-device-phone-screen {
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #ffffff;
+  aspect-ratio: 10 / 13;
+}
+
+/* Cihaz Görseli Üstündeki Yüzen Bilgi Kartı (Blok C) */
+.ds-overlay-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background-color: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 10px 16px;
+  box-shadow: var(--shadow-screenshot);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: var(--space-12);
+}
+
+@media (min-width: 768px) {
+  .ds-overlay-chip {
+    position: absolute;
+    left: -20px;
+    bottom: 24px;
+    z-index: 4;
+    margin-top: 0;
+  }
+}
+
+/* Footer Top CTA Bar */
+.ds-footer-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding-bottom: var(--space-32);
+  margin-bottom: var(--space-32);
+  border-bottom: 1px solid var(--bg-dark-border);
 }
 
 /* Breadcrumb & Yatay Ürün Sekmeleri (Non-Sticky) */

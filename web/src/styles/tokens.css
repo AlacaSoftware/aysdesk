@@ -6,10 +6,10 @@
   --bg-alt: #f5f6f7;
   --bg-tint: #f1f5ff;
   --bg-band-dark: #0f172a;
-  --bg-dark: #1f2328;
-  --bg-dark-border: #323842;
-  --bg-dark-text: #e5e7eb;
-  --bg-dark-muted: #a1a7b3;
+  --bg-dark: #0f172a;
+  --bg-dark-border: #1e293b;
+  --bg-dark-text: #e2e8f0;
+  --bg-dark-muted: #94a3b8;
 
   --text: #1a1a1a;
   --text-muted: #5f6368;
@@ -29,25 +29,26 @@
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --text-h1-size: 30px;
+  --text-h1-size: 32px;
   --text-h1-lh: 1.15;
-  --text-h2-size: 24px;
-  --text-h2-lh: 1.25;
+  --text-h2-size: 26px;
+  --text-h2-lh: 1.2;
   --text-h3-size: 20px;
   --text-h3-lh: 1.35;
   --text-body-size: 16px;
   --text-body-lh: 1.6;
   --text-muted-size: 14px;
   --text-eyebrow-size: 14px;
-  --text-badge-size: 14px;
+  --text-badge-size: 13px;
   --text-code-size: 14px;
 
   /* Pazarlama Başlık Ölçekleri */
-  --text-hero-size: 36px;
-  --text-marketing-h2-size: 28px;
+  --text-hero-size: 40px;
+  --text-marketing-h2-size: 30px;
   --text-stat-size: 28px;
+  --text-big-value-size: 40px;
 
-  /* Boşluk Ölçeği (4, 8, 12, 16, 24, 32, 48, 72, 112) */
+  /* Boşluk Ölçeği */
   --space-4: 4px;
   --space-8: 8px;
   --space-12: 12px;
@@ -56,36 +57,43 @@
   --space-32: 32px;
   --space-48: 48px;
   --space-72: 72px;
+  --space-80: 80px;
   --space-112: 112px;
+  --space-140: 140px;
 
   /* Yerleşim */
-  --container-max: 1200px;
+  --container-max: 1280px;
   --prose-max: 640px;
-  --header-height: 64px;
-  --section-gap: var(--space-72);
+  --header-height: 72px;
+  --section-gap: var(--space-80);
   --container-pad: 20px;
 
   /* Şekil & Çizgi */
-  --radius: 8px;
+  --radius: 10px;
+  --radius-card: 16px;
+  --radius-frame: 16px;
+  --radius-pill: 999px;
   --radius-sm: 4px;
-  --radius-frame: 12px;
   --border-width: 1px;
   --shadow: none;
-  --shadow-screenshot: 0 20px 40px rgba(15, 23, 42, 0.12);
+  --shadow-screenshot: 0 24px 60px rgba(15, 23, 42, 0.14);
+  --shadow-card-hover: 0 18px 40px rgba(15, 23, 42, 0.10);
   --shadow-dropdown: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --shadow-header: 0 8px 24px rgba(15, 23, 42, 0.08);
 
   /* Geçiş */
   --transition-fast: 150ms ease;
-  --transition-reveal: 200ms ease;
+  --transition-reveal: 300ms ease;
 }
 
 @media (min-width: 768px) {
   :root {
     --text-h1-size: 44px;
-    --text-h2-size: 32px;
-    --text-hero-size: 46px;
-    --text-marketing-h2-size: 34px;
+    --text-h2-size: 34px;
+    --text-hero-size: 52px;
+    --text-marketing-h2-size: 38px;
     --text-stat-size: 30px;
+    --text-big-value-size: 48px;
     --section-gap: var(--space-112);
     --container-pad: var(--space-32);
   }
@@ -93,9 +101,11 @@
 
 @media (min-width: 1024px) {
   :root {
-    --text-hero-size: 58px;
-    --text-marketing-h2-size: 40px;
+    --text-hero-size: 66px;
+    --text-marketing-h2-size: 44px;
     --text-stat-size: 32px;
+    --text-big-value-size: 56px;
+    --section-gap: var(--space-140);
   }
 }
 
@@ -104,11 +114,11 @@
   --bg: #111418;
   --bg-alt: #191d23;
   --bg-tint: #161f33;
-  --bg-band-dark: #0b1120;
-  --bg-dark: #0c0e12;
-  --bg-dark-border: #262b33;
-  --bg-dark-text: #e5e7eb;
-  --bg-dark-muted: #9ca3af;
+  --bg-band-dark: #090e1a;
+  --bg-dark: #090e1a;
+  --bg-dark-border: #1e293b;
+  --bg-dark-text: #e2e8f0;
+  --bg-dark-muted: #94a3b8;
 
   --text: #f3f4f6;
   --text-muted: #a1a7b3;
@@ -116,6 +126,7 @@
 
   --accent: #2563eb;
   --accent-hover: #1d4fd8;
+  --brand-dark: #1e40af;
   --accent-contrast: #ffffff;
 
   --success: #22c55e;

@@ -502,6 +502,24 @@ export const CustomBuilderTab: React.FC<Props> = ({
       mobileHeroScreenshotSrc="/screenshots/desktop-home-mobile.png"
       mobileHeroScreenshotSrcSet="/screenshots/desktop-home-mobile.png 1x, /screenshots/desktop-home-mobile@2x.png 2x"
       heroScreenshotAlt="Marka adı ve logosuyla özelleştirilmiş AysDesk masaüstü istemcisi"
+      deviceComposition={{
+        laptopSrc: '/screenshots/desktop-home.png',
+        laptopSrcSet: '/screenshots/desktop-home.png 1x, /screenshots/desktop-home@2x.png 2x',
+        laptopAlt: 'Özel Marka ile özelleştirilmiş masaüstü istemcisi',
+        phoneSrc: '/screenshots/connect-phone-portrait.png',
+        phoneSrcSet: '/screenshots/connect-phone-portrait.png 1x, /screenshots/connect-phone-portrait.png 2x',
+        phoneAlt: 'Marka adı görünen gelen bağlantı onay ekranı',
+        monitorSrc: '/screenshots/session-toolbar.png',
+        monitorSrcSet: '/screenshots/session-toolbar.png 1x, /screenshots/session-toolbar@2x.png 2x',
+        monitorAlt: 'Özel marka oturum ve kontrol araç çubuğu',
+      }}
+      benefitStrip={[
+        { icon: Paintbrush, title: '8 hazır vurgu rengi', desc: 'Kurumsal kimliğinize uyan rengi ve 256x256 logonuzu seçin.' },
+        { icon: Building2, title: 'Firma adı ve pencere başlığı', desc: 'Kullanıcılar açılış ve onay ekranında kendi markanızı görür.' },
+        { icon: Lock, title: 'Gömülü sunucu ve IP kilidi', desc: 'Sunucu adresini ve CIDR IP kısıtlarını EXE içine kilitleyin.' },
+        { icon: Shield, title: 'Anında tek dosya üretim', desc: 'Formu gönderdiğinizde istemciniz /api/build-custom ile üretilir.' },
+      ]}
+      overlayChipText="Markalı EXE hazır · Sunucu adresi kilitli"
       onNavigate={onNavigate}
       interactiveSection={interactiveBuilder}
       features={[
@@ -542,6 +560,25 @@ export const CustomBuilderTab: React.FC<Props> = ({
           mobileScreenshotSrcSet: '/screenshots/security-approval-mobile.png 1x, /screenshots/security-approval-mobile@2x.png 2x',
           screenshotAlt: 'Gelen bağlantı onay penceresi ve ön sohbet alanı',
           caption: 'Özel marka paketinde de kullanıcı onayı ve güvenlik kuralları eksiksiz korunur.',
+        },
+        {
+          eyebrow: 'Oturum ve kilit ekranı',
+          title: 'Tüm uzak kontrol araçları markalı pakette hazır gelir',
+          description:
+            'Özel Marka ile oluşturulan istemci çoklu monitör seçimi, Ctrl+Alt+Del gönderimi, dosya aktarımı ve iki yönlü pano desteğini eksiksiz sunar.',
+          bullets: [
+            'Üst oturum çubuğundan monitör değiştirme ve kısayollar',
+            'Sohbet ve sürükle-bırak ile anlık dosya gönderimi',
+            'Kendi sunucunuz üzerinden tam uyumlu sürüm güncellemeleri',
+          ],
+          screenshotBarTitle: 'Özel Marka — Oturum Kontrolü',
+          screenshotLabel: 'OTURUM ÇUBUĞU – Çoklu monitör, dosya aktarımı ve kısayollar',
+          screenshotSrc: '/screenshots/session-toolbar.png',
+          screenshotSrcSet: '/screenshots/session-toolbar.png 1x, /screenshots/session-toolbar@2x.png 2x',
+          mobileScreenshotSrc: '/screenshots/session-toolbar-mobile.png',
+          mobileScreenshotSrcSet: '/screenshots/session-toolbar-mobile.png 1x, /screenshots/session-toolbar-mobile@2x.png 2x',
+          screenshotAlt: 'Özel marka istemcisinde oturum araç çubuğu ve sohbet penceresi',
+          caption: 'Müşteri tarafına dağıtılan özel EXE tüm oturum ve şifreleme standartlarını korur.',
         },
       ]}
       useCases={[

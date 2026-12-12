@@ -37,6 +37,7 @@ export interface CardProps {
   linkLabel?: string;
   linkHref?: string;
   onLinkClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  featured?: boolean;
   interactive?: boolean;
   className?: string;
   children?: React.ReactNode;
@@ -51,13 +52,14 @@ export const Card: React.FC<CardProps> = ({
   linkLabel,
   linkHref = '#',
   onLinkClick,
+  featured = false,
   interactive = false,
   className = '',
   children,
 }) => {
   return (
     <article
-      className={`ds-card ${interactive ? 'ds-card-interactive' : ''} ${className}`.trim()}
+      className={`ds-card ${featured ? 'ds-card-featured' : ''} ${interactive ? 'ds-card-interactive' : ''} ${className}`.trim()}
     >
       {(Icon || badge) && (
         <div
@@ -95,12 +97,14 @@ export const Card: React.FC<CardProps> = ({
 
 export interface ScreenshotPlaceholderProps {
   label: string;
+  sublabel?: string;
   caption?: string;
   className?: string;
 }
 
 export const ScreenshotPlaceholder: React.FC<ScreenshotPlaceholderProps> = ({
   label,
+  sublabel = '16:10 kullanım bağlamı görseli alanı',
   caption,
   className = '',
 }) => (
@@ -113,6 +117,7 @@ export const ScreenshotPlaceholder: React.FC<ScreenshotPlaceholderProps> = ({
         backgroundColor: 'var(--bg-alt)',
         border: '1px solid var(--border)',
         borderRadius: 'var(--radius-frame)',
+        boxShadow: 'var(--shadow-screenshot)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -137,7 +142,7 @@ export const ScreenshotPlaceholder: React.FC<ScreenshotPlaceholderProps> = ({
           color: 'var(--text-muted)',
         }}
       >
-        Gerçek ekran görüntüsü alanı (16:10)
+        {sublabel}
       </span>
     </div>
     {caption && (
@@ -276,6 +281,83 @@ export const Reveal: React.FC<{ children: React.ReactNode; className?: string }>
     </div>
   );
 };
+
+export interface DeviceCompositionProps {
+  laptopSrc: string;
+  laptopSrcSet?: string;
+  laptopAlt: string;
+  phoneSrc: string;
+  phoneSrcSet?: string;
+  phoneAlt: string;
+  monitorSrc: string;
+  monitorSrcSet?: string;
+  monitorAlt: string;
+}
+
+export const DeviceComposition: React.FC<DeviceCompositionProps> = ({
+  laptopSrc,
+  laptopSrcSet,
+  laptopAlt,
+  phoneSrc,
+  phoneSrcSet,
+  phoneAlt,
+  monitorSrc,
+  monitorSrcSet,
+  monitorAlt,
+}) => (
+  <div className="ds-compose-stage ds-hero-compose">
+    {/* Arka monitör / tablet çerçevesi */}
+    <div className="ds-device-monitor" aria-hidden="true">
+      <div
+        style={{
+          borderRadius: '10px',
+          overflow: 'hidden',
+          backgroundColor: '#ffffff',
+          aspectRatio: '16 / 10',
+        }}
+      >
+        <img
+          src={monitorSrc}
+          srcSet={monitorSrcSet}
+          alt={monitorAlt}
+          loading="eager"
+          decoding="async"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top left', display: 'block' }}
+        />
+      </div>
+    </div>
+
+    {/* Orta dizüstü çerçevesi */}
+    <div className="ds-device-laptop">
+      <div className="ds-device-laptop-screen">
+        <img
+          src={laptopSrc}
+          srcSet={laptopSrcSet}
+          alt={laptopAlt}
+          loading="eager"
+          decoding="async"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
+        />
+      </div>
+      <div className="ds-device-laptop-base" aria-hidden="true" />
+    </div>
+
+    {/* Ön telefon çerçevesi */}
+    <div className="ds-device-phone">
+      <div className="ds-device-phone-notch" aria-hidden="true" />
+      <div className="ds-device-phone-screen">
+        <img
+          src={phoneSrc}
+          srcSet={phoneSrcSet}
+          alt={phoneAlt}
+          loading="eager"
+          decoding="async"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
+        />
+      </div>
+    </div>
+  </div>
+);
 
 export interface FaqEntry {
   question: string;

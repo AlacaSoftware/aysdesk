@@ -18,6 +18,9 @@ export interface ProductCatalogEntry {
   recommended?: boolean;
   secondaryCtaLabel: string;
   secondaryCtaHref: string;
+  previewSrc: string;
+  previewSrcSet: string;
+  previewAlt: string;
 }
 
 export const PRODUCTS_CATALOG: ProductCatalogEntry[] = [
@@ -36,6 +39,9 @@ export const PRODUCTS_CATALOG: ProductCatalogEntry[] = [
     ],
     secondaryCtaLabel: 'İndir',
     secondaryCtaHref: '/downloads',
+    previewSrc: '/screenshots/desktop-home.png',
+    previewSrcSet: '/screenshots/desktop-home.png 1x, /screenshots/desktop-home@2x.png 2x',
+    previewAlt: 'AysDesk masaüstü istemcisi ekran görüntüsü',
   },
   {
     slug: 'pro',
@@ -53,6 +59,9 @@ export const PRODUCTS_CATALOG: ProductCatalogEntry[] = [
     recommended: true,
     secondaryCtaLabel: 'Pro Konsolu',
     secondaryCtaHref: '/pro/connect',
+    previewSrc: '/screenshots/pro-console.png',
+    previewSrcSet: '/screenshots/pro-console.png 1x, /screenshots/pro-console@2x.png 2x',
+    previewAlt: 'AysDesk Professional konsol ekran görüntüsü',
   },
   {
     slug: 'server',
@@ -69,6 +78,9 @@ export const PRODUCTS_CATALOG: ProductCatalogEntry[] = [
     ],
     secondaryCtaLabel: 'Kurulum Kılavuzu',
     secondaryCtaHref: '/docs/aysdesk-sunucu-kurulum.pdf',
+    previewSrc: '/screenshots/server-admin.png',
+    previewSrcSet: '/screenshots/server-admin.png 1x, /screenshots/server-admin@2x.png 2x',
+    previewAlt: 'AysDesk Server yönetim paneli ekran görüntüsü',
   },
   {
     slug: 'custom',
@@ -85,6 +97,9 @@ export const PRODUCTS_CATALOG: ProductCatalogEntry[] = [
     ],
     secondaryCtaLabel: 'Marka Oluştur',
     secondaryCtaHref: '/custom',
+    previewSrc: '/screenshots/desktop-tabs.png',
+    previewSrcSet: '/screenshots/desktop-tabs.png 1x, /screenshots/desktop-tabs@2x.png 2x',
+    previewAlt: 'Özel marka masaüstü oturum görünümü',
   },
 ];
 
@@ -157,20 +172,42 @@ export const OtherProductsSection: React.FC<{
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {others.map((prod) => (
-            <Card
+            <article
               key={prod.slug}
-              interactive
-              icon={prod.icon}
-              badge={prod.recommended ? <Badge tone="accent">Önerilen</Badge> : undefined}
-              title={prod.name}
-              description={prod.audience}
-              linkLabel="İncele"
-              linkHref={prod.href}
-              onLinkClick={(e) => {
-                e.preventDefault();
-                onNavigate(prod.href);
-              }}
-            />
+              className={`ds-card ds-card-interactive ${prod.recommended ? 'ds-card-featured' : ''}`.trim()}
+            >
+              <div
+                style={{
+                  aspectRatio: '16 / 10',
+                  borderRadius: '12px',
+                  overflow: 'hidden',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-alt)',
+                }}
+              >
+                <img
+                  src={prod.previewSrc}
+                  srcSet={prod.previewSrcSet}
+                  alt={prod.previewAlt}
+                  loading="lazy"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '4px' }}>
+                <h3 className="ds-h3">{prod.name}</h3>
+                {prod.recommended && <Badge tone="accent">Önerilen</Badge>}
+              </div>
+              <p className="ds-muted">{prod.audience}</p>
+              <div style={{ marginTop: 'auto', paddingTop: '6px' }}>
+                <Button
+                  variant="secondary"
+                  mobileFullWidth
+                  onClick={() => onNavigate(prod.href)}
+                >
+                  İncele
+                </Button>
+              </div>
+            </article>
           ))}
         </div>
       </div>
