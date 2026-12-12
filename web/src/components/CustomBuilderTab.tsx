@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  Download,
-  ImagePlus,
-  Lock,
-  Monitor,
-  Settings,
-  Shield,
-  Sparkles,
-  Wifi,
-} from 'lucide-react';
+import { Check, ImagePlus, Lock, Monitor, Settings, Shield } from 'lucide-react';
 import type { BrandingConfig } from '@aysdesk/shared';
 import { DEFAULT_BRANDING } from '@aysdesk/shared';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Eyebrow,
+  TextInput,
+  Textarea,
+} from './ui';
 
 interface Props {
   defaultServerUrl: string;
@@ -19,7 +17,16 @@ interface Props {
   hasTemplateExe: boolean;
 }
 
-const PRESET_COLORS = ['#0A84FF', '#5E5CE6', '#30D158', '#FF453A', '#FF9F0A', '#BF5AF2', '#64D2FF'];
+const PRESET_COLORS = [
+  '#2563EB',
+  '#1D4FD8',
+  '#0F766E',
+  '#15803D',
+  '#B91C1C',
+  '#B45309',
+  '#4338CA',
+  '#1F2328',
+];
 
 export const CustomBuilderTab: React.FC<Props> = ({
   defaultServerUrl,
@@ -28,6 +35,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
 }) => {
   const [config, setConfig] = useState<BrandingConfig>({
     ...DEFAULT_BRANDING,
+    accentColor: '#2563EB',
     serverUrl: defaultServerUrl,
     serverPublicKey: defaultPublicKey,
   });
@@ -41,7 +49,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
     const reader = new FileReader();
     reader.onload = () => {
       const rawUrl = String(reader.result || '');
-      // Hangi format yüklenirse yüklensin (PNG/JPG/SVG/WebP) 256x256 PNG'ye çevir ki Windows .exe ikonu %100 değişsin
+      // Yüklenen logoyu Windows .exe ikonu üretimi için 256x256 PNG formatına dönüştür
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
@@ -67,7 +75,18 @@ export const CustomBuilderTab: React.FC<Props> = ({
 
   const computeSafeExeBase = () => {
     const trMap: Record<string, string> = {
-      ç: 'c', Ç: 'C', ğ: 'g', Ğ: 'G', ı: 'i', İ: 'I', ö: 'o', Ö: 'O', ş: 's', Ş: 'S', ü: 'u', Ü: 'U',
+      ç: 'c',
+      Ç: 'C',
+      ğ: 'g',
+      Ğ: 'G',
+      ı: 'i',
+      İ: 'I',
+      ö: 'o',
+      Ö: 'O',
+      ş: 's',
+      Ş: 'S',
+      ü: 'u',
+      Ü: 'U',
     };
     const effectiveName =
       config.appName.trim() && config.appName.trim() !== 'AysDesk'
@@ -117,7 +136,8 @@ export const CustomBuilderTab: React.FC<Props> = ({
       const headerName = res.headers.get('X-AysDesk-Filename');
       const blob = await res.blob();
       const safeName = computeSafeExeBase();
-      const filename = headerName || (mode === 'exe' ? `${safeName}.exe` : `${safeName}.aysdesk.json`);
+      const filename =
+        headerName || (mode === 'exe' ? `${safeName}.exe` : `${safeName}.aysdesk.json`);
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -130,8 +150,8 @@ export const CustomBuilderTab: React.FC<Props> = ({
 
       setBuildResult(
         mode === 'exe'
-          ? `${filename} başarıyla üretildi ve indirildi!`
-          : `${filename} indirildi! (Masaüstü .exe şablonu build edildiğinde doğrudan tek .exe olarak inecektir.)`,
+          ? `${filename} üretildi ve indirildi.`
+          : `${filename} indirildi. Windows şablonu sunucuda aktif edildiğinde tek EXE olarak üretilir.`,
       );
     } catch {
       setBuildResult('Oluşturma sırasında bir hata oluştu.');
@@ -141,278 +161,317 @@ export const CustomBuilderTab: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-8">
-      <div className="text-center max-w-2xl mx-auto">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] px-3.5 py-1 text-xs font-medium text-[#64D2FF] border border-black/[0.07] dark:border-white/[0.08] mb-3">
-          <Sparkles className="w-3.5 h-3.5" />
-          White-Label Custom Builder
-        </span>
-        <h1 className="text-4xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
-          Kendi markanızla özel istemci oluşturun.
-        </h1>
-        <p className="mt-2.5 text-base text-[#6E6E73] dark:text-[#A1A1A6]">
-          Logo, uygulama adı, sunucu IP&apos;si ve güvenlik kurallarını belirleyin; saniyeler içinde
-          firmanıza özel kurulumsuz `.exe` paketini indirin.
-        </p>
-      </div>
+    <section className="ds-section">
+      <div className="ds-container">
+        <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
+          <Eyebrow>Özel Marka Oluşturucu</Eyebrow>
+          <h1 className="ds-h1">Kendi markanızla özel istemci oluşturun</h1>
+          <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
+            Uygulama adı, logo, sunucu adresi ve ağ kısıtlamalarını belirleyip kurumunuza özel
+            çalıştırılabilir istemciyi doğrudan indirin. Ayarlar derleme sırasında dosya içine gömülür.
+          </p>
+        </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-        {/* Sol Form */}
-        <form onSubmit={handleBuild} className="lg:col-span-7 apple-card p-7 space-y-6">
-          <div>
-            <h3 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-3.5">1. Marka & Görünüm</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">
-                  Uygulama Adı
-                </label>
-                <input
-                  value={config.appName}
-                  onChange={(e) => setConfig({ ...config, appName: e.target.value })}
-                  placeholder="Örn: FirmaDesk"
-                  className="w-full apple-input px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">
-                  Firma / Kurum Adı
-                </label>
-                <input
-                  value={config.companyName}
-                  onChange={(e) => setConfig({ ...config, companyName: e.target.value })}
-                  placeholder="Örn: Alaca Holding"
-                  className="w-full apple-input px-3.5 py-2.5 text-sm"
-                />
-              </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Sol: Form */}
+          <form onSubmit={handleBuild} className="lg:col-span-7 ds-card">
+            <h2 className="ds-h3">1. Marka ve görünüm</h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" style={{ marginTop: 'var(--space-8)' }}>
+              <TextInput
+                id="cb-app-name"
+                label="Uygulama adı"
+                value={config.appName}
+                onChange={(e) => setConfig({ ...config, appName: e.target.value })}
+                placeholder="Örn: FirmaDesk"
+              />
+              <TextInput
+                id="cb-company-name"
+                label="Firma veya kurum adı"
+                value={config.companyName}
+                onChange={(e) => setConfig({ ...config, companyName: e.target.value })}
+                placeholder="Örn: Örnek Holding A.Ş."
+              />
             </div>
 
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-              <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">
-                  Logo Yükle (PNG / SVG)
-                </label>
-                <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-black/[0.04] dark:bg-white/[0.05] hover:bg-white/[0.09] px-4 py-2.5 text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer transition">
-                  <ImagePlus className="w-4 h-4 text-[#0A84FF]" />
-                  {config.logoDataUrl ? 'Logoyu Değiştir' : 'Dosya Seç'}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start" style={{ marginTop: 'var(--space-12)' }}>
+              <div className="ds-field">
+                <span className="ds-label">Logo yükle (PNG veya SVG)</span>
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    height: '44px',
+                    padding: '0 16px',
+                    borderRadius: 'var(--radius)',
+                    border: '1px solid var(--border)',
+                    backgroundColor: 'var(--bg-alt)',
+                    color: 'var(--text)',
+                    fontSize: '14px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <ImagePlus size={18} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                  <span>{config.logoDataUrl ? 'Logoyu değiştir' : 'Dosya seç'}</span>
                   <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
                 </label>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">
-                  Vurgu Rengi
-                </label>
-                <div className="flex items-center gap-2">
-                  {PRESET_COLORS.map((c) => (
-                    <button
-                      type="button"
-                      key={c}
-                      onClick={() => setConfig({ ...config, accentColor: c })}
-                      style={{ backgroundColor: c }}
-                      className={`h-7 w-7 rounded-full transition ${
-                        config.accentColor === c ? 'ring-2 ring-offset-2 ring-offset-[#18181E] ring-white scale-110' : ''
-                      }`}
-                    />
-                  ))}
-                  <input
-                    type="color"
-                    value={config.accentColor}
-                    onChange={(e) => setConfig({ ...config, accentColor: e.target.value })}
-                    className="h-7 w-7 rounded-full overflow-hidden border-0 cursor-pointer bg-transparent"
-                  />
+
+              <div className="ds-field">
+                <span className="ds-label">İstemci vurgu rengi (önizleme)</span>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: '10px',
+                    minHeight: '44px',
+                  }}
+                >
+                  {PRESET_COLORS.map((c) => {
+                    const selected = config.accentColor.toLowerCase() === c.toLowerCase();
+                    return (
+                      <button
+                        type="button"
+                        key={c}
+                        aria-label={`Vurgu rengi ${c}`}
+                        aria-pressed={selected}
+                        onClick={() => setConfig({ ...config, accentColor: c })}
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '9999px',
+                          backgroundColor: c,
+                          border: selected ? '2px solid var(--text)' : '1px solid var(--border)',
+                          outline: selected ? '2px solid var(--bg)' : 'none',
+                          outlineOffset: '-4px',
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             </div>
-          </div>
 
-          <hr className="border-black/[0.07] dark:border-white/[0.08]" />
+            <hr className="ds-divider" style={{ margin: 'var(--space-16) 0' }} />
 
-          <div>
-            <h3 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-3.5">
-              2. Sunucu Adresi & Güvenlik
-            </h3>
-            <div className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">
-                  Sunucu Adresi (IP / Domain)
-                </label>
-                <input
-                  value={config.serverUrl}
-                  onChange={(e) => setConfig({ ...config, serverUrl: e.target.value })}
-                  placeholder="ws://192.168.1.10:8787 veya wss://desk.firmaniz.com"
-                  className="w-full apple-input px-3.5 py-2.5 text-sm font-mono"
-                />
-              </div>
+            <h2 className="ds-h3">2. Sunucu adresi ve güvenlik</h2>
 
-              <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">
-                  İzinli IP Aralıkları / Whitelist (virgül veya satır ile)
-                </label>
-                <textarea
-                  rows={2}
-                  value={ipText}
-                  onChange={(e) => setIpText(e.target.value)}
-                  placeholder="Örn: 192.168.1.0/24, 10.0.0.5 (Boş bırakılırsa herkese açık)"
-                  className="w-full apple-input px-3.5 py-2.5 text-xs font-mono"
-                />
-              </div>
-            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-16)', marginTop: 'var(--space-8)' }}>
+              <TextInput
+                id="cb-server-url"
+                label="Sunucu adresi (IP veya alan adı)"
+                value={config.serverUrl}
+                onChange={(e) => setConfig({ ...config, serverUrl: e.target.value })}
+                placeholder="wss://desk.ornekfirma.com"
+                style={{ fontFamily: 'var(--font-mono)', fontSize: '14px' }}
+              />
 
-            <div className="mt-4 space-y-2.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.06] p-4">
-              <label className="flex items-center justify-between cursor-pointer">
-                <div>
-                  <span className="text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    Sunucu ayarlarını kilitle
-                  </span>
-                  <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                    Aktif edilirse kullanıcı Ayarlar&apos;dan sunucu IP&apos;sini değiştiremez.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
+              <Textarea
+                id="cb-ip-whitelist"
+                label="İzinli IP aralıkları (CIDR veya virgül ile)"
+                rows={2}
+                value={ipText}
+                onChange={(e) => setIpText(e.target.value)}
+                placeholder="Örn: 192.0.2.0/24 (Boş bırakılırsa herkese açık)"
+                style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', minHeight: '76px' }}
+              />
+
+              <div
+                style={{
+                  borderTop: '1px solid var(--border)',
+                  paddingTop: 'var(--space-12)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                }}
+              >
+                <Checkbox
+                  id="cb-lock-server"
+                  label="Sunucu ayarlarını kilitle (kullanıcı uygulama içinden değiştiremez)"
                   checked={config.lockServerConfig}
                   onChange={(e) => setConfig({ ...config, lockServerConfig: e.target.checked })}
-                  className="h-4 w-4 accent-[#0A84FF]"
                 />
-              </label>
-
-              <label className="flex items-center justify-between cursor-pointer pt-2.5 border-t border-black/[0.06] dark:border-white/[0.07]">
-                <div>
-                  <span className="text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    Sadece Yerel Ağ (LAN-Only)
-                  </span>
-                  <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                    Dış internetten gelen tüm bağlantıları otomatik engeller.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
+                <Checkbox
+                  id="cb-lan-only"
+                  label="Yalnızca yerel ağ (LAN-Only) bağlantısına izin ver"
                   checked={config.lanOnlyMode}
                   onChange={(e) => setConfig({ ...config, lanOnlyMode: e.target.checked })}
-                  className="h-4 w-4 accent-[#0A84FF]"
                 />
-              </label>
-            </div>
-          </div>
-
-          {buildResult && (
-            <div className="flex items-center gap-2 rounded-2xl bg-[#30D158]/15 border border-[#30D158]/25 text-[#30D158] px-4 py-3 text-xs font-medium">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              {buildResult}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={building}
-            style={{ backgroundColor: config.accentColor }}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full text-white py-3.5 text-sm font-medium shadow-sm hover:opacity-95 transition active:scale-[0.99]"
-          >
-            <Download className="w-4 h-4" />
-            {building
-              ? 'Oluşturuluyor...'
-              : hasTemplateExe
-                ? `${computeSafeExeBase()}.exe Oluştur ve İndir`
-                : `${computeSafeExeBase()} Özel Paketini İndir`}
-          </button>
-        </form>
-
-        {/* Sağ Canlı Önizleme (Apple Dark Pencere Mockup) */}
-        <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">
-              Canlı Masaüstü Önizlemesi
-            </span>
-            <span className="text-[11px] text-[#8E8E93]">Birebir görünüm</span>
-          </div>
-
-          <div className="rounded-[24px] bg-[#16161B] border border-white/10 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 bg-black/[0.03] dark:bg-white/[0.04] border-b border-black/[0.06] dark:border-white/[0.07]">
-              <div className="flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-full bg-[#FF5F56]" />
-                <span className="h-3 w-3 rounded-full bg-[#FFBD2E]" />
-                <span className="h-3 w-3 rounded-full bg-[#27C93F]" />
               </div>
-              <div className="flex items-center gap-2">
-                {config.logoDataUrl ? (
-                  <img
-                    src={config.logoDataUrl}
-                    alt="logo"
-                    className="h-4 w-4 rounded object-contain"
-                  />
-                ) : (
-                  <img
-                    src="/alaca-logo.svg"
-                    alt="Alaca"
-                    className="alaca-logo-adaptive h-4 w-4 object-contain"
-                  />
-                )}
-                <span className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                  {config.appName || 'AysDesk'}
+            </div>
+
+            {buildResult && (
+              <div
+                role="status"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-alt)',
+                  borderRadius: 'var(--radius)',
+                  padding: '12px 16px',
+                  fontSize: '14px',
+                  color: 'var(--text)',
+                }}
+              >
+                <Check size={18} strokeWidth={2} style={{ color: 'var(--success)', flexShrink: 0 }} aria-hidden="true" />
+                <span>{buildResult}</span>
+              </div>
+            )}
+
+            <div style={{ paddingTop: 'var(--space-8)' }}>
+              <Button type="submit" variant="primary" disabled={building} mobileFullWidth>
+                {building
+                  ? 'Oluşturuluyor...'
+                  : hasTemplateExe
+                    ? `${computeSafeExeBase()}.exe İndir`
+                    : `${computeSafeExeBase()} Paketi İndir`}
+              </Button>
+            </div>
+          </form>
+
+          {/* Sağ: Canlı Önizleme (Gölgesiz düz çerçeve) */}
+          <div className="lg:col-span-5">
+            <div className="ds-card">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <span className="ds-muted" style={{ fontWeight: 500 }}>
+                  Canlı istemci önizlemesi
                 </span>
+                <Badge status="online">Hazır</Badge>
               </div>
-              <Settings className="w-3.5 h-3.5 text-[#8E8E93]" />
-            </div>
 
-            <div className="p-6 space-y-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">
-                    Bu Cihazın Kodu
-                  </p>
-                  <p className="text-3xl font-semibold tracking-tight tabular-nums text-[#1D1D1F] dark:text-[#F5F5F7] mt-1">
-                    482 910 334
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#30D158]/15 text-[#30D158] px-2.5 py-0.5 text-[11px] font-medium">
-                    <Wifi className="w-3 h-3" /> Bağlı
+              <hr className="ds-divider" style={{ margin: 'var(--space-8) 0' }} />
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  <img
+                    src={config.logoDataUrl || '/alaca-logo.svg'}
+                    alt="İstemci logosu"
+                    width={24}
+                    height={24}
+                    style={{ objectFit: 'contain', borderRadius: 'var(--radius-sm)' }}
+                  />
+                  <span style={{ fontSize: '15px', fontWeight: 600 }} className="truncate">
+                    {config.appName || 'AysDesk'}
                   </span>
-                  {config.lockServerConfig && (
-                    <span className="inline-flex items-center gap-1 text-[10px] text-[#8E8E93]">
-                      <Lock className="w-2.5 h-2.5" /> Sunucu Kilitli
-                    </span>
-                  )}
+                </div>
+                <Settings size={18} strokeWidth={1.75} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+              </div>
+
+              <div style={{ paddingTop: 'var(--space-8)' }}>
+                <p className="ds-muted">Örnek oturum adresi</p>
+                <div
+                  style={{
+                    fontSize: '28px',
+                    fontWeight: 600,
+                    letterSpacing: '-0.02em',
+                    fontVariantNumeric: 'tabular-nums',
+                    marginTop: '4px',
+                  }}
+                >
+                  482 910 334
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-black/[0.04] dark:bg-white/[0.05] p-4 space-y-2.5">
-                <span className="text-[11px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
-                  Uzak Masaüstüne Bağlan
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  paddingTop: 'var(--space-8)',
+                }}
+              >
+                <div
+                  style={{
+                    flex: 1,
+                    height: '40px',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '0 12px',
+                    fontSize: '14px',
+                    color: 'var(--text-muted)',
+                    backgroundColor: 'var(--bg-alt)',
+                  }}
+                >
+                  <Monitor size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>9 haneli adres</span>
+                </div>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    height: '40px',
+                    padding: '0 16px',
+                    borderRadius: 'var(--radius)',
+                    border: `2px solid ${config.accentColor}`,
+                    backgroundColor: 'transparent',
+                    color: config.accentColor,
+                    fontSize: '14px',
+                    fontWeight: 600,
+                  }}
+                >
+                  Bağlan
                 </span>
-                <div className="flex gap-2">
-                  <div className="flex-1 rounded-xl bg-black/35 px-3 py-2 text-xs text-[#8E8E93] flex items-center gap-2 border border-black/[0.06] dark:border-white/[0.07]">
-                    <Monitor className="w-3.5 h-3.5" />
-                    9 haneli adres girin...
+              </div>
+
+              <hr className="ds-divider" style={{ margin: 'var(--space-8) 0' }} />
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  fontSize: '14px',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Shield size={16} strokeWidth={1.75} style={{ color: 'var(--success)', flexShrink: 0 }} aria-hidden="true" />
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '14px' }} className="truncate">
+                    {config.serverUrl || 'wss://desk.ornekfirma.com'}
+                  </span>
+                </div>
+                {config.lockServerConfig && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Lock size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Sunucu ayarı kilitli</span>
                   </div>
-                  <span
-                    style={{ backgroundColor: config.accentColor }}
-                    className="rounded-xl px-4 py-2 text-xs font-medium text-white"
-                  >
-                    Bağlan
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <Shield className="w-3.5 h-3.5 text-[#30D158] shrink-0" />
-                  <span className="font-mono truncate">{config.serverUrl || 'ws://localhost:8787'}</span>
-                </span>
-                {config.lanOnlyMode && (
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium shrink-0 ml-2">
-                    LAN-Only
-                  </span>
                 )}
-              </div>
-
-              <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between text-[11px] text-[#8E8E93]">
-                <span>{config.companyName || 'Kurumsal Sürüm'}</span>
-                <span className="font-medium text-[#6E6E73] dark:text-[#A1A1A6]">{config.poweredByText}</span>
+                {config.lanOnlyMode && (
+                  <div>Yalnızca yerel ağ (LAN-Only) etkin</div>
+                )}
+                <div style={{ paddingTop: '4px' }}>
+                  {config.companyName || 'Alaca Yazılım'} · {config.poweredByText}
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

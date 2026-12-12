@@ -1,16 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  Check,
-  Copy,
-  Download,
-  ExternalLink,
-  FileText,
-  Github,
-  Server,
-  ShieldCheck,
-  Sliders,
-  Terminal,
-} from 'lucide-react';
+  Button,
+  ButtonLink,
+  CodeBlock,
+  DataTable,
+  Eyebrow,
+  InlineLink,
+} from './ui';
 
 interface Props {
   serverStatus: {
@@ -22,194 +18,139 @@ interface Props {
   onGoCustomBuilder: () => void;
 }
 
+const PORT_ROWS = [
+  {
+    id: 'portal',
+    port: '8787',
+    service: 'İstemci, WebSocket sinyali ve API',
+    description: 'Masaüstü uygulamaları ile tarayıcı bağlantılarının iletişim kurduğu ana porttur.',
+  },
+  {
+    id: 'admin',
+    port: '8788',
+    service: 'Sunucu yönetim paneli',
+    description: 'İlk açılış parolasıyla korunan aktif oturum izleme ve IP erişim ayarı ekranıdır.',
+  },
+];
+
 export const DownloadSelfHostTab: React.FC<Props> = ({ serverStatus, onGoCustomBuilder }) => {
-  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
-
-  const copyText = (key: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedCmd(key);
-    setTimeout(() => setCopiedCmd(null), 1800);
-  };
-
   const githubUrl = serverStatus?.githubRepoUrl || 'https://github.com/mertpolat24/aysdesk';
   const dockerCmd = `git clone ${githubUrl}.git && cd aysdesk/deploy && docker compose up -d`;
   const winServerCmd = `aysdesk-server.exe  # İstemci Portu: 8787 | Yönetim Paneli: 8788`;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#30D158]/15 text-[#30D158] px-3 py-1 text-xs font-semibold mb-3">
-            <Server className="w-3.5 h-3.5" />
-            <span>Self-Host Sunucu</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
-            Kendi Sunucunuza Kurun
-          </h1>
-          <p className="mt-2 text-sm sm:text-base text-[#6E6E73] dark:text-[#A1A1A6]">
-            AysDesk Server&apos;ı şirket içi ağınıza veya kendi sunucunuza kurarak tüm bağlantıları
-            kendi altyapınızda yönetebilirsiniz.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <a
-            href="/docs/aysdesk-sunucu-kurulum.pdf"
-            download="AysDesk-Sunucu-Kurulum-Kilavuzu.pdf"
-            className="inline-flex items-center gap-2 rounded-full bg-[#0A84FF] hover:bg-[#1E8FFF] text-white px-5 py-2.5 text-xs sm:text-sm font-semibold shadow-sm transition"
-          >
-            <FileText className="w-4 h-4" />
-            <span>Detaylı Kılavuz (PDF İndir)</span>
-          </a>
-          <a
-            href={`${githubUrl}/releases`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#1D1D1F] dark:text-[#F5F5F7] px-5 py-2.5 text-xs sm:text-sm font-semibold transition"
-          >
-            <Github className="w-4 h-4" />
-            <span>Sunucu Sürümleri</span>
-            <ExternalLink className="w-3.5 h-3.5 opacity-60" />
-          </a>
-        </div>
-      </div>
-
-      {/* Basit Hızlı Kurulum (Ekranda Özet) */}
-      <div className="apple-card p-7 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/[0.07] dark:border-white/[0.08]">
-          <div>
-            <h2 className="text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-              Hızlı Kurulum Özeti
-            </h2>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] mt-0.5">
-              3 temel adımda kendi sunucunuzu devreye alın. Detaylı yapılandırma için PDF kılavuzunu indirebilirsiniz.
+    <div>
+      {/* Üst Başlık */}
+      <section className="ds-section">
+        <div className="ds-container">
+          <div className="ds-prose">
+            <Eyebrow>Kendi Sunucunuzda Kurulum</Eyebrow>
+            <h1 className="ds-h1">Kendi Sunucunuzda Kurulum</h1>
+            <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
+              AysDesk Server bileşenini şirket içi ağınıza veya kendi sunucunuza kurarak tüm
+              sinyal ve aktarım trafiğini kendi altyapınızda yönetebilirsiniz.
             </p>
-          </div>
-          <button
-            type="button"
-            onClick={onGoCustomBuilder}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#1D1D1F] text-white hover:bg-[#333336] dark:bg-white dark:text-[#1D1D1F] dark:hover:bg-white/90 px-4 py-2 text-xs font-semibold transition"
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Özel Marka Oluşturucu</span>
-          </button>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="space-y-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0A84FF] text-white text-xs font-semibold">
-              1
-            </span>
-            <h3 className="font-semibold text-sm text-[#1D1D1F] dark:text-[#F5F5F7]">
-              Sunucu Paketini Başlatın
-            </h3>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
-              GitHub Releases&apos;tan <code>aysdesk-server.exe</code> dosyasını indirin veya Docker
-              Compose ile Linux sunucuda başlatın.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0A84FF] text-white text-xs font-semibold">
-              2
-            </span>
-            <h3 className="font-semibold text-sm text-[#1D1D1F] dark:text-[#F5F5F7]">
-              Yönetim Panelinden Güvenliği Ayarlayın
-            </h3>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
-              Tarayıcıdan <code>:8788</code> portuna girip IP kısıtlaması veya yalnızca yerel ağ modunu
-              yapılandırın; ilk açılış şifresi konsolda yazar.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0A84FF] text-white text-xs font-semibold">
-              3
-            </span>
-            <h3 className="font-semibold text-sm text-[#1D1D1F] dark:text-[#F5F5F7]">
-              Özel Marka ile Dağıtın
-            </h3>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
-              Özel Marka sayfasına sunucu adresinizi ve logonuzu girip tek dosya istemcinizi indirin.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-2xl bg-[#111217] border border-white/10 text-white p-4">
-            <div className="flex items-center justify-between text-xs text-white/60 mb-2">
-              <span className="inline-flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5" /> Docker Compose (Linux)
-              </span>
-              <button
-                type="button"
-                onClick={() => copyText('docker', dockerCmd)}
-                className="inline-flex items-center gap-1 hover:text-white transition"
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 'var(--space-12)',
+                marginTop: 'var(--space-24)',
+              }}
+            >
+              <ButtonLink
+                href="/docs/aysdesk-sunucu-kurulum.pdf"
+                download="AysDesk-Sunucu-Kurulum-Kilavuzu.pdf"
+                variant="secondary"
+                mobileFullWidth
               >
-                {copiedCmd === 'docker' ? <Check className="w-3 h-3 text-[#30D158]" /> : <Copy className="w-3 h-3" />}
-                <span>{copiedCmd === 'docker' ? 'Kopyalandı' : 'Kopyala'}</span>
-              </button>
+                Kurulum kılavuzu (PDF)
+              </ButtonLink>
+              <Button variant="secondary" mobileFullWidth onClick={onGoCustomBuilder}>
+                Özel Marka Oluşturucu
+              </Button>
+              <InlineLink href={`${githubUrl}/releases`} target="_blank" rel="noopener noreferrer">
+                Sunucu sürümleri
+              </InlineLink>
             </div>
-            <code className="text-xs font-mono text-[#64D2FF] break-all">{dockerCmd}</code>
-          </div>
-
-          <div className="rounded-2xl bg-[#111217] border border-white/10 text-white p-4">
-            <div className="flex items-center justify-between text-xs text-white/60 mb-2">
-              <span className="inline-flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5" /> Windows Sunucu (.exe)
-              </span>
-              <button
-                type="button"
-                onClick={() => copyText('win', winServerCmd)}
-                className="inline-flex items-center gap-1 hover:text-white transition"
-              >
-                {copiedCmd === 'win' ? <Check className="w-3 h-3 text-[#30D158]" /> : <Copy className="w-3 h-3" />}
-                <span>{copiedCmd === 'win' ? 'Kopyalandı' : 'Kopyala'}</span>
-              </button>
-            </div>
-            <code className="text-xs font-mono text-[#30D158] break-all">{winServerCmd}</code>
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* Hızlı Kurulum (Kartsız 3 Adımlı Numaralı Liste) */}
+      <section className="ds-section">
+        <div className="ds-container">
+          <div className="ds-prose" style={{ marginBottom: 'var(--space-32)' }}>
+            <h2 className="ds-h2">Hızlı kurulum</h2>
+          </div>
+
+          <ol
+            style={{
+              listStyle: 'none',
+              margin: 0,
+              padding: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'var(--space-48)',
+            }}
+          >
+            <li style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-16)' }}>
+              <div className="ds-prose">
+                <h3 className="ds-h3">1. Sunucu paketini başlatın</h3>
+                <p className="ds-muted" style={{ marginTop: 'var(--space-8)' }}>
+                  Linux sunucuda Docker Compose ile veya Windows sunucuda doğrudan çalıştırılabilir
+                  paket üzerinden servisi ayağa kaldırın.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <CodeBlock code={dockerCmd} language="Docker Compose (Linux)" />
+                <CodeBlock code={winServerCmd} language="Windows Server (.exe)" />
+              </div>
+            </li>
+
+            <li className="ds-prose">
+              <h3 className="ds-h3">2. Yönetim panelinden güvenliği ayarlayın</h3>
+              <p className="ds-muted" style={{ marginTop: 'var(--space-8)' }}>
+                Tarayıcıdan <code className="ds-inline-code">:8788</code> portuna girip ilk açılışta
+                üretilen yönetici parolasıyla IP beyaz listesini veya yalnızca yerel ağ modunu tanımlayın.
+              </p>
+            </li>
+
+            <li className="ds-prose">
+              <h3 className="ds-h3">3. Özel Marka ile istemci dağıtın</h3>
+              <p className="ds-muted" style={{ marginTop: 'var(--space-8)' }}>
+                Sunucu adresinizi ve şirket logonuzu Özel Marka Oluşturucu ekranına girerek tek
+                dosya istemcinizi üretin.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
 
       {/* Port ve Teknik Özet */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="apple-card p-5 space-y-1.5">
-          <div className="text-xs font-semibold text-[#0A84FF]">Port 8787</div>
-          <div className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">İstemci & Web Portal</div>
-          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-            Masaüstü ve tarayıcı bağlantılarının bağlandığı ana servis portu.
-          </p>
-        </div>
-
-        <div className="apple-card p-5 space-y-1.5">
-          <div className="text-xs font-semibold text-[#5856D6] dark:text-[#A5A4FF]">Port 8788</div>
-          <div className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">Sunucu Yönetim Paneli</div>
-          <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-            Şifre korumalı izleme, oturum kesme ve IP izin yönetimi ekranı.
-          </p>
-        </div>
-
-        <div className="apple-card p-5 flex flex-col justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#30D158]">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Detaylı Dokümantasyon</span>
-            </div>
-            <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] mt-1">
-              HTTPS/Nginx ters proxy, TURN yapılandırması, ortam değişkenleri ve güvenlik rehberi PDF&apos;te yer alır.
-            </p>
+      <section className="ds-section">
+        <div className="ds-container">
+          <div className="ds-prose" style={{ marginBottom: 'var(--space-24)' }}>
+            <h2 className="ds-h2">Servis portları</h2>
           </div>
-          <a
-            href="/docs/aysdesk-sunucu-kurulum.pdf"
-            download="AysDesk-Sunucu-Kurulum-Kilavuzu.pdf"
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#1D1D1F] dark:text-white py-2 px-4 text-xs font-semibold transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>PDF İndir</span>
-          </a>
+
+          <DataTable
+            caption="AysDesk Server varsayılan portları"
+            rows={PORT_ROWS}
+            columns={[
+              {
+                key: 'port',
+                header: 'Port',
+                render: (r) => <code className="ds-inline-code">{r.port}</code>,
+              },
+              { key: 'service', header: 'Bileşen' },
+              { key: 'description', header: 'Açıklama' },
+            ]}
+          />
         </div>
-      </div>
+      </section>
     </div>
   );
 };

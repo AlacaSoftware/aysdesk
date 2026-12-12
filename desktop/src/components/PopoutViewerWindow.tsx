@@ -135,7 +135,7 @@ export const PopoutViewerWindow: React.FC<{ popoutKey: string }> = ({ popoutKey 
       wsRef.current = ws;
 
       ws.onopen = async () => {
-        const appVer = (await window.aysDesktop?.getAppVersion?.()) || '2.2.17';
+        const appVer = (await window.aysDesktop?.getAppVersion?.()) || '2.2.18';
         if (closedByEffect || wsRef.current !== ws || ws.readyState !== WebSocket.OPEN) return;
         // Ana pencerenin ID'sini devralmamak için preferredId göndermiyoruz (salt-viewer ephemeral oturum)
         ws.send(

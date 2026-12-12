@@ -1,0 +1,72 @@
+[
+  {
+    "key": "landing",
+    "path": "/",
+    "title": "AysDesk — Uzak Masaüstü Bağlantısı | Alaca Yazılım",
+    "description": "AysDesk, Windows bilgisayarlara kurulum gerektirmeden tarayıcıdan veya masaüstü istemcisiyle bağlanmanızı sağlar.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "downloads",
+    "path": "/downloads",
+    "title": "İndirmeler — AysDesk | Alaca Yazılım",
+    "description": "AysDesk, AysDesk Professional, Özel Marka Oluşturucu ve AysDesk Server indirme paketleri.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "connect",
+    "path": "/connect",
+    "title": "Web'den Bağlan — AysDesk | Alaca Yazılım",
+    "description": "Tarayıcı üzerinden 9 haneli oturum adresiyle uzak masaüstü bağlantısı kurun.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "aysdesk",
+    "path": "/aysdesk",
+    "title": "AysDesk Masaüstü — Kurulumsuz Uzak Masaüstü | Alaca Yazılım",
+    "description": "Tek yürütülebilir dosya ile Windows 10/11 bilgisayarlara bağlanın.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "pro-promo",
+    "path": "/pro",
+    "title": "AysDesk Professional — Kurumsal Destek Konsolu | Alaca Yazılım",
+    "description": "Destek ekipleri için müşteri klasörleri, rol bazlı yetkiler ve ERP/webhook entegrasyonu.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "download",
+    "path": "/server",
+    "title": "Kendi Sunucunuzda Kurulum — AysDesk Server | Alaca Yazılım",
+    "description": "AysDesk sinyal ve aktarım servisini Docker Compose veya Windows Server üzerinde barındırın.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "builder",
+    "path": "/custom",
+    "title": "Özel Marka Oluşturucu — AysDesk | Alaca Yazılım",
+    "description": "Kurumunuza özel ad, logo ve sunucu ayarlarıyla derlenmiş AysDesk istemcisi oluşturun.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "guide",
+    "path": "/guide",
+    "title": "Kullanım Kılavuzu — AysDesk | Alaca Yazılım",
+    "description": "AysDesk 9 haneli adres paylaşımı, şifreli erişim ve oturum kontrolü adımları.",
+    "robots": "index, follow"
+  },
+  {
+    "key": "pro-connect",
+    "path": "/pro/connect",
+    "title": "AysDesk Professional Web Konsolu",
+    "description": "Teknik destek ekipleri için merkezi müşteri ve cihaz yönetim paneli.",
+    "robots": "noindex, nofollow"
+  },
+  {
+    "key": "styleguide",
+    "path": "/styleguide",
+    "title": "AysDesk Tasarım Stil Rehberi",
+    "description": "AysDesk kurumsal tasarım tokenları ve UI bileşen referansı.",
+    "robots": "noindex, nofollow"
+  }
+]

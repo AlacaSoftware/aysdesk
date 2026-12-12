@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Clock,
   Copy,
   CornerDownRight,
   Download,
@@ -90,6 +91,34 @@ interface ProIntegrationInfo {
   webhookSecret: string;
 }
 
+interface ProConnectionLogItem {
+  id: string;
+  sessionId: string;
+  proUserId?: string;
+  proUserName?: string;
+  proUserEmail?: string;
+  callerAysId: string;
+  callerName: string;
+  targetAysId: string;
+  targetName?: string;
+  deviceAlias?: string;
+  customerFolderName?: string;
+  authMethod: 'password' | 'approval';
+  startedAt: string;
+  endedAt: string;
+  durationSeconds: number;
+}
+
+function formatDurationTr(sec: number): string {
+  const s = Math.max(0, Math.round(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h} sa ${m} dk`;
+  if (m > 0) return `${m} dk ${rem} sn`;
+  return `${rem} sn`;
+}
+
 interface ProSession {
   token: string;
   user: ProUserInfo;
@@ -134,7 +163,7 @@ interface ProWorkspacePageProps {
   onConnect: (aysDeskId: string, password?: string, label?: string) => void;
 }
 
-type ProSection = 'devices' | 'links' | 'team' | 'integration';
+type ProSection = 'devices' | 'links' | 'logs' | 'team' | 'integration';
 
 export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   apiBaseUrl = '',
@@ -197,6 +226,10 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
   // Ekip yönetimi
   const [users, setUsers] = useState<ProUserInfo[]>([]);
+  const [connectionLogs, setConnectionLogs] = useState<ProConnectionLogItem[]>([]);
+  const [logUserFilter, setLogUserFilter] = useState('');
+  const [logMethodFilter, setLogMethodFilter] = useState<'' | 'password' | 'approval'>('');
+  const [logSearch, setLogSearch] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserName, setNewUserName] = useState('');
   const [newUserPass, setNewUserPass] = useState('');
@@ -267,6 +300,14 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     }
   };
 
+  const loadLogs = async (active: ProSession) => {
+    const res = await fetch(`${api}/api/pro/logs?limit=200`, { headers: authHeaders(active.token) });
+    if (res.ok) {
+      const data = (await res.json()) as { logs: ProConnectionLogItem[] };
+      setConnectionLogs(data.logs || []);
+    }
+  };
+
   const loadIntegration = async (active: ProSession) => {
     const res = await fetch(`${api}/api/pro/org/integration`, { headers: authHeaders(active.token) });
     if (res.ok) {
@@ -280,9 +321,13 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   useEffect(() => {
     if (!session) return;
     if (isDesktopPro && !api) return;
+    if (!isAdmin && (section === 'logs' || section === 'team' || section === 'integration')) {
+      setSection('devices');
+    }
     loadWorkspace(session);
     if (isAdmin) {
       loadTeam(session);
+      loadLogs(session);
       loadIntegration(session);
     }
 
@@ -309,9 +354,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       };
       const onWorkspaceChanged = () => {
         void loadWorkspace(session, true);
+        if (isAdmin) void loadLogs(session);
       };
       const onWsSync = () => {
         void loadWorkspace(session, true);
+        if (isAdmin) void loadLogs(session);
       };
       window.addEventListener('ays:pro-peer-status', onPeerStatus);
       window.addEventListener('ays:pro-workspace-changed', onWorkspaceChanged);
@@ -345,6 +392,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       });
       es.addEventListener('workspace-changed', () => {
         void loadWorkspace(session, true);
+        if (isAdmin) void loadLogs(session);
       });
     } catch {
       // EventSource desteklenmiyorsa manuel Yenile çalışmaya devam eder
@@ -393,9 +441,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   const handleLogout = () => {
     saveProSession(null);
     setSession(null);
+    setSection('devices');
     setFolders([]);
     setRecentLinks([]);
     setUsers([]);
+    setConnectionLogs([]);
     setIntegration(null);
   };
 
@@ -852,6 +902,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   }> = [
     { key: 'devices', label: 'Müşteriler & Cihazlar', count: folders.length, icon: <Monitor className="w-4 h-4 shrink-0" />, visible: true },
     { key: 'links', label: 'İndirme Linkleri', count: recentLinks.length, icon: <Link2 className="w-4 h-4 shrink-0" />, visible: true },
+    { key: 'logs', label: 'Bağlantı Geçmişi', count: connectionLogs.length, icon: <Clock className="w-4 h-4 shrink-0" />, visible: Boolean(isAdmin) },
   ];
 
   return (
@@ -1580,6 +1631,139 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
           </div>
         </div>
       )}
+
+      {/* 2B. BAĞLANTI GEÇMİŞİ (Yalnızca Admin/Owner) */}
+      {section === 'logs' && isAdmin && (() => {
+        const q = logSearch.trim().toLocaleLowerCase('tr-TR');
+        const filteredLogs = connectionLogs.filter((l) => {
+          if (logUserFilter && l.proUserId !== logUserFilter) return false;
+          if (logMethodFilter && l.authMethod !== logMethodFilter) return false;
+          if (!q) return true;
+          const haystack = [
+            l.proUserName || '',
+            l.proUserEmail || '',
+            l.deviceAlias || '',
+            l.customerFolderName || '',
+            l.targetName || '',
+            l.targetAysId,
+            l.callerAysId,
+          ]
+            .join(' ')
+            .toLocaleLowerCase('tr-TR');
+          return haystack.includes(q);
+        });
+        return (
+          <div className="rounded-2xl bg-white dark:bg-[#14141A] border border-black/10 dark:border-white/10 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Bağlantı Geçmişi ({filteredLogs.length})
+                </h3>
+                <p className="text-xs text-[#6E6E73] dark:text-[#8E8E93]">
+                  Hangi Pro kullanıcısının hangi cihaza ne zaman, ne kadar süreyle ve hangi yöntemle bağlandığını görüntülersiniz.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => session && loadLogs(session)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 dark:border-white/15 px-3 py-1.5 text-xs font-medium"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Logları Yenile</span>
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-2.5">
+              <input
+                type="text"
+                value={logSearch}
+                onChange={(e) => setLogSearch(e.target.value)}
+                placeholder="Cihaz, müşteri, Pro kullanıcı veya 9 haneli kod ara"
+                className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+              />
+              <select
+                value={logUserFilter}
+                onChange={(e) => setLogUserFilter(e.target.value)}
+                className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+              >
+                <option value="">Tüm Pro kullanıcıları</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.fullName} ({u.email})
+                  </option>
+                ))}
+              </select>
+              <select
+                value={logMethodFilter}
+                onChange={(e) => setLogMethodFilter(e.target.value as '' | 'password' | 'approval')}
+                className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+              >
+                <option value="">Tüm bağlantı yöntemleri</option>
+                <option value="password">Şifre ile</option>
+                <option value="approval">İzin (Onay) ile</option>
+              </select>
+            </div>
+
+            {filteredLogs.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-black/10 dark:border-white/10 p-6 text-center text-xs text-[#8E8E93]">
+                Kayıtlı bağlantı geçmişi bulunmuyor.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-[#6E6E73] dark:text-[#8E8E93] border-b border-black/10 dark:border-white/10">
+                      <th className="py-2 pr-3">Pro Kullanıcısı</th>
+                      <th className="py-2 pr-3">Hedef Cihaz / Müşteri</th>
+                      <th className="py-2 pr-3">Yöntem</th>
+                      <th className="py-2 pr-3">Tarih / Saat</th>
+                      <th className="py-2 text-right">Süre</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredLogs.map((l) => (
+                      <tr key={l.id} className="border-b border-black/5 dark:border-white/5">
+                        <td className="py-2.5 pr-3">
+                          <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                            {l.proUserName || l.callerName}
+                          </div>
+                          {l.proUserEmail && (
+                            <div className="text-[11px] text-[#8E8E93]">{l.proUserEmail}</div>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <div className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+                            {l.customerFolderName ? `${l.customerFolderName} · ` : ''}
+                            {l.deviceAlias || l.targetName || formatCode(l.targetAysId)}
+                          </div>
+                          <div className="text-[11px] font-mono text-[#8E8E93]">{formatCode(l.targetAysId)}</div>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <span className="rounded-full bg-black/[0.06] dark:bg-white/10 px-2 py-0.5 text-[11px] font-medium">
+                            {l.authMethod === 'password' ? 'Şifre ile' : 'İzin ile'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 whitespace-nowrap text-[#6E6E73] dark:text-[#A1A1A6]">
+                          {new Date(l.startedAt).toLocaleString('tr-TR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </td>
+                        <td className="py-2.5 text-right font-mono font-semibold whitespace-nowrap">
+                          {formatDurationTr(l.durationSeconds)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* 3. EKİP & HESAPLAR (Admin/Owner) */}
       {section === 'team' && isAdmin && (

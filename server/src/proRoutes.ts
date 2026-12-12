@@ -1,4 +1,5 @@
 import type { Express, NextFunction, Request, Response } from 'express';
+import type { ConnectionAuthMethod } from '@aysdesk/shared';
 import {
   authenticateProUser,
   createOrganizationUser,
@@ -17,6 +18,7 @@ import {
   getActiveProUserFromToken,
   getOrganizationById,
   getValidProEnrollLink,
+  listOrganizationConnectionLogs,
   listOrganizationDevices,
   listOrganizationEnrollLinks,
   listOrganizationFolders,
@@ -110,6 +112,7 @@ function sanitizeUser(u: ProUser) {
 export interface ProRealtimeHub {
   notifyPeerStatus: (aysDeskId: string, online: boolean) => void;
   syncHostPasswordToOrg: (orgId: string, aysDeskId: string, password: string, machineAlias?: string) => Promise<void>;
+  notifyConnectionLog: (orgId: string) => void;
 }
 
 export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDeps): ProRealtimeHub {
@@ -340,6 +343,42 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       folders: folderItems,
       recentLinks,
     });
+  });
+
+  // Bağlantı loglarını yalnızca admin yetkisindekiler (owner/admin) görüntüleyebilir
+  app.get('/api/pro/logs', requireProAuth, (req: AuthedProRequest, res) => {
+    const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
+    if (!isAdmin) {
+      res.status(403).json({ error: 'Bağlantı geçmişini yalnızca yöneticiler görüntüleyebilir.' });
+      return;
+    }
+
+    const userId = typeof req.query.userId === 'string' && req.query.userId.trim()
+      ? req.query.userId.trim()
+      : undefined;
+    const targetAysId = typeof req.query.targetAysId === 'string' && req.query.targetAysId.trim()
+      ? req.query.targetAysId.trim()
+      : undefined;
+    const authRaw = typeof req.query.authMethod === 'string' ? req.query.authMethod.trim() : '';
+    const authMethod: ConnectionAuthMethod | undefined =
+      authRaw === 'password' || authRaw === 'approval' ? authRaw : undefined;
+    const limitNum = Number(req.query.limit || 100);
+
+    const logs = listOrganizationConnectionLogs(req.proOrg!.id, {
+      userId,
+      targetAysId,
+      authMethod,
+      limit: Number.isFinite(limitNum) ? limitNum : 100,
+    });
+
+    const users = listOrganizationUsers(req.proOrg!.id).map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      email: u.email,
+      role: u.role,
+    }));
+
+    res.json({ logs, users });
   });
 
   app.post('/api/pro/folders', requireProAuth, (req: AuthedProRequest, res) => {
@@ -972,6 +1011,9 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
           unattendedPassword: cleanPass,
         });
       }
+    },
+    notifyConnectionLog: (orgId: string) => {
+      pushOrgEvent(orgId, 'workspace-changed', { reason: 'connection-log' });
     },
   };
 }

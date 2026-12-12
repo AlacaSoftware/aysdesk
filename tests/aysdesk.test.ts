@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import express from 'express';
 import WebSocket from 'ws';
 import {
   BinaryFrameAssembler,
@@ -16,10 +17,18 @@ import { sanitizeBranding, slugifyExeName } from '../server/src/builder.ts';
 import { AysSignalingServer } from '../server/src/signaling.ts';
 import { hashAdminPassword, verifyAdminPassword } from '../server/src/adminServer.ts';
 import {
+  createOrganizationUser,
   createProEnrollLink,
+  ensureBootstrapOrganization,
   ensureFolder,
   findOrganizationEnrollLinkByCode,
+  listDeviceConnectionHistory,
+  listOrganizationConnectionLogs,
+  listOrganizationUsers,
+  signProToken,
+  upsertOrganizationDevice,
 } from '../server/src/proStore.ts';
+import { registerProAndIntegrationRoutes } from '../server/src/proRoutes.ts';
 
 test('formatAysId: 9 haneli ID formatlama ve temizleme', () => {
   assert.equal(formatAysId('482910334'), '482 910 334');
@@ -556,4 +565,256 @@ test('AysSignalingServer: session handoff transfers active session to popout win
   viewerWs.close();
   hostWs.close();
   await new Promise<void>((resolve) => srv.close(() => resolve()));
+});
+
+test('AysSignalingServer: Pro ve son kullanıcı bağlantı geçmişini authMethod ve süreyle kaydeder, hassas alanları maskeler', async () => {
+  const { organization } = ensureBootstrapOrganization();
+  const folder = ensureFolder({ organizationId: organization.id, name: 'Log Test Müşterisi' });
+  const uniq = Date.now();
+  const agent = createOrganizationUser({
+    organizationId: organization.id,
+    email: `log-agent-${uniq}@test.local`,
+    fullName: 'Mehmet Destek',
+    password: 'StrongTestPassword!9',
+    role: 'agent',
+  });
+  const agentToken = signProToken(agent);
+
+  const sec: SecuritySettings = {
+    ipWhitelist: [],
+    lanOnlyMode: false,
+    publicServerUrl: '',
+    githubRepoUrl: '',
+    turnUrls: ['stun:stun.l.google.com:19302'],
+    turnUsername: '',
+    turnCredential: '',
+  };
+  const srv = http.createServer();
+  const loggedOrgs: string[] = [];
+  new AysSignalingServer(
+    srv,
+    { publicKey: 'AYSDESK-PUB-UNIT', publicKeyPem: '', privateKeyPem: '', createdAt: '' },
+    () => sec,
+    undefined,
+    undefined,
+    (orgId) => loggedOrgs.push(orgId),
+  );
+  await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  const addr = srv.address() as { port: number };
+  const baseUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+  const hostWs = new WebSocket(baseUrl);
+  const viewerWs = new WebSocket(baseUrl);
+  const otherWs = new WebSocket(baseUrl);
+
+  try {
+
+  const waitMsg = (ws: WebSocket, type: string, timeoutMs = 4000) =>
+    new Promise<SignalMessage>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error(`Timeout waiting for ${type}`)), timeoutMs);
+      const onMsg = (raw: WebSocket.RawData) => {
+        try {
+          const parsed = JSON.parse(raw.toString()) as SignalMessage;
+          if (parsed.type === type) {
+            clearTimeout(t);
+            ws.off('message', onMsg);
+            resolve(parsed);
+          }
+        } catch {
+          // ignore
+        }
+      };
+      ws.on('message', onMsg);
+    });
+
+  const hRegP = waitMsg(hostWs, 'registered');
+  const vRegP = waitMsg(viewerWs, 'registered');
+  const oRegP = waitMsg(otherWs, 'registered');
+
+  hostWs.once('open', () => hostWs.send(JSON.stringify({ type: 'register', displayName: 'Muhasebe PC' })));
+  viewerWs.once('open', () => viewerWs.send(JSON.stringify({ type: 'register', displayName: 'Destek Masası' })));
+  otherWs.once('open', () => otherWs.send(JSON.stringify({ type: 'register', displayName: 'Yabancı Cihaz' })));
+
+  const hostReg = (await hRegP) as Extract<SignalMessage, { type: 'registered' }>;
+  const viewerReg = (await vRegP) as Extract<SignalMessage, { type: 'registered' }>;
+  await oRegP;
+
+  upsertOrganizationDevice({
+    organizationId: organization.id,
+    folderId: folder.id,
+    aysDeskId: hostReg.id,
+    machineAlias: 'Muhasebe Sunucu',
+  });
+
+  let otherReceivedHistory = false;
+  otherWs.on('message', (raw) => {
+    try {
+      const m = JSON.parse(raw.toString()) as SignalMessage;
+      if (m.type === 'session-history-entry') otherReceivedHistory = true;
+    } catch {
+      // ignore
+    }
+  });
+
+  // 1) İzin ile bağlantı
+  const inc1P = waitMsg(hostWs, 'incoming-request');
+  viewerWs.send(
+    JSON.stringify({
+      type: 'connect-request',
+      targetId: hostReg.id,
+      requesterName: 'Destek Masası',
+      proToken: agentToken,
+    }),
+  );
+  const inc1 = (await inc1P) as Extract<SignalMessage, { type: 'incoming-request' }>;
+
+  const resp1P = waitMsg(viewerWs, 'connect-response');
+  hostWs.send(
+    JSON.stringify({
+      type: 'connect-response',
+      sessionId: inc1.sessionId,
+      targetId: inc1.fromId,
+      accepted: true,
+      authenticatedByPassword: false,
+      permissions: { controlInput: true, clipboard: true, fileTransfer: true, audio: false, privacyScreen: false },
+    }),
+  );
+  await resp1P;
+  await new Promise((r) => setTimeout(r, 30));
+
+  const hostHist1P = waitMsg(hostWs, 'session-history-entry');
+  const viewerHist1P = waitMsg(viewerWs, 'session-history-entry');
+  viewerWs.send(JSON.stringify({ type: 'session-end', sessionId: inc1.sessionId, targetId: hostReg.id }));
+  const hostHist1 = (await hostHist1P) as Extract<SignalMessage, { type: 'session-history-entry' }>;
+  const viewerHist1 = (await viewerHist1P) as Extract<SignalMessage, { type: 'session-history-entry' }>;
+
+  assert.equal(hostHist1.entry.authMethod, 'approval');
+  assert.equal(hostHist1.entry.proUserName, 'Mehmet Destek');
+  assert.equal(hostHist1.entry.organizationName, organization.name);
+  assert.equal(hostHist1.entry.proUserEmail, undefined);
+  assert.equal(hostHist1.entry.deviceId, undefined);
+  assert.equal(hostHist1.entry.organizationId, undefined);
+  assert.equal(hostHist1.entry.customerFolderName, undefined);
+  assert.equal(viewerHist1.entry.targetAysId, hostReg.id);
+
+  // 2) Şifre ile bağlantı
+  const inc2P = waitMsg(hostWs, 'incoming-request');
+  viewerWs.send(
+    JSON.stringify({
+      type: 'connect-request',
+      targetId: hostReg.id,
+      requesterName: 'Destek Masası',
+      proToken: agentToken,
+    }),
+  );
+  const inc2 = (await inc2P) as Extract<SignalMessage, { type: 'incoming-request' }>;
+
+  const resp2P = waitMsg(viewerWs, 'connect-response');
+  hostWs.send(
+    JSON.stringify({
+      type: 'connect-response',
+      sessionId: inc2.sessionId,
+      targetId: inc2.fromId,
+      accepted: true,
+      authenticatedByPassword: true,
+      permissions: { controlInput: true, clipboard: true, fileTransfer: true, audio: false, privacyScreen: false },
+    }),
+  );
+  await resp2P;
+  await new Promise((r) => setTimeout(r, 30));
+
+  const hostHist2P = waitMsg(hostWs, 'session-history-entry');
+  hostWs.send(JSON.stringify({ type: 'session-end', sessionId: inc2.sessionId, targetId: viewerReg.id }));
+  const hostHist2 = (await hostHist2P) as Extract<SignalMessage, { type: 'session-history-entry' }>;
+  assert.equal(hostHist2.entry.authMethod, 'password');
+
+  // Başka cihazın oturum geçmişi yayını almaması ve sorgusunun boş dönmesi gerekir
+  const otherHistP = waitMsg(otherWs, 'connection-history');
+  otherWs.send(JSON.stringify({ type: 'get-connection-history' }));
+  const otherHist = (await otherHistP) as Extract<SignalMessage, { type: 'connection-history' }>;
+  assert.equal(otherReceivedHistory, false);
+  assert.equal(otherHist.entries.length, 0);
+
+  // Host get-connection-history ile 2 oturumu görmeli
+  const hostAllHistP = waitMsg(hostWs, 'connection-history');
+  hostWs.send(JSON.stringify({ type: 'get-connection-history' }));
+  const hostAllHist = (await hostAllHistP) as Extract<SignalMessage, { type: 'connection-history' }>;
+  assert.ok(hostAllHist.entries.length >= 2);
+  assert.equal(listDeviceConnectionHistory(hostReg.id, 10).length, 2);
+
+  // Organizasyon loglarında tüm Pro metadata alanları yer almalı
+  const orgLogs = listOrganizationConnectionLogs(organization.id, { targetAysId: hostReg.id });
+  assert.equal(orgLogs.length, 2);
+  assert.equal(orgLogs[0].authMethod, 'password');
+  assert.equal(orgLogs[1].authMethod, 'approval');
+  assert.equal(orgLogs[0].proUserId, agent.id);
+  assert.equal(orgLogs[0].deviceAlias, 'Muhasebe Sunucu');
+  assert.equal(orgLogs[0].customerFolderName, 'Log Test Müşterisi');
+  assert.ok(loggedOrgs.includes(organization.id));
+  } finally {
+    otherWs.terminate();
+    viewerWs.terminate();
+    hostWs.terminate();
+    srv.closeAllConnections?.();
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
+  }
+});
+
+test('GET /api/pro/logs RBAC: yalnızca admin/owner erişebilir, agent 403 alır ve filtreler çalışır', async () => {
+  const { organization } = ensureBootstrapOrganization();
+  const users = listOrganizationUsers(organization.id);
+  const adminUser = users.find((u) => u.role === 'owner' || u.role === 'admin')!;
+  assert.ok(adminUser);
+
+  const uniq = Date.now();
+  const agentUser = createOrganizationUser({
+    organizationId: organization.id,
+    email: `rbac-agent-${uniq}@test.local`,
+    fullName: 'Agent RBAC',
+    password: 'StrongTestPassword!9',
+    role: 'agent',
+  });
+
+  const adminToken = signProToken(adminUser);
+  const agentToken = signProToken(agentUser);
+
+  const app = express();
+  app.use(express.json());
+  registerProAndIntegrationRoutes(app, {
+    getOnlinePeerIds: () => new Set<string>(),
+    getPublicOrigin: () => 'http://127.0.0.1',
+  });
+
+  const srv = http.createServer(app);
+  await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  try {
+    const addr = srv.address() as { port: number };
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    // Yetkisiz -> 401
+    const unauthRes = await fetch(`${baseUrl}/api/pro/logs`);
+    assert.equal(unauthRes.status, 401);
+
+    // Agent -> 403
+    const agentRes = await fetch(`${baseUrl}/api/pro/logs`, {
+      headers: { Authorization: `Bearer ${agentToken}` },
+    });
+    assert.equal(agentRes.status, 403);
+
+    // Admin -> 200 ve filtreler çalışıyor
+    const adminRes = await fetch(`${baseUrl}/api/pro/logs?authMethod=password`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(adminRes.status, 200);
+    const adminData = (await adminRes.json()) as {
+      logs: Array<{ authMethod: string }>;
+      users: Array<{ id: string }>;
+    };
+    assert.ok(Array.isArray(adminData.logs));
+    assert.ok(adminData.logs.every((l) => l.authMethod === 'password'));
+    assert.ok(adminData.users.length >= 2);
+  } finally {
+    srv.closeAllConnections?.();
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
+  }
 });

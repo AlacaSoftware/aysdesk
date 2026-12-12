@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { ConnectionAuthMethod, ConnectionHistoryEntry } from '@aysdesk/shared';
 
 export type ProUserRole = 'owner' | 'admin' | 'agent';
 
@@ -76,6 +77,7 @@ interface ProDatabase {
   folders: ProFolder[];
   devices: ProDevice[];
   enrollLinks: ProEnrollLink[];
+  connectionLogs: ConnectionHistoryEntry[];
 }
 
 export interface ProTokenPayload {
@@ -236,6 +238,7 @@ function loadDb(): ProDatabase {
         folders: Array.isArray(parsed.folders) ? parsed.folders : [],
         devices: Array.isArray(parsed.devices) ? parsed.devices : [],
         enrollLinks: Array.isArray(parsed.enrollLinks) ? parsed.enrollLinks : [],
+        connectionLogs: Array.isArray(parsed.connectionLogs) ? parsed.connectionLogs : [],
       };
       return dbCache;
     } catch {
@@ -248,6 +251,7 @@ function loadDb(): ProDatabase {
     folders: [],
     devices: [],
     enrollLinks: [],
+    connectionLogs: [],
   };
   return dbCache;
 }
@@ -822,4 +826,101 @@ export function deleteProEnrollLink(orgId: string, code: string): boolean {
   db.enrollLinks.splice(idx, 1);
   saveDb();
   return true;
+}
+
+const MAX_CONNECTION_LOGS = 5000;
+
+export function recordConnectionLog(input: Omit<ConnectionHistoryEntry, 'id'>): ConnectionHistoryEntry {
+  const db = loadDb();
+  const targetAysId = normalizeAysId(input.targetAysId);
+  const callerAysId = normalizeAysId(input.callerAysId);
+  let deviceId = input.deviceId;
+  let deviceAlias = input.deviceAlias;
+  let customerFolderName = input.customerFolderName;
+
+  if (input.organizationId && targetAysId.length === 9) {
+    const dev = db.devices.find(
+      (d) => d.organizationId === input.organizationId && d.aysDeskId === targetAysId,
+    );
+    if (dev) {
+      deviceId = deviceId || dev.id;
+      deviceAlias = deviceAlias || dev.machineAlias;
+      dev.lastConnectedAt = input.endedAt;
+      dev.updatedAt = input.endedAt;
+      const folder = db.folders.find(
+        (f) => f.organizationId === input.organizationId && f.id === dev.folderId,
+      );
+      if (folder) customerFolderName = customerFolderName || folder.name;
+    }
+  }
+
+  const record: ConnectionHistoryEntry = {
+    id: crypto.randomUUID(),
+    ...input,
+    callerAysId,
+    targetAysId,
+    deviceId,
+    deviceAlias,
+    customerFolderName,
+    durationSeconds: Math.max(0, Math.round(input.durationSeconds || 0)),
+  };
+
+  db.connectionLogs.unshift(record);
+  if (db.connectionLogs.length > MAX_CONNECTION_LOGS) {
+    db.connectionLogs.length = MAX_CONNECTION_LOGS;
+  }
+  saveDb();
+  return record;
+}
+
+export function listOrganizationConnectionLogs(
+  orgId: string,
+  filters?: {
+    userId?: string;
+    targetAysId?: string;
+    authMethod?: ConnectionAuthMethod;
+    limit?: number;
+  },
+): ConnectionHistoryEntry[] {
+  const cleanTarget = filters?.targetAysId ? normalizeAysId(filters.targetAysId) : '';
+  const limit = Math.min(Math.max(filters?.limit || 100, 1), 500);
+  return loadDb()
+    .connectionLogs.filter((l) => {
+      if (l.organizationId !== orgId) return false;
+      if (filters?.userId && l.proUserId !== filters.userId) return false;
+      if (cleanTarget && !l.targetAysId.includes(cleanTarget)) return false;
+      if (filters?.authMethod && l.authMethod !== filters.authMethod) return false;
+      return true;
+    })
+    .slice(0, limit);
+}
+
+export function sanitizeConnectionEntryForPeer(entry: ConnectionHistoryEntry): ConnectionHistoryEntry {
+  return {
+    id: entry.id,
+    sessionId: entry.sessionId,
+    organizationName: entry.organizationName,
+    proUserId: entry.proUserId,
+    proUserName: entry.proUserName,
+    callerAysId: entry.callerAysId,
+    callerName: entry.callerName,
+    targetAysId: entry.targetAysId,
+    targetName: entry.targetName,
+    deviceAlias: entry.deviceAlias,
+    authMethod: entry.authMethod,
+    startedAt: entry.startedAt,
+    endedAt: entry.endedAt,
+    durationSeconds: entry.durationSeconds,
+    endReason: entry.endReason,
+  };
+}
+
+export function listDeviceConnectionHistory(aysDeskId: string, limit = 100): ConnectionHistoryEntry[] {
+  const clean = normalizeAysId(aysDeskId);
+  if (clean.length !== 9) return [];
+  const max = Math.min(Math.max(limit || 100, 1), 250);
+  return loadDb()
+    .connectionLogs.filter((l) => l.targetAysId === clean || l.callerAysId === clean)
+    .slice(0, max)
+    .map(sanitizeConnectionEntryForPeer);
 }

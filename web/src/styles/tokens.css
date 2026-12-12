@@ -1,0 +1,107 @@
+/* AysDesk Kurumsal Tasarım Sistemi — Tek Kaynak Token Dosyası */
+
+:root {
+  /* Renkler (Açık Tema - Varsayılan) */
+  --bg: #ffffff;
+  --bg-alt: #f5f6f7;
+  --bg-dark: #1f2328;
+  --bg-dark-border: #323842;
+  --bg-dark-text: #e5e7eb;
+  --bg-dark-muted: #a1a7b3;
+
+  --text: #1a1a1a;
+  --text-muted: #5f6368;
+  --border: #e5e7eb;
+
+  /* Tek Marka Vurgu Rengi */
+  --accent: #2563eb;
+  --accent-hover: #1d4fd8;
+  --accent-contrast: #ffffff;
+
+  /* Durum Renkleri (Sınırlı Kullanım) */
+  --success: #15803d;
+  --danger: #b91c1c;
+
+  /* Tipografi */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-h1-size: 30px;
+  --text-h1-lh: 1.15;
+  --text-h2-size: 24px;
+  --text-h2-lh: 1.25;
+  --text-h3-size: 20px;
+  --text-h3-lh: 1.35;
+  --text-body-size: 16px;
+  --text-body-lh: 1.6;
+  --text-muted-size: 14px;
+  --text-eyebrow-size: 14px;
+  --text-badge-size: 14px;
+  --text-code-size: 14px;
+
+  /* Boşluk Ölçeği (4, 8, 12, 16, 24, 32, 48, 72, 112) */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-72: 72px;
+  --space-112: 112px;
+
+  /* Yerleşim */
+  --container-max: 1200px;
+  --prose-max: 640px;
+  --header-height: 64px;
+  --section-gap: var(--space-72);
+  --container-pad: 20px;
+
+  /* Şekil & Çizgi */
+  --radius: 8px;
+  --radius-sm: 4px;
+  --border-width: 1px;
+  --shadow: none;
+
+  /* Geçiş */
+  --transition-fast: 150ms ease;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --text-h1-size: 44px;
+    --text-h2-size: 32px;
+    --section-gap: var(--space-112);
+    --container-pad: var(--space-32);
+  }
+}
+
+/* Koyu Tema (Aynı düz kurumsal dil, glow yok, aynı --accent) */
+.ds-root[data-ds-theme='dark'] {
+  --bg: #111418;
+  --bg-alt: #191d23;
+  --bg-dark: #0c0e12;
+  --bg-dark-border: #262b33;
+  --bg-dark-text: #e5e7eb;
+  --bg-dark-muted: #9ca3af;
+
+  --text: #f3f4f6;
+  --text-muted: #a1a7b3;
+  --border: #2a3038;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4fd8;
+  --accent-contrast: #ffffff;
+
+  --success: #22c55e;
+  --danger: #f87171;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-root,
+  .ds-root * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

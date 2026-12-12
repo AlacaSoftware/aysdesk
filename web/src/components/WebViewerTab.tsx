@@ -36,6 +36,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type {
+  ConnectionHistoryEntry,
   RemoteControlEvent,
   SavedDevice,
   ScreenInfo,
@@ -112,6 +113,17 @@ interface ChatItem {
 
 const DEVICES_KEY = 'aysdesk_web_saved_devices';
 const FOLDERS_KEY = 'aysdesk_web_folders';
+const HISTORY_KEY = 'aysdesk_connection_history_v1';
+
+function formatHistoryDuration(sec: number): string {
+  const s = Math.max(0, Math.round(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h} sa ${m} dk`;
+  if (m > 0) return `${m} dk ${rem} sn`;
+  return `${rem} sn`;
+}
 const BLOCKED_CURSOR_CSS = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 2L17 12.5L10.5 14L7.5 20.5L3 2Z' fill='%238E8E93' fill-opacity='0.48' stroke='%23FFFFFF' stroke-opacity='0.7' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='21' cy='21' r='7.5' fill='%23FFFFFF' stroke='%23FF3B30' stroke-width='2.4'/%3E%3Cline x1='16' y1='16' x2='26' y2='26' stroke='%23FF3B30' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 3 2, not-allowed`;
 
 function formatBytes(bytes: number): string {
@@ -189,7 +201,15 @@ export const WebViewerTab: React.FC<Props> = ({
       return ['Genel'];
     }
   });
-  const [deviceTab, setDeviceTab] = useState<'favorites' | 'recent'>('recent');
+  const [deviceTab, setDeviceTab] = useState<'favorites' | 'recent' | 'history'>('recent');
+  const [connectionHistory, setConnectionHistory] = useState<ConnectionHistoryEntry[]>(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      return Array.isArray(parsed) ? (parsed as ConnectionHistoryEntry[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
   const [addingFolder, setAddingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -851,6 +871,24 @@ export const WebViewerTab: React.FC<Props> = ({
           setMyId(msg.id);
           sessionStorage.setItem('aysdesk_web_id', msg.id);
           if (msg.iceServers?.length) iceServersRef.current = msg.iceServers;
+        } else if (msg.type === 'connection-history') {
+          const list = Array.isArray(msg.entries) ? msg.entries : [];
+          setConnectionHistory(list);
+          try {
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 100)));
+          } catch {
+            // ignore
+          }
+        } else if (msg.type === 'session-history-entry') {
+          setConnectionHistory((prev) => {
+            const next = [msg.entry, ...prev.filter((x) => x.id !== msg.entry.id)].slice(0, 100);
+            try {
+              localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+            } catch {
+              // ignore
+            }
+            return next;
+          });
         } else if (msg.type === 'error') {
           setPendingOutgoing(null);
           setPreChatLogs([]);
@@ -1085,12 +1123,20 @@ export const WebViewerTab: React.FC<Props> = ({
         ? `${formatAysId(clean)} cihazına bağlanılıyor...`
         : `${formatAysId(clean)} cihazının onayı bekleniyor...`,
     );
+    let proToken: string | undefined;
+    try {
+      const rawPro = localStorage.getItem('aysdesk_pro_session_v1');
+      if (rawPro) proToken = (JSON.parse(rawPro) as { token?: string })?.token;
+    } catch {
+      // ignore
+    }
     sendSignal({
       type: 'connect-request',
       targetId: clean,
       requesterName: nickname.trim() || browserLabel,
       requesterAvatar: avatarDataUrl || undefined,
       password: passInput || undefined,
+      proToken,
     });
   };
 
@@ -1463,10 +1509,10 @@ export const WebViewerTab: React.FC<Props> = ({
     return (
       <div
         ref={stageRef}
-        className={`overflow-hidden bg-[#0D0D10] shadow-2xl border border-white/10 flex flex-col ${
+        className={`overflow-hidden bg-[#0D0D10] border border-white/10 flex flex-col ${
           isFullscreen
             ? 'fixed inset-0 z-[100] w-screen h-[100dvh] rounded-none border-0'
-            : 'relative rounded-[20px] sm:rounded-[24px]'
+            : 'relative rounded-lg'
         }`}
       >
         <input
@@ -1498,24 +1544,24 @@ export const WebViewerTab: React.FC<Props> = ({
         {toolbarHidden ? (
           <button
             onClick={() => setToolbarHidden(false)}
-            className="absolute top-2 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg"
+            className="absolute top-2 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1 rounded-lg bg-[#1F2328] border border-white/15 px-3.5 py-1.5 text-[14px] font-medium text-white"
           >
             <ChevronDown className="w-3.5 h-3.5" /> Kontroller
           </button>
         ) : (
-          <div className="relative flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 bg-[#18181D]/95 backdrop-blur-xl text-white border-b border-white/10 gap-2 shrink-0">
+          <div className="relative flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 bg-[#1F2328] text-white border-b border-white/10 gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="h-2 w-2 rounded-full bg-[#30D158] animate-pulse shrink-0" />
-              <span className="text-xs sm:text-sm font-medium tabular-nums truncate">
+              <span className="h-2 w-2 rounded-full bg-[var(--success)] shrink-0" />
+              <span className="text-[14px] font-medium tabular-nums truncate">
                 {formatAysId(activePeerId)}
               </span>
               {remoteScreens.length > 1 && (
-                <div className="hidden sm:flex items-center gap-1 bg-white/10 rounded-full p-0.5">
+                <div className="hidden sm:flex items-center gap-1 bg-white/10 rounded-lg p-0.5">
                   {remoteScreens.map((sc) => (
                     <button
                       key={sc.id}
                       onClick={() => switchRemoteScreen(sc.index)}
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] transition whitespace-nowrap ${
+                      className={`px-2.5 py-1 rounded-md text-[14px] transition whitespace-nowrap ${
                         activeScreenIdx === sc.index ? 'bg-white text-black font-semibold' : 'text-white/75'
                       }`}
                     >
@@ -1531,27 +1577,27 @@ export const WebViewerTab: React.FC<Props> = ({
               <button
                 onClick={() => mobileKeyInputRef.current?.focus()}
                 title="Klavye"
-                className="flex items-center justify-center rounded-full bg-white/12 active:bg-white/25 px-3 py-1.5 text-xs font-medium"
+                className="flex items-center justify-center rounded-lg bg-white/12 active:bg-white/25 px-3 py-1.5 text-[14px] font-medium"
               >
                 <Keyboard className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setMobileMenuOpen((v) => !v)}
-                className={`relative flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ${
-                  mobileMenuOpen ? 'bg-[#0A84FF] text-white' : 'bg-white/12 active:bg-white/25'
+                className={`relative flex items-center gap-1 rounded-lg px-3 py-1.5 text-[14px] font-medium ${
+                  mobileMenuOpen ? 'bg-[var(--accent)] text-white' : 'bg-white/12 active:bg-white/25'
                 }`}
               >
                 <MoreHorizontal className="w-4 h-4" />
                 <span>Araçlar</span>
                 {unreadChat > 0 && (
-                  <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-[#FF453A] text-[10px] font-bold">
+                  <span className="inline-flex items-center justify-center h-5 min-w-5 px-1 rounded bg-[var(--danger)] text-[14px] font-semibold">
                     {unreadChat}
                   </span>
                 )}
               </button>
               <button
                 onClick={handleDisconnect}
-                className="flex items-center justify-center rounded-full bg-[#FF453A] active:bg-[#e5332a] px-3 py-1.5 text-xs font-medium"
+                className="flex items-center justify-center rounded-lg bg-[var(--danger)] px-3 py-1.5 text-[14px] font-medium text-white"
               >
                 <PhoneOff className="w-4 h-4" />
               </button>
@@ -1559,11 +1605,11 @@ export const WebViewerTab: React.FC<Props> = ({
 
             {/* MASAÜSTÜ: Tüm kontroller yan yana */}
             <div className="hidden sm:flex items-center gap-1.5 shrink-0">
-              <div className="flex items-center gap-0.5 rounded-full bg-white/10 p-0.5">
+              <div className="flex items-center gap-0.5 rounded-lg bg-white/10 p-0.5">
                 <button
                   onClick={() => setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
                   title="Uzaklaştır"
-                  className="rounded-full p-1 hover:bg-white/15"
+                  className="rounded-md p-1.5 hover:bg-white/15"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
@@ -1572,19 +1618,19 @@ export const WebViewerTab: React.FC<Props> = ({
                     setZoom(1);
                     setPan({ x: 0, y: 0 });
                   }}
-                  className="px-1.5 text-[11px] font-mono tabular-nums"
+                  className="px-1.5 text-[14px] font-mono tabular-nums"
                 >
                   {zoom.toFixed(1)}x
                 </button>
                 <button
                   onClick={() => setZoom((z) => Math.min(3.5, Number((z + 0.5).toFixed(1))))}
                   title="Yakınlaştır"
-                  className="rounded-full p-1 hover:bg-white/15"
+                  className="rounded-md p-1.5 hover:bg-white/15"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <label className="cursor-pointer flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap">
+              <label className="cursor-pointer flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-[14px] font-medium whitespace-nowrap">
                 <FileUp className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">Dosya</span>
                 <input
@@ -1613,8 +1659,8 @@ export const WebViewerTab: React.FC<Props> = ({
                     ? 'Gizlilik Modu (Karşı monitörü karartır)'
                     : 'Gizlilik modu yalnızca gözetimsiz şifreyle bağlanıldığında aktiftir'
                 }
-                className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed ${
-                  privacyEnabled ? 'bg-[#FF9F0A] text-black' : 'bg-white/10 hover:bg-white/20'
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[14px] font-medium whitespace-nowrap disabled:opacity-35 disabled:cursor-not-allowed ${
+                  privacyEnabled ? 'bg-[var(--accent)] text-white' : 'bg-white/10 hover:bg-white/20'
                 }`}
               >
                 <EyeOff className="w-3.5 h-3.5" />
@@ -1622,12 +1668,12 @@ export const WebViewerTab: React.FC<Props> = ({
               </button>
               <button
                 onClick={() => setChatOpen((v) => !v)}
-                className="relative flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap"
+                className="relative flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-[14px] font-medium whitespace-nowrap"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">Sohbet</span>
                 {unreadChat > 0 && (
-                  <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-[#0A84FF] text-[10px] font-bold">
+                  <span className="inline-flex items-center justify-center h-5 min-w-5 px-1 rounded bg-[var(--accent)] text-[14px] font-semibold">
                     {unreadChat}
                   </span>
                 )}
@@ -1635,7 +1681,7 @@ export const WebViewerTab: React.FC<Props> = ({
               <button
                 onClick={toggleFullscreen}
                 title={isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
-                className="flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap"
+                className="flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-[14px] font-medium whitespace-nowrap"
               >
                 {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                 <span className="hidden md:inline">{isFullscreen ? 'Çık' : 'Tam Ekran'}</span>
@@ -1643,13 +1689,13 @@ export const WebViewerTab: React.FC<Props> = ({
               <button
                 onClick={() => setToolbarHidden(true)}
                 title="Çubuğu Gizle"
-                className="flex items-center rounded-full bg-white/10 hover:bg-white/20 p-1.5"
+                className="flex items-center rounded-lg bg-white/10 hover:bg-white/20 p-1.5"
               >
                 <ChevronUp className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={handleDisconnect}
-                className="flex items-center gap-1 rounded-full bg-[#FF453A] hover:bg-[#e5332a] px-3 py-1.5 text-xs font-medium whitespace-nowrap"
+                className="flex items-center gap-1 rounded-lg bg-[var(--danger)] px-3 py-1.5 text-[14px] font-medium text-white whitespace-nowrap"
               >
                 <PhoneOff className="w-3.5 h-3.5" />
                 <span>Kapat</span>
@@ -1658,11 +1704,11 @@ export const WebViewerTab: React.FC<Props> = ({
           </div>
         )}
 
-        {/* MOBİL AÇILIR APPLE ARAÇLAR MENÜSÜ (Kaydırmasız, tüm aksiyonlar tek dokunuşta) */}
+        {/* MOBİL ARAÇLAR MENÜSÜ */}
         {mobileMenuOpen && !toolbarHidden && (
-          <div className="sm:hidden absolute right-2 top-12 z-50 w-64 rounded-2xl bg-[#1C1C24]/95 backdrop-blur-2xl border border-white/15 shadow-2xl p-3 space-y-2.5 text-white">
-            <div className="flex items-center justify-between rounded-xl bg-white/[0.07] px-2.5 py-1.5">
-              <span className="text-xs text-white/70">Yakınlaştırma</span>
+          <div className="sm:hidden absolute right-2 top-12 z-50 w-64 rounded-lg bg-[#1F2328] border border-white/15 p-3 space-y-2.5 text-white">
+            <div className="flex items-center justify-between rounded-lg bg-white/[0.07] px-2.5 py-1.5">
+              <span className="text-[14px] text-white/75">Yakınlaştırma</span>
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
@@ -1672,7 +1718,7 @@ export const WebViewerTab: React.FC<Props> = ({
                 </button>
                 <button
                   onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}
-                  className="px-2 text-xs font-mono"
+                  className="px-2 text-[14px] font-mono"
                 >
                   {zoom.toFixed(1)}x
                 </button>
@@ -1691,8 +1737,8 @@ export const WebViewerTab: React.FC<Props> = ({
                   <button
                     key={sc.id}
                     onClick={() => { switchRemoteScreen(sc.index); setMobileMenuOpen(false); }}
-                    className={`rounded-xl py-2 text-xs font-medium ${
-                      activeScreenIdx === sc.index ? 'bg-[#0A84FF] text-white' : 'bg-white/[0.08] text-white/80'
+                    className={`rounded-lg py-2 text-[14px] font-medium ${
+                      activeScreenIdx === sc.index ? 'bg-[var(--accent)] text-white' : 'bg-white/[0.08] text-white/80'
                     }`}
                   >
                     Ekran {sc.index + 1}
@@ -1701,27 +1747,27 @@ export const WebViewerTab: React.FC<Props> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-1.5 text-xs">
+            <div className="grid grid-cols-2 gap-1.5 text-[14px]">
               <button
                 onClick={() => { toggleFullscreen(); setMobileMenuOpen(false); }}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] py-2.5 font-medium"
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-white/[0.08] py-2.5 font-medium"
               >
                 {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                 {isFullscreen ? 'Çık' : 'Tam Ekran'}
               </button>
               <button
                 onClick={() => { setToolbarHidden(true); setMobileMenuOpen(false); }}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] py-2.5 font-medium"
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-white/[0.08] py-2.5 font-medium"
               >
                 <ChevronUp className="w-3.5 h-3.5" /> Barı Gizle
               </button>
               <button
                 onClick={() => { setChatOpen(true); setMobileMenuOpen(false); }}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] py-2.5 font-medium"
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-white/[0.08] py-2.5 font-medium"
               >
                 <MessageSquare className="w-3.5 h-3.5" /> Sohbet {unreadChat > 0 ? `(${unreadChat})` : ''}
               </button>
-              <label className="cursor-pointer flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] py-2.5 font-medium">
+              <label className="cursor-pointer flex items-center justify-center gap-1.5 rounded-lg bg-white/[0.08] py-2.5 font-medium">
                 <FileUp className="w-3.5 h-3.5" /> Dosya
                 <input
                   type="file"
@@ -1740,7 +1786,7 @@ export const WebViewerTab: React.FC<Props> = ({
                   sendControl({ type: 'mouse-up', button: 'right', x: 0.5, y: 0.5 });
                   setMobileMenuOpen(false);
                 }}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] py-2.5 font-medium"
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-white/[0.08] py-2.5 font-medium"
               >
                 <MousePointerClick className="w-3.5 h-3.5" /> Sağ Tık
               </button>
@@ -1753,8 +1799,8 @@ export const WebViewerTab: React.FC<Props> = ({
                   sendControl({ type: 'privacy-toggle', enabled: next });
                   setMobileMenuOpen(false);
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-medium disabled:opacity-35 ${
-                  privacyEnabled ? 'bg-[#FF9F0A] text-black' : 'bg-white/[0.08]'
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 font-medium disabled:opacity-35 ${
+                  privacyEnabled ? 'bg-[var(--accent)] text-white' : 'bg-white/[0.08]'
                 }`}
               >
                 <EyeOff className="w-3.5 h-3.5" /> Gizlilik
@@ -1862,68 +1908,68 @@ export const WebViewerTab: React.FC<Props> = ({
 
           {!remoteStream && !remoteFrameUrl && (
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-white/70 gap-3">
-              <div className="h-8 w-8 rounded-full border-2 border-white/20 border-t-[#0A84FF] animate-spin" />
-              <span className="text-xs font-medium">{statusText}</span>
+              <div className="h-8 w-8 rounded-full border-2 border-white/20 border-t-[var(--accent)] animate-spin" />
+              <span className="text-[14px] font-medium">{statusText}</span>
             </div>
           )}
 
           {isDraggingFile && (
-            <div className="absolute inset-4 rounded-2xl border-2 border-dashed border-[#0A84FF] bg-[#0A84FF]/15 backdrop-blur-sm flex items-center justify-center pointer-events-none">
-              <span className="text-sm font-semibold text-white">
+            <div className="absolute inset-4 rounded-lg border-2 border-dashed border-[var(--accent)] bg-[#1F2328]/90 flex items-center justify-center pointer-events-none">
+              <span className="text-[14px] font-semibold text-white">
                 Dosyayı bırakın — doğrudan karşı bilgisayara gönderilecek
               </span>
             </div>
           )}
 
           {toastText && (
-            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-[#1C1C22]/95 border border-white/15 text-white px-4 py-2 text-xs font-medium shadow-xl">
+            <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-lg bg-[#1F2328] border border-white/15 text-white px-4 py-2 text-[14px] font-medium">
               {toastText}
             </div>
           )}
 
-          {/* Apple iMessage Sohbet Çekmecesi */}
+          {/* Sohbet Çekmecesi */}
           {chatOpen && (
-            <div className="absolute right-2 sm:right-4 top-2 sm:top-4 bottom-2 sm:bottom-4 left-2 sm:left-auto sm:w-80 rounded-[22px] bg-[#16161C]/95 backdrop-blur-2xl shadow-2xl border border-white/12 flex flex-col overflow-hidden text-white z-40">
+            <div className="absolute right-2 sm:right-4 top-2 sm:top-4 bottom-2 sm:bottom-4 left-2 sm:left-auto sm:w-80 rounded-lg bg-[#1F2328] border border-white/15 flex flex-col overflow-hidden text-white z-40">
               <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
-                <span className="text-sm font-semibold text-white">Sohbet & Dosyalar</span>
+                <span className="text-[14px] font-semibold text-white">Sohbet &amp; Dosyalar</span>
                 <button onClick={() => setChatOpen(false)} className="text-white/60 hover:text-white">
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-sm">
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-[14px]">
                 {chatLogs.length === 0 && (
-                  <p className="text-xs text-white/45 text-center mt-8">Mesaj yazın veya dosya yükleyin.</p>
+                  <p className="text-[14px] text-white/55 text-center mt-8">Mesaj yazın veya dosya yükleyin.</p>
                 )}
                 {chatLogs.map((c) => (
                   <div key={c.id} className={`flex flex-col ${c.isMe ? 'items-end' : 'items-start'}`}>
-                    <div className="flex items-center gap-1.5 text-[10px] text-white/45 mb-1 px-1">
+                    <div className="flex items-center gap-1.5 text-[14px] text-white/55 mb-1 px-1">
                       <span className="font-medium">{c.sender}</span>
                       <span>·</span>
                       <span>{c.timestamp}</span>
                     </div>
                     <div
-                      className={`max-w-[88%] px-3.5 py-2.5 shadow-sm ${
+                      className={`max-w-[88%] px-3.5 py-2.5 rounded-lg ${
                         c.isMe
-                          ? 'bg-[#0A84FF] text-white rounded-[18px] rounded-br-[5px]'
-                          : 'bg-[#2C2C35] text-[#F5F5F7] rounded-[18px] rounded-bl-[5px]'
+                          ? 'bg-[var(--accent)] text-white'
+                          : 'bg-[#2C2C35] text-[#F5F5F7]'
                       }`}
                     >
-                      {c.text && <p className="text-[13px] leading-snug break-words">{c.text}</p>}
+                      {c.text && <p className="text-[14px] leading-snug break-words">{c.text}</p>}
                       {c.file && (
-                        <div className="mt-1 flex items-center justify-between gap-2 rounded-xl bg-black/25 p-2">
+                        <div className="mt-1 flex items-center justify-between gap-2 rounded-lg bg-black/25 p-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <FileText className="w-4 h-4 text-white shrink-0" />
                             <div className="min-w-0">
-                              <div className="text-xs font-medium truncate text-white">{c.file.name}</div>
-                              <div className="text-[10px] text-white/70">{formatBytes(c.file.size)}</div>
+                              <div className="text-[14px] font-medium truncate text-white">{c.file.name}</div>
+                              <div className="text-[14px] text-white/75">{formatBytes(c.file.size)}</div>
                             </div>
                           </div>
                           <a
                             href={c.file.dataUrl}
                             download={c.file.name}
-                            className="inline-flex items-center gap-1 rounded-full bg-white text-[#1D1D1F] hover:bg-white/90 px-2.5 py-1 text-[11px] font-semibold shrink-0 transition"
+                            className="inline-flex items-center gap-1 rounded-lg bg-white text-[#1A1A1A] hover:bg-white/90 px-2.5 py-1 text-[14px] font-semibold shrink-0 transition"
                           >
-                            <Download className="w-3 h-3" /> İndir
+                            <Download className="w-3.5 h-3.5" /> İndir
                           </a>
                         </div>
                       )}
@@ -1932,7 +1978,7 @@ export const WebViewerTab: React.FC<Props> = ({
                 ))}
               </div>
               <form onSubmit={sendChat} className="p-2.5 border-t border-white/10 flex items-center gap-1.5 bg-black/25">
-                <label className="cursor-pointer rounded-xl bg-white/10 hover:bg-white/20 p-2 text-white/80 hover:text-white transition">
+                <label className="cursor-pointer rounded-lg bg-white/10 hover:bg-white/20 p-2 text-white/80 hover:text-white transition">
                   <Paperclip className="w-4 h-4" />
                   <input
                     type="file"
@@ -1948,10 +1994,10 @@ export const WebViewerTab: React.FC<Props> = ({
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Mesaj yazın..."
-                  className="flex-1 rounded-xl bg-white/10 border border-white/10 text-white placeholder:text-white/45 px-3 py-2 text-xs focus:outline-none focus:border-[#0A84FF]"
+                  className="flex-1 rounded-lg bg-white/10 border border-white/10 text-white placeholder:text-white/45 px-3 py-2 text-[14px] focus:outline-none focus:border-[var(--accent)]"
                 />
-                <button type="submit" className="rounded-xl bg-[#0A84FF] text-white px-3 py-2 hover:bg-[#1E8FFF]">
-                  <Send className="w-3.5 h-3.5" />
+                <button type="submit" className="rounded-lg bg-[var(--accent)] text-white px-3 py-2 hover:bg-[var(--accent-hover)]">
+                  <Send className="w-4 h-4" />
                 </button>
               </form>
             </div>
@@ -1962,415 +2008,695 @@ export const WebViewerTab: React.FC<Props> = ({
   }
 
   return (
-    <div className="space-y-7">
-      {disconnectAlert && (
-        <div className="max-w-xl mx-auto flex items-center justify-between gap-3 rounded-2xl bg-[#FF453A]/15 border border-[#FF453A]/35 px-5 py-3.5 text-sm text-[#FF453A] dark:text-[#FF6961] shadow-sm">
-          <div className="flex items-center gap-2.5 font-medium">
-            <PhoneOff className="w-4 h-4 shrink-0" />
-            <span>{disconnectAlert}</span>
-          </div>
-          <button
-            onClick={() => setDisconnectAlert('')}
-            className="rounded-full p-1 hover:bg-black/10 dark:hover:bg-white/10 transition"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Hero Başlık */}
-      <div className="text-center max-w-2xl mx-auto pt-1">
-        <div className="inline-flex items-center gap-2 rounded-full bg-black/[0.04] dark:bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] border border-black/[0.07] dark:border-white/[0.08] mb-3.5">
-          <span className={`h-2 w-2 rounded-full ${wsConnected ? 'bg-[#30D158]' : 'bg-[#FF9F0A]'}`} />
-          {statusText}
-        </div>
-        <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
-          Saniyeler içinde bağlanın.
-        </h1>
-        <p className="mt-2.5 text-sm sm:text-lg text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
-          Kurulum gerektirmeden tarayıcıdan uzak masaüstüne bağlanın veya 9 haneli kodunuzu paylaşın.
-        </p>
-      </div>
-
-      {/* Ana İkili Kart */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <div className="apple-card p-5 sm:p-8 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">
-                Bu Oturumun Adresi
-              </span>
-              <div className="relative group inline-flex items-center cursor-default">
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                    !wsConnected
-                      ? 'text-[#8E8E93]'
-                      : pingMs !== null && pingMs > 150
-                        ? 'text-[#FF453A]'
-                        : pingMs !== null && pingMs > 60
-                          ? 'text-[#FF9F0A]'
-                          : 'text-[#30D158]'
-                  }`}
-                >
-                  <Wifi className="w-3.5 h-3.5" />
-                  {wsConnected ? 'Hazır' : 'Bağlanıyor'}
-                </span>
-                <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-2 z-30 whitespace-nowrap rounded-xl bg-[#1D1D1F] dark:bg-[#2C2C2E] text-white px-2.5 py-1.5 text-[11px] font-medium shadow-lg flex items-center gap-1.5 border border-white/10">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      !wsConnected
-                        ? 'bg-[#8E8E93]'
-                        : pingMs !== null && pingMs > 150
-                          ? 'bg-[#FF453A]'
-                          : pingMs !== null && pingMs > 60
-                            ? 'bg-[#FF9F0A]'
-                            : 'bg-[#30D158]'
-                    }`}
-                  />
-                  <span className="tabular-nums">
-                    {!wsConnected
-                      ? 'Bağlantı yok'
-                      : pingMs !== null
-                        ? `Ort. Ping: ${pingMs} ms`
-                        : 'Ping ölçülüyor...'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 sm:mt-5 flex items-center justify-between gap-3">
-              <div className="text-3xl sm:text-5xl font-semibold tracking-tight tabular-nums text-[#1D1D1F] dark:text-[#F5F5F7]">
-                {myId ? formatAysId(myId) : '--- --- ---'}
+    <div>
+      {/* Merkez Tek Sütun (max 480px) */}
+      <section className="ds-section" style={{ paddingTop: 'var(--space-48)', paddingBottom: 'var(--space-48)' }}>
+        <div className="ds-container">
+          {disconnectAlert && (
+            <div
+              role="alert"
+              style={{
+                maxWidth: '480px',
+                margin: '0 auto var(--space-24) auto',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                border: '1px solid var(--danger)',
+                borderRadius: 'var(--radius)',
+                padding: '12px 16px',
+                backgroundColor: 'var(--bg)',
+                color: 'var(--danger)',
+                fontSize: '14px',
+                fontWeight: 500,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <PhoneOff size={18} strokeWidth={1.75} aria-hidden="true" />
+                <span>{disconnectAlert}</span>
               </div>
               <button
-                onClick={copyId}
-                disabled={!myId}
-                className="flex items-center gap-1.5 rounded-full bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] px-4 py-2 text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7] transition active:scale-95"
+                type="button"
+                aria-label="Uyarıyı kapat"
+                onClick={() => setDisconnectAlert('')}
+                className="ds-icon-btn"
+                style={{ width: '36px', height: '36px', border: 0 }}
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-[#30D158]" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? 'Kopyalandı' : 'Kopyala'}
+                <X size={16} />
               </button>
             </div>
+          )}
+          <div style={{ maxWidth: '480px', margin: '0 auto' }}>
+            <div style={{ marginBottom: 'var(--space-24)' }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '14px',
+                  color: 'var(--text-muted)',
+                  marginBottom: 'var(--space-12)',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: wsConnected ? 'var(--success)' : 'var(--text-muted)',
+                  }}
+                />
+                <span>{statusText}</span>
+              </div>
+              <h1 className="ds-h1">Saniyeler içinde bağlanın</h1>
+              <p className="ds-muted" style={{ marginTop: 'var(--space-8)' }}>
+                Kurulum gerekmeden tarayıcıdan uzak bilgisayara bağlanın veya kendi oturum kodunuzu paylaşın.
+              </p>
+            </div>
 
-            <p className="mt-4 text-sm text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
-              Bu oturuma ait bağlantı adresi.
-            </p>
-          </div>
-
-          <div className="mt-7 pt-4 border-t border-black/[0.07] dark:border-white/[0.08] flex items-center justify-between text-xs text-[#8E8E93]">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#0A84FF]" />
-              Şifreli bağlantı
-            </span>
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] px-3 py-1 text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7] transition"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              Ayarlar
-            </button>
-          </div>
-        </div>
-
-        <form onSubmit={handleConnect} className="apple-card p-5 sm:p-8 flex flex-col justify-between">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">
-              Uzak Masaüstüne Bağlan
-            </span>
-
-            <div className="mt-4 sm:mt-5 space-y-3.5">
+            {/* Tek Beyaz Kart — Bölümler 1px Çizgiyle Ayrılır */}
+            <div className="ds-card">
+              {/* 1. Oturum Adresi */}
               <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1.5">
-                  AysDesk Adresi (9 Haneli Kod)
-                </label>
-                <div className="relative">
-                  <Monitor className="w-4 h-4 text-[#8E8E93] absolute left-4 top-1/2 -translate-y-1/2" />
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    fontSize: '14px',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <span>Bu oturumun adresi</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <Wifi size={15} strokeWidth={1.75} style={{ color: wsConnected ? 'var(--success)' : 'var(--text-muted)' }} aria-hidden="true" />
+                    <span>
+                      {!wsConnected
+                        ? 'Bağlanıyor'
+                        : pingMs !== null
+                          ? `Hazır (${pingMs} ms)`
+                          : 'Hazır'}
+                    </span>
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 'var(--space-12)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '32px',
+                      lineHeight: 1.15,
+                      fontWeight: 600,
+                      letterSpacing: '-0.02em',
+                      fontVariantNumeric: 'tabular-nums',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {myId ? formatAysId(myId) : '--- --- ---'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={copyId}
+                    disabled={!myId}
+                    className="ds-btn ds-btn-secondary"
+                    style={{ height: '40px', padding: '0 14px', fontSize: '14px' }}
+                  >
+                    {copied ? <Check size={16} style={{ color: 'var(--success)' }} /> : <Copy size={16} />}
+                    <span>{copied ? 'Kopyalandı' : 'Kopyala'}</span>
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 'var(--space-12)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: '14px',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <ShieldCheck size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                    <span>WebRTC (DTLS) şifreli oturum</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    className="ds-link ds-link-compact"
+                    style={{ border: 0, background: 'transparent', cursor: 'pointer' }}
+                  >
+                    <Settings size={15} aria-hidden="true" />
+                    <span>Ayarlar</span>
+                  </button>
+                </div>
+              </div>
+
+              <hr className="ds-divider" style={{ margin: 'var(--space-8) 0' }} />
+
+              {/* 2. Uzak Bilgisayara Bağlan */}
+              <form
+                onSubmit={handleConnect}
+                style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-12)' }}
+              >
+                <div className="ds-field">
+                  <label htmlFor="wv-target-id" className="ds-label">
+                    Uzak masaüstü adresi (9 haneli kod)
+                  </label>
                   <input
+                    id="wv-target-id"
                     type="text"
                     inputMode="numeric"
                     value={targetId}
                     onChange={(e) => setTargetId(formatAysId(e.target.value))}
                     placeholder="482 910 334"
                     maxLength={11}
-                    className="w-full apple-input pl-11 pr-4 py-3.5 text-lg font-medium tabular-nums tracking-wide"
+                    className="ds-input"
+                    style={{ fontVariantNumeric: 'tabular-nums', fontSize: '16px', fontWeight: 500 }}
                   />
                 </div>
+
+                {errorText && (
+                  <p role="alert" className="ds-field-error">
+                    {errorText}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={!wsConnected}
+                  className="ds-btn ds-btn-primary"
+                  style={{ width: '100%' }}
+                >
+                  Bağlan
+                </button>
+              </form>
+
+              <hr className="ds-divider" style={{ margin: 'var(--space-8) 0' }} />
+
+              {/* 3. Son Bağlantılar ve Listem (2 sade sekme) */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-16)' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    borderBottom: '1px solid var(--border)',
+                    paddingBottom: '8px',
+                  }}
+                >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' }} role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={deviceTab === 'recent'}
+                      onClick={() => setDeviceTab('recent')}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        minHeight: '38px',
+                        padding: '0 10px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: 0,
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: deviceTab === 'recent' ? 600 : 500,
+                        backgroundColor: deviceTab === 'recent' ? 'var(--bg-alt)' : 'transparent',
+                        color: deviceTab === 'recent' ? 'var(--text)' : 'var(--text-muted)',
+                      }}
+                    >
+                      <Clock size={15} aria-hidden="true" />
+                      <span>Son bağlantılar ({recentDevices.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={deviceTab === 'favorites'}
+                      onClick={() => setDeviceTab('favorites')}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        minHeight: '38px',
+                        padding: '0 10px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: 0,
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: deviceTab === 'favorites' ? 600 : 500,
+                        backgroundColor: deviceTab === 'favorites' ? 'var(--bg-alt)' : 'transparent',
+                        color: deviceTab === 'favorites' ? 'var(--text)' : 'var(--text-muted)',
+                      }}
+                    >
+                      <Folder size={15} aria-hidden="true" />
+                      <span>Listem ({favoriteDevices.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={deviceTab === 'history'}
+                      onClick={() => {
+                        setDeviceTab('history');
+                        if (wsRef.current?.readyState === WebSocket.OPEN) {
+                          sendSignal({ type: 'get-connection-history' });
+                        }
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        minHeight: '38px',
+                        padding: '0 10px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: 0,
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: deviceTab === 'history' ? 600 : 500,
+                        backgroundColor: deviceTab === 'history' ? 'var(--bg-alt)' : 'transparent',
+                        color: deviceTab === 'history' ? 'var(--text)' : 'var(--text-muted)',
+                      }}
+                    >
+                      <ShieldCheck size={15} aria-hidden="true" />
+                      <span>Geçmiş ({connectionHistory.length})</span>
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {deviceTab === 'favorites' && (
+                      <button
+                        type="button"
+                        onClick={() => setAddingFolder((v) => !v)}
+                        className="ds-btn ds-btn-secondary"
+                        style={{ height: '36px', padding: '0 10px', fontSize: '14px' }}
+                      >
+                        <FolderPlus size={15} aria-hidden="true" />
+                        <span>Klasör</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditDeviceModal({
+                          isNew: true,
+                          id: '',
+                          alias: '',
+                          password: '',
+                          favorite: true,
+                          folder: selectedFolder === 'ALL' ? 'Genel' : selectedFolder,
+                        })
+                      }
+                      className="ds-btn ds-btn-secondary"
+                      style={{ height: '36px', padding: '0 10px', fontSize: '14px' }}
+                    >
+                      <Plus size={15} aria-hidden="true" />
+                      <span>Ekle</span>
+                    </button>
+                  </div>
+                </div>
+
+                {deviceTab === 'favorites' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedFolder('ALL')}
+                        style={{
+                          height: '32px',
+                          padding: '0 10px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: selectedFolder === 'ALL' ? '1px solid var(--accent)' : '1px solid var(--border)',
+                          backgroundColor: selectedFolder === 'ALL' ? '#EFF4FF' : 'var(--bg)',
+                          color: selectedFolder === 'ALL' ? 'var(--accent)' : 'var(--text)',
+                          fontSize: '14px',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Tümü ({favoriteDevices.length})
+                      </button>
+                      {allFolders.map((fname) => {
+                        const count = favoriteDevices.filter((d) => (d.folder || 'Genel') === fname).length;
+                        const active = selectedFolder === fname;
+                        return (
+                          <div
+                            key={fname}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              borderRadius: 'var(--radius-sm)',
+                              border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
+                              backgroundColor: active ? '#EFF4FF' : 'var(--bg)',
+                              color: active ? 'var(--accent)' : 'var(--text)',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setSelectedFolder(fname)}
+                              style={{
+                                height: '32px',
+                                padding: '0 8px',
+                                border: 0,
+                                background: 'transparent',
+                                color: 'inherit',
+                                fontSize: '14px',
+                                fontWeight: 500,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {fname} ({count})
+                            </button>
+                            {fname !== 'Genel' && (
+                              <button
+                                type="button"
+                                aria-label={`${fname} klasörünü sil`}
+                                onClick={() => handleDeleteFolder(fname)}
+                                style={{
+                                  height: '32px',
+                                  padding: '0 6px 0 2px',
+                                  border: 0,
+                                  background: 'transparent',
+                                  color: 'inherit',
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                }}
+                              >
+                                <X size={14} />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {addingFolder && (
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <input
+                          autoFocus
+                          value={newFolderName}
+                          onChange={(e) => setNewFolderName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddFolder();
+                            } else if (e.key === 'Escape') {
+                              setAddingFolder(false);
+                              setNewFolderName('');
+                            }
+                          }}
+                          placeholder="Klasör adı"
+                          maxLength={24}
+                          className="ds-input"
+                          style={{ height: '38px', fontSize: '14px' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddFolder}
+                          className="ds-btn ds-btn-secondary"
+                          style={{ height: '38px', padding: '0 14px', fontSize: '14px' }}
+                        >
+                          Ekle
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {deviceTab === 'history' ? (
+                  connectionHistory.length === 0 ? (
+                    <p className="ds-muted" style={{ padding: 'var(--space-12) 0' }}>
+                      Henüz gelen veya giden bağlantı kaydı yok.
+                    </p>
+                  ) : (
+                    <ul
+                      style={{
+                        listStyle: 'none',
+                        margin: 0,
+                        padding: 0,
+                        borderTop: '1px solid var(--border)',
+                        maxHeight: '280px',
+                        overflowY: 'auto',
+                      }}
+                    >
+                      {connectionHistory.map((item) => {
+                        const isIncoming = myId ? item.targetAysId === myId : Boolean(item.proUserName);
+                        const actorText = isIncoming
+                          ? item.proUserName
+                            ? `${item.proUserName}${item.organizationName ? ` · ${item.organizationName}` : ''}`
+                            : item.callerName
+                          : item.deviceAlias || item.targetName || formatAysId(item.targetAysId);
+                        const peerId = isIncoming ? item.callerAysId : item.targetAysId;
+                        return (
+                          <li
+                            key={item.id}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '4px',
+                              padding: '10px 0',
+                              borderBottom: '1px solid var(--border)',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                              <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--text)' }} className="truncate">
+                                {actorText}
+                              </span>
+                              <span className="ds-badge shrink-0">
+                                {item.authMethod === 'password' ? 'Şifre ile' : 'İzin ile'}
+                              </span>
+                            </div>
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '8px',
+                                fontSize: '14px',
+                                color: 'var(--text-muted)',
+                              }}
+                            >
+                              <span>
+                                {isIncoming ? 'Gelen bağlantı' : 'Giden bağlantı'} ·{' '}
+                                <span style={{ fontFamily: 'var(--font-mono)' }}>{formatAysId(peerId)}</span>
+                              </span>
+                              <span>
+                                {new Date(item.startedAt).toLocaleString('tr-TR', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}{' '}
+                                · {formatHistoryDuration(item.durationSeconds)}
+                              </span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )
+                ) : activeList.length === 0 ? (
+                  <p className="ds-muted" style={{ padding: 'var(--space-12) 0' }}>
+                    {deviceTab === 'favorites'
+                      ? selectedFolder === 'ALL'
+                        ? 'Listenizde kayıtlı cihaz yok.'
+                        : `"${selectedFolder}" klasöründe cihaz yok.`
+                      : 'Henüz son bağlanılan cihaz yok.'}
+                  </p>
+                ) : (
+                  <ul
+                    style={{
+                      listStyle: 'none',
+                      margin: 0,
+                      padding: 0,
+                      borderTop: '1px solid var(--border)',
+                    }}
+                  >
+                    {activeList.map((d) => (
+                      <li
+                        key={d.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          padding: '10px 0',
+                          borderBottom: '1px solid var(--border)',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetId(formatAysId(d.id));
+                            if (d.password) setPassword(d.password);
+                          }}
+                          onDoubleClick={() => initiateConnect(d.id, d.password)}
+                          title="Seçmek için tıklayın, bağlanmak için çift tıklayın"
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            textAlign: 'left',
+                            background: 'transparent',
+                            border: 0,
+                            padding: 0,
+                            cursor: 'pointer',
+                            color: 'var(--text)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '15px', fontWeight: 500 }} className="truncate">
+                              {d.alias}
+                            </span>
+                            {d.password && (
+                              <Lock size={14} style={{ color: 'var(--success)', flexShrink: 0 }} aria-hidden="true" />
+                            )}
+                          </div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              marginTop: '2px',
+                              fontSize: '14px',
+                              color: 'var(--text-muted)',
+                              fontFamily: 'var(--font-mono)',
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            <span>{formatAysId(d.id)}</span>
+                            {d.favorite && (deviceTab === 'recent' || selectedFolder === 'ALL') && (
+                              <span className="ds-badge" style={{ fontFamily: 'var(--font-sans)' }}>
+                                {d.folder || 'Genel'}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => toggleFavorite(d.id)}
+                            aria-label={d.favorite ? 'Listemden çıkar' : 'Listeme ekle'}
+                            className="ds-icon-btn"
+                            style={{ width: '36px', height: '36px', border: 0 }}
+                          >
+                            <Star
+                              size={16}
+                              style={{
+                                color: d.favorite ? 'var(--accent)' : 'var(--text-muted)',
+                                fill: d.favorite ? 'var(--accent)' : 'none',
+                              }}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditDeviceModal({
+                                isNew: false,
+                                id: formatAysId(d.id),
+                                alias: d.alias,
+                                password: d.password || '',
+                                favorite: Boolean(d.favorite),
+                                folder: d.folder || 'Genel',
+                              })
+                            }
+                            aria-label="Cihazı düzenle"
+                            className="ds-icon-btn"
+                            style={{ width: '36px', height: '36px', border: 0, color: 'var(--text-muted)' }}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeSavedDevice(d.id)}
+                            aria-label="Cihazı sil"
+                            className="ds-icon-btn"
+                            style={{ width: '36px', height: '36px', border: 0, color: 'var(--text-muted)' }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
 
-            {errorText && (
-              <div className="mt-4 rounded-xl bg-[#FF453A]/15 border border-[#FF453A]/25 text-[#FF6961] px-4 py-2.5 text-xs font-medium">
-                {errorText}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={!wsConnected}
-            className="mt-6 w-full rounded-full bg-[#0A84FF] hover:bg-[#1E8FFF] disabled:opacity-50 text-white py-3.5 text-sm font-medium shadow-sm transition active:scale-[0.99]"
-          >
-            Bağlan
-          </button>
-        </form>
-      </div>
-
-      {/* Listem (Klasörlü Favoriler) & Son Bağlanılanlar */}
-      <div className="apple-card p-5 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="inline-flex items-center rounded-full bg-black/[0.05] dark:bg-white/[0.08] p-1 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setDeviceTab('recent')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition ${
-                deviceTab === 'recent'
-                  ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-sm'
-                  : 'text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-white'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5 text-[#0A84FF]" />
-              Son Bağlanılanlar ({recentDevices.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeviceTab('favorites')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition ${
-                deviceTab === 'favorites'
-                  ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] shadow-sm'
-                  : 'text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-white'
-              }`}
-            >
-              <Folder className="w-3.5 h-3.5 text-[#0A84FF]" />
-              Listem ({favoriteDevices.length})
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {deviceTab === 'favorites' && (
-              <button
-                type="button"
-                onClick={() => setAddingFolder((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#1D1D1F] dark:text-[#F5F5F7] px-3 py-2 text-xs font-medium transition"
+            {/* Nasıl çalışır — Kartsız 2 Adımlı Düz Liste */}
+            <div style={{ marginTop: 'var(--space-48)' }}>
+              <h2 className="ds-h3" style={{ marginBottom: 'var(--space-16)' }}>
+                Nasıl çalışır
+              </h2>
+              <ol
+                style={{
+                  listStyle: 'none',
+                  margin: 0,
+                  padding: 0,
+                  borderTop: '1px solid var(--border)',
+                }}
               >
-                <FolderPlus className="w-3.5 h-3.5" />
-                Klasör
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                setEditDeviceModal({
-                  isNew: true,
-                  id: '',
-                  alias: '',
-                  password: '',
-                  favorite: true,
-                  folder: selectedFolder === 'ALL' ? 'Genel' : selectedFolder,
-                })
-              }
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#0A84FF] hover:bg-[#1E8FFF] text-white px-3.5 py-2 text-xs font-medium transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Cihaz Ekle
-            </button>
+                <li style={{ padding: 'var(--space-16) 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text)' }}>
+                    Adım 1: AysDesk&apos;i çalıştırın
+                  </div>
+                  <p className="ds-muted" style={{ marginTop: '4px' }}>
+                    Bağlanacağınız bilgisayarda AysDesk uygulamasını açıp ekrandaki 9 haneli kodu görün.
+                  </p>
+                </li>
+                <li style={{ padding: 'var(--space-16) 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text)' }}>
+                    Adım 2: Kodu girin
+                  </div>
+                  <p className="ds-muted" style={{ marginTop: '4px' }}>
+                    9 haneli adresi yukarıdaki alana yazıp Bağlan&apos;a basın ve karşı tarafın onayını veya şifresini girin.
+                  </p>
+                </li>
+              </ol>
+            </div>
           </div>
         </div>
-
-        <div className="flex flex-col sm:flex-row gap-4">
-          {deviceTab === 'favorites' && (
-            <aside className="w-full sm:w-48 shrink-0 sm:border-r border-black/[0.06] dark:border-white/[0.08] sm:pr-4 flex flex-col gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSelectedFolder('ALL')}
-                className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition text-left ${
-                  selectedFolder === 'ALL'
-                    ? 'bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F]'
-                    : 'bg-black/[0.05] dark:bg-white/[0.07] text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.09] dark:hover:bg-white/[0.12]'
-                }`}
-              >
-                <span className="truncate">Tümü</span>
-                <span className="opacity-70 text-[11px] tabular-nums">{favoriteDevices.length}</span>
-              </button>
-              {allFolders.map((fname) => {
-                const count = favoriteDevices.filter((d) => (d.folder || 'Genel') === fname).length;
-                const active = selectedFolder === fname;
-                return (
-                  <div
-                    key={fname}
-                    className={`w-full flex items-center justify-between rounded-xl text-xs font-medium transition ${
-                      active
-                        ? 'bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F]'
-                        : 'bg-black/[0.05] dark:bg-white/[0.07] text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.09] dark:hover:bg-white/[0.12]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedFolder(fname)}
-                      className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2 text-left"
-                    >
-                      <Folder className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate flex-1">{fname}</span>
-                      <span className="opacity-70 text-[11px] tabular-nums shrink-0">{count}</span>
-                    </button>
-                    {fname !== 'Genel' && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteFolder(fname)}
-                        title="Klasörü sil (cihazlar Genel klasörüne taşınır)"
-                        className="pr-2.5 pl-0.5 py-2 opacity-60 hover:opacity-100 shrink-0"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              {addingFolder && (
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <input
-                    autoFocus
-                    value={newFolderName}
-                    onChange={(e) => setNewFolderName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddFolder();
-                      } else if (e.key === 'Escape') {
-                        setAddingFolder(false);
-                        setNewFolderName('');
-                      }
-                    }}
-                    placeholder="Klasör adı..."
-                    maxLength={24}
-                    className="apple-input px-3 py-1.5 text-xs w-full"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddFolder}
-                    className="rounded-xl bg-[#0A84FF] text-white px-3 py-1.5 text-xs font-medium"
-                  >
-                    Ekle
-                  </button>
-                </div>
-              )}
-            </aside>
-          )}
-
-          <div className="flex-1 min-w-0">
-            {activeList.length === 0 ? (
-              <p className="text-xs text-[#8E8E93] text-center py-6">
-                {deviceTab === 'favorites'
-                  ? selectedFolder === 'ALL'
-                    ? 'Listenizde henüz kayıtlı cihaz yok. Sağ üstten cihaz ekleyebilir veya Son Bağlanılanlar sekmesinden yıldızlayabilirsiniz.'
-                    : `"${selectedFolder}" klasöründe henüz cihaz yok.`
-                  : 'Henüz son bağlanılan cihaz yok. Bir cihaza bağlandığınızda buraya otomatik eklenir.'}
-              </p>
-            ) : (
-              <div
-                className={`grid gap-3 ${
-                  deviceTab === 'favorites'
-                    ? 'grid-cols-1 md:grid-cols-2'
-                    : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-                }`}
-              >
-                {activeList.map((d) => (
-                  <div
-                    key={d.id}
-                    className="rounded-2xl bg-black/[0.04] dark:bg-white/[0.05] border border-black/[0.05] dark:border-white/[0.07] p-4 flex items-center justify-between gap-2 hover:border-[#0A84FF]/40 transition"
-                  >
-                    <button
-                      onClick={() => {
-                        setTargetId(formatAysId(d.id));
-                        if (d.password) setPassword(d.password);
-                      }}
-                      onDoubleClick={() => initiateConnect(d.id, d.password)}
-                      title="Bağlanmak için çift tıklayın"
-                      className="text-left min-w-0 flex-1 select-none"
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                          {d.alias}
-                        </span>
-                        {d.password && (
-                          <Lock className="w-3 h-3 text-[#30D158] shrink-0" />
-                        )}
-                      </div>
-                      <div className="text-xs font-mono tabular-nums text-[#6E6E73] dark:text-[#A1A1A6] mt-0.5 flex items-center gap-1.5 flex-wrap">
-                        <span>{formatAysId(d.id)}</span>
-                        {d.favorite && (deviceTab === 'recent' || selectedFolder === 'ALL') && (
-                          <span className="inline-flex items-center gap-1 font-sans text-[10px] rounded-full bg-black/[0.06] dark:bg-white/10 px-2 py-0.5">
-                            <Folder className="w-2.5 h-2.5" />
-                            {d.folder || 'Genel'}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => toggleFavorite(d.id)}
-                        title={d.favorite ? 'Listemden çıkar' : 'Listeme ekle'}
-                        className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 transition"
-                      >
-                        <Star
-                          className={`w-4 h-4 ${
-                            d.favorite ? 'fill-[#FFD60A] text-[#FFD60A]' : 'text-[#8E8E93]'
-                          }`}
-                        />
-                      </button>
-                      <button
-                        onClick={() =>
-                          setEditDeviceModal({
-                            isNew: false,
-                            id: formatAysId(d.id),
-                            alias: d.alias,
-                            password: d.password || '',
-                            favorite: Boolean(d.favorite),
-                            folder: d.folder || 'Genel',
-                          })
-                        }
-                        title="Düzenle / Klasör değiştir"
-                        className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-[#8E8E93] hover:text-[#0A84FF] transition"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => removeSavedDevice(d.id)}
-                        title="Sil"
-                        className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-[#8E8E93] hover:text-[#FF453A] transition"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      </section>
 
       {/* Favori / Cihaz Düzenleme Modalı */}
       {editDeviceModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form
             onSubmit={saveEditDeviceModal}
-            className="w-full max-w-md rounded-[24px] bg-white dark:bg-[#1C1C22] border border-black/10 dark:border-white/10 p-6 shadow-2xl space-y-4"
+            className="ds-card w-full max-w-md space-y-4"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                {editDeviceModal.isNew ? 'Yeni Favori Cihaz Ekle' : 'Cihazı Düzenle'}
+              <h3 className="ds-h3">
+                {editDeviceModal.isNew ? 'Yeni cihaz ekle' : 'Cihazı düzenle'}
               </h3>
-              <button type="button" onClick={() => setEditDeviceModal(null)} className="text-[#8E8E93]">
+              <button
+                type="button"
+                aria-label="Kapat"
+                onClick={() => setEditDeviceModal(null)}
+                className="ds-icon-btn"
+                style={{ width: '36px', height: '36px', border: 0 }}
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                9 Haneli AysDesk ID
-              </label>
+            <div className="ds-field">
+              <label className="ds-label">9 Haneli AysDesk kodu</label>
               <input
                 required
                 inputMode="numeric"
@@ -2381,26 +2707,24 @@ export const WebViewerTab: React.FC<Props> = ({
                 }
                 placeholder="482 910 334"
                 maxLength={11}
-                className="w-full apple-input px-3.5 py-2.5 text-sm font-mono tabular-nums disabled:opacity-60"
+                className="ds-input font-mono tabular-nums disabled:opacity-60"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                Cihaz Adı
-              </label>
+            <div className="ds-field">
+              <label className="ds-label">Cihaz adı</label>
               <input
                 required
                 value={editDeviceModal.alias}
                 onChange={(e) => setEditDeviceModal({ ...editDeviceModal, alias: e.target.value })}
-                placeholder="Örn: Ofis Muhasebe PC"
-                className="w-full apple-input px-3.5 py-2.5 text-sm"
+                placeholder="Örn: Muhasebe Bilgisayarı"
+                className="ds-input"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                Gözetimsiz Erişim Şifresi <span className="text-[#8E8E93]">(Tek tıkla bağlanmak için)</span>
+            <div className="ds-field">
+              <label className="ds-label">
+                Gözetimsiz erişim şifresi <span className="ds-muted">(isteğe bağlı)</span>
               </label>
               <input
                 type="password"
@@ -2409,33 +2733,31 @@ export const WebViewerTab: React.FC<Props> = ({
                   setEditDeviceModal({ ...editDeviceModal, password: e.target.value })
                 }
                 placeholder="Opsiyonel"
-                className="w-full apple-input px-3.5 py-2.5 text-sm"
+                className="ds-input"
               />
             </div>
 
-            <label className="flex items-center justify-between rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-3.5 py-2.5 text-xs cursor-pointer">
-              <span className="text-[#1D1D1F] dark:text-[#F5F5F7]">Listeme (Favorilere) kaydet</span>
+            <label className="ds-choice-row">
               <input
                 type="checkbox"
                 checked={editDeviceModal.favorite}
                 onChange={(e) =>
                   setEditDeviceModal({ ...editDeviceModal, favorite: e.target.checked })
                 }
-                className="accent-[#0A84FF]"
+                className="ds-checkbox"
               />
+              <span>Listeme kaydet</span>
             </label>
 
             {editDeviceModal.favorite && (
-              <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                  Klasör
-                </label>
+              <div className="ds-field">
+                <label className="ds-label">Klasör</label>
                 <select
                   value={folders.includes(editDeviceModal.folder) ? editDeviceModal.folder : 'Genel'}
                   onChange={(e) =>
                     setEditDeviceModal({ ...editDeviceModal, folder: e.target.value })
                   }
-                  className="w-full apple-input px-3.5 py-2.5 text-sm"
+                  className="ds-select"
                 >
                   {folders.map((fname) => (
                     <option key={fname} value={fname}>
@@ -2450,14 +2772,11 @@ export const WebViewerTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setEditDeviceModal(null)}
-                className="rounded-full bg-black/[0.06] dark:bg-white/10 px-4 py-2 text-xs font-medium"
+                className="ds-btn ds-btn-secondary"
               >
                 Vazgeç
               </button>
-              <button
-                type="submit"
-                className="rounded-full bg-[#0A84FF] hover:bg-[#1E8FFF] text-white px-5 py-2 text-xs font-medium"
-              >
+              <button type="submit" className="ds-btn ds-btn-primary">
                 Kaydet
               </button>
             </div>
@@ -2467,7 +2786,7 @@ export const WebViewerTab: React.FC<Props> = ({
 
       {/* Web Ayarlar Modalı (Profil + Engellenen Cihazlar) */}
       {settingsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -2483,71 +2802,106 @@ export const WebViewerTab: React.FC<Props> = ({
               setSettingsOpen(false);
               showToast('Ayarlar kaydedildi.');
             }}
-            className="w-full max-w-md max-h-[88vh] overflow-y-auto rounded-[24px] bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/10 p-6 shadow-2xl space-y-4 text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className="ds-card w-full max-w-md max-h-[88vh] overflow-y-auto space-y-4"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold">Profil & Engellenen Cihazlar</h3>
-              <button type="button" onClick={() => setSettingsOpen(false)}>
-                <X className="w-4 h-4 text-[#8E8E93]" />
+              <h3 className="ds-h3">Profil ve engellenen cihazlar</h3>
+              <button
+                type="button"
+                aria-label="Ayarları kapat"
+                onClick={() => setSettingsOpen(false)}
+                className="ds-icon-btn"
+                style={{ width: '36px', height: '36px', border: 0 }}
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] p-3.5 space-y-3">
-              <div className="flex items-center gap-3">
-                <label className="relative cursor-pointer shrink-0">
-                  {avatarDataUrl ? (
-                    <img src={avatarDataUrl} alt="Profil" className="h-12 w-12 rounded-full object-cover border border-white/15" />
-                  ) : (
-                    <div className="h-12 w-12 rounded-full bg-black/[0.06] dark:bg-white/10 flex items-center justify-center text-[#8E8E93]">
-                      <User className="w-5 h-5" />
-                    </div>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        try {
-                          setAvatarDataUrl(await resizeAvatarFile(f));
-                        } catch {
-                          showToast('Profil resmi yüklenemedi.');
-                        }
-                      }
-                      e.target.value = '';
+            <div className="flex items-center gap-3">
+              <label className="relative cursor-pointer shrink-0">
+                {avatarDataUrl ? (
+                  <img
+                    src={avatarDataUrl}
+                    alt="Profil"
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: 'var(--radius)',
+                      objectFit: 'cover',
+                      border: '1px solid var(--border)',
                     }}
                   />
-                </label>
-                <div className="flex-1 min-w-0">
-                  <label className="block text-[11px] font-medium text-[#8E8E93] mb-1">Takma Ad</label>
-                  <input
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder="Web Tarayıcı"
-                    maxLength={32}
-                    className="w-full apple-input px-3 py-1.5 text-xs"
-                  />
-                </div>
+                ) : (
+                  <div
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: 'var(--radius)',
+                      backgroundColor: 'var(--bg-alt)',
+                      border: '1px solid var(--border)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    <User size={20} />
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      try {
+                        setAvatarDataUrl(await resizeAvatarFile(f));
+                      } catch {
+                        showToast('Profil resmi yüklenemedi.');
+                      }
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              <div className="ds-field flex-1 min-w-0">
+                <label className="ds-label">Takma ad</label>
+                <input
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder="Web Tarayıcı"
+                  maxLength={32}
+                  className="ds-input"
+                />
               </div>
-              {avatarDataUrl && (
-                <button type="button" onClick={() => setAvatarDataUrl('')} className="text-[11px] text-[#FF453A] hover:underline">
-                  Profil resmini kaldır
-                </button>
-              )}
             </div>
+            {avatarDataUrl && (
+              <button
+                type="button"
+                onClick={() => setAvatarDataUrl('')}
+                className="ds-link ds-link-compact"
+                style={{ color: 'var(--danger)', border: 0, background: 'transparent', cursor: 'pointer' }}
+              >
+                Profil resmini kaldır
+              </button>
+            )}
 
-            <div className="rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] p-3.5 space-y-2.5">
-              <div className="text-xs font-semibold flex items-center gap-1.5">
-                <Ban className="w-3.5 h-3.5 text-[#FF453A]" /> Engellenen Cihazlar ({blockedIds.length})
+            <hr className="ds-divider" style={{ margin: 'var(--space-8) 0' }} />
+
+            <div className="space-y-3">
+              <div className="ds-label flex items-center gap-1.5">
+                <Ban size={16} style={{ color: 'var(--danger)' }} aria-hidden="true" />
+                <span>Engellenen cihazlar ({blockedIds.length})</span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <input
                   value={newBlockId}
                   onChange={(e) => setNewBlockId(formatAysId(e.target.value))}
-                  placeholder="9 haneli kod ekle..."
+                  placeholder="9 haneli kod ekle"
                   maxLength={11}
-                  className="flex-1 apple-input px-3 py-1.5 text-xs font-mono tabular-nums"
+                  className="ds-input font-mono tabular-nums"
                 />
                 <button
                   type="button"
@@ -2557,20 +2911,22 @@ export const WebViewerTab: React.FC<Props> = ({
                     if (!blockedIds.includes(clean)) setBlockedIds((prev) => [clean, ...prev]);
                     setNewBlockId('');
                   }}
-                  className="rounded-full bg-[#FF453A] text-white px-3 py-1.5 text-[11px] font-medium"
+                  className="ds-btn ds-btn-secondary shrink-0"
+                  style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
                 >
                   Engelle
                 </button>
               </div>
               {blockedIds.length > 0 && (
-                <div className="max-h-28 overflow-y-auto space-y-1">
+                <div className="max-h-28 overflow-y-auto divide-y divide-[var(--border)] border-t border-b border-[var(--border)]">
                   {blockedIds.map((bid) => (
-                    <div key={bid} className="flex items-center justify-between rounded-xl bg-white/80 dark:bg-white/[0.06] px-3 py-1.5 text-xs">
+                    <div key={bid} className="flex items-center justify-between py-2 text-sm">
                       <span className="font-mono tabular-nums">{formatAysId(bid)}</span>
                       <button
                         type="button"
                         onClick={() => setBlockedIds((prev) => prev.filter((x) => x !== bid))}
-                        className="text-[11px] text-[#0A84FF] hover:underline"
+                        className="ds-link ds-link-compact"
+                        style={{ border: 0, background: 'transparent', cursor: 'pointer' }}
                       >
                         Kaldır
                       </button>
@@ -2580,15 +2936,15 @@ export const WebViewerTab: React.FC<Props> = ({
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
-                className="rounded-full bg-black/[0.06] dark:bg-white/10 px-4 py-2 text-xs font-medium"
+                className="ds-btn ds-btn-secondary"
               >
                 Vazgeç
               </button>
-              <button type="submit" className="rounded-full bg-[#0A84FF] text-white px-5 py-2 text-xs font-medium">
+              <button type="submit" className="ds-btn ds-btn-primary">
                 Kaydet
               </button>
             </div>
@@ -2598,71 +2954,236 @@ export const WebViewerTab: React.FC<Props> = ({
 
       {/* Giden Bağlantı İsteği — Onay Bekleniyor + Şifre + Ön Sohbet Modalı */}
       {pendingOutgoing && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-[26px] bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/10 p-6 shadow-2xl space-y-4 text-[#1D1D1F] dark:text-[#F5F5F7]">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div
+            className="ds-card w-full max-w-md space-y-4"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+          >
             <div className="flex items-center gap-3">
               {pendingOutgoing.targetAvatar ? (
-                <img src={pendingOutgoing.targetAvatar} alt="" className="h-11 w-11 rounded-full object-cover border border-white/15" />
+                <img
+                  src={pendingOutgoing.targetAvatar}
+                  alt=""
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: 'var(--radius)',
+                    objectFit: 'cover',
+                    border: '1px solid var(--border)',
+                  }}
+                />
               ) : (
-                <div className="h-11 w-11 rounded-full bg-[#0A84FF]/15 flex items-center justify-center">
-                  <div className="h-5 w-5 rounded-full border-2 border-[#0A84FF] border-t-transparent animate-spin" />
+                <div
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: 'var(--radius)',
+                    backgroundColor: 'var(--bg-alt)',
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <Monitor size={20} />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <h3 className="text-base font-semibold">
-                  {pendingOutgoing.autoConnecting ? 'Bağlantı Kuruluyor...' : 'Onay Bekleniyor...'}
+                <h3 className="ds-h3 truncate">
+                  {pendingOutgoing.autoConnecting ? 'Bağlantı kuruluyor' : 'Onay bekleniyor'}
                 </h3>
-                <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] truncate">
+                <p className="ds-muted truncate">
                   {pendingOutgoing.targetName} ({formatAysId(pendingOutgoing.targetId)})
                 </p>
               </div>
             </div>
 
-            {pendingOutgoing.autoConnecting ? (
-              <div className="rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] px-4 py-3 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                Kayıtlı erişim şifresi ile güvenli uzak masaüstü oturumu başlatılıyor...
-              </div>
-            ) : (
-            <>
-            <form onSubmit={handleSubmitModalPassword} className="rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] p-3.5 space-y-2">
-              <label className="block text-[11px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
-                Şifre ile hemen bağlan (varsa gözetimsiz şifreyi girin):
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="password"
-                  value={modalPassword}
-                  onChange={(e) => setModalPassword(e.target.value)}
-                  placeholder="Gözetimsiz şifre..."
-                  className="flex-1 apple-input px-3 py-1.5 text-xs"
-                />
-                <button
-                  type="submit"
-                  disabled={!pendingOutgoing.sessionId || !modalPassword}
-                  className="rounded-full bg-[#0A84FF] text-white px-3.5 py-1.5 text-xs font-medium shrink-0 disabled:opacity-50"
-                >
-                  Şifreyle Gir
-                </button>
-              </div>
-              {modalPasswordErr && <p className="text-[11px] text-[#FF453A]">{modalPasswordErr}</p>}
-            </form>
+            <hr className="ds-divider" style={{ margin: 'var(--space-8) 0' }} />
 
-            <div className="rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] p-3 space-y-2">
-              <div className="text-[11px] font-semibold text-[#8E8E93] flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-[#0A84FF]" /> Sohbet
+            {pendingOutgoing.autoConnecting ? (
+              <p className="ds-muted">
+                Kayıtlı erişim şifresi ile uzak masaüstü oturumu başlatılıyor.
+              </p>
+            ) : (
+              <>
+                <form onSubmit={handleSubmitModalPassword} className="space-y-2">
+                  <label className="ds-label">Gözetimsiz şifre ile hemen bağlan</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="password"
+                      value={modalPassword}
+                      onChange={(e) => setModalPassword(e.target.value)}
+                      placeholder="Şifre girin"
+                      className="ds-input"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!pendingOutgoing.sessionId || !modalPassword}
+                      className="ds-btn ds-btn-primary shrink-0"
+                    >
+                      Şifreyle gir
+                    </button>
+                  </div>
+                  {modalPasswordErr && <p className="ds-field-error">{modalPasswordErr}</p>}
+                </form>
+
+                <hr className="ds-divider" style={{ margin: 'var(--space-8) 0' }} />
+
+                <div className="space-y-2">
+                  <div className="ds-label flex items-center gap-1.5">
+                    <MessageSquare size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                    <span>Sohbet</span>
+                  </div>
+                  <div className="max-h-32 overflow-y-auto space-y-2 text-sm border border-[var(--border)] rounded-[8px] p-3 bg-[var(--bg-alt)]">
+                    {preChatLogs.length === 0 ? (
+                      <p className="ds-muted text-center">
+                        Onay beklerken karşı tarafa mesaj yazabilirsiniz.
+                      </p>
+                    ) : (
+                      preChatLogs.map((c) => (
+                        <div key={c.id} className={`flex flex-col ${c.isMe ? 'items-end' : 'items-start'}`}>
+                          <div
+                            style={{
+                              maxWidth: '85%',
+                              padding: '6px 10px',
+                              borderRadius: 'var(--radius)',
+                              fontSize: '14px',
+                              backgroundColor: c.isMe ? 'var(--accent)' : 'var(--bg)',
+                              color: c.isMe ? '#FFFFFF' : 'var(--text)',
+                              border: c.isMe ? '0' : '1px solid var(--border)',
+                            }}
+                          >
+                            {c.text}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <form
+                    onSubmit={(e) => sendPreChat(e, pendingOutgoing.sessionId, pendingOutgoing.targetId)}
+                    className="flex items-center gap-2"
+                  >
+                    <input
+                      value={preChatInput}
+                      onChange={(e) => setPreChatInput(e.target.value)}
+                      placeholder="Mesaj yazın"
+                      className="ds-input"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Mesaj gönder"
+                      disabled={!pendingOutgoing.sessionId}
+                      className="ds-btn ds-btn-secondary shrink-0"
+                      style={{ padding: '0 14px' }}
+                    >
+                      <Send size={16} />
+                    </button>
+                  </form>
+                </div>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={handleCancelOutgoing}
+              className="ds-btn ds-btn-secondary"
+              style={{ width: '100%', borderColor: 'var(--danger)', color: 'var(--danger)' }}
+            >
+              İsteği iptal et
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Gelen Bağlantı İsteği Modalı (+ Ön Sohbet + Engelle) */}
+      {incoming && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div
+            className="ds-card w-full max-w-md space-y-4"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <div className="flex items-center gap-3">
+              {incoming.requesterAvatar ? (
+                <img
+                  src={incoming.requesterAvatar}
+                  alt=""
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: 'var(--radius)',
+                    objectFit: 'cover',
+                    border: '1px solid var(--border)',
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: 'var(--radius)',
+                    backgroundColor: 'var(--bg-alt)',
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <User size={20} />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <h3 className="ds-h3">Bağlantı isteği</h3>
+                <p className="ds-muted truncate">
+                  {incoming.requesterName} ({formatAysId(incoming.fromId)}) · {incoming.requesterIp}
+                </p>
               </div>
-              <div className="max-h-32 overflow-y-auto space-y-1.5 text-xs">
+            </div>
+
+            <div className="border-t border-b border-[var(--border)] py-2">
+              {(
+                [
+                  ['controlInput', 'Klavye ve fare kontrolü'],
+                  ['clipboard', 'Pano (kopyala/yapıştır) paylaşımı'],
+                  ['audio', 'Sistem sesi aktarımı'],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="ds-choice-row" style={{ width: '100%' }}>
+                  <input
+                    type="checkbox"
+                    checked={perms[key]}
+                    onChange={(e) => setPerms((p) => ({ ...p, [key]: e.target.checked }))}
+                    className="ds-checkbox"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <div className="ds-label flex items-center gap-1.5">
+                <MessageSquare size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                <span>Sohbet</span>
+              </div>
+              <div className="max-h-28 overflow-y-auto space-y-2 border border-[var(--border)] rounded-[8px] p-3 bg-[var(--bg-alt)]">
                 {preChatLogs.length === 0 ? (
-                  <p className="text-[11px] text-[#8E8E93] text-center py-2">
-                    Onay beklerken karşı tarafa mesaj yazabilirsiniz.
+                  <p className="ds-muted text-center">
+                    Onaylamadan önce karşı tarafla yazışabilirsiniz.
                   </p>
                 ) : (
                   preChatLogs.map((c) => (
                     <div key={c.id} className={`flex flex-col ${c.isMe ? 'items-end' : 'items-start'}`}>
                       <div
-                        className={`max-w-[85%] px-3 py-1.5 rounded-2xl text-xs ${
-                          c.isMe ? 'bg-[#0A84FF] text-white' : 'bg-white dark:bg-white/10 text-[#1D1D1F] dark:text-white'
-                        }`}
+                        style={{
+                          maxWidth: '85%',
+                          padding: '6px 10px',
+                          borderRadius: 'var(--radius)',
+                          fontSize: '14px',
+                          backgroundColor: c.isMe ? 'var(--accent)' : 'var(--bg)',
+                          color: c.isMe ? '#FFFFFF' : 'var(--text)',
+                          border: c.isMe ? '0' : '1px solid var(--border)',
+                        }}
                       >
                         {c.text}
                       </div>
@@ -2671,130 +3192,42 @@ export const WebViewerTab: React.FC<Props> = ({
                 )}
               </div>
               <form
-                onSubmit={(e) => sendPreChat(e, pendingOutgoing.sessionId, pendingOutgoing.targetId)}
-                className="flex items-center gap-1.5"
-              >
-                <input
-                  value={preChatInput}
-                  onChange={(e) => setPreChatInput(e.target.value)}
-                  placeholder="Mesaj yaz..."
-                  className="flex-1 apple-input px-3 py-1.5 text-xs"
-                />
-                <button
-                  type="submit"
-                  disabled={!pendingOutgoing.sessionId}
-                  className="rounded-full bg-[#0A84FF] text-white p-1.5 disabled:opacity-40"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                </button>
-              </form>
-            </div>
-            </>
-            )}
-
-            <button
-              type="button"
-              onClick={handleCancelOutgoing}
-              className="w-full rounded-full bg-[#FF453A]/15 hover:bg-[#FF453A]/25 text-[#FF3B30] dark:text-[#FF6961] py-2.5 text-xs font-semibold transition"
-            >
-              İsteği İptal Et
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Gelen Bağlantı İsteği Modalı (+ Ön Sohbet + Engelle) */}
-      {incoming && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-          <div className="w-full max-w-md rounded-[26px] bg-[#1C1C22] p-6 shadow-2xl border border-white/10 text-white space-y-4">
-            <div className="flex items-center gap-3">
-              {incoming.requesterAvatar ? (
-                <img src={incoming.requesterAvatar} alt="" className="h-11 w-11 rounded-full object-cover border border-white/15" />
-              ) : (
-                <div className="h-11 w-11 rounded-full bg-[#0A84FF]/15 text-[#0A84FF] flex items-center justify-center">
-                  <User className="w-5 h-5" />
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-semibold">Bağlantı İsteği</h3>
-                <p className="text-xs text-white/60 truncate">
-                  {incoming.requesterName} ({formatAysId(incoming.fromId)}) · {incoming.requesterIp}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2 rounded-2xl bg-white/[0.06] p-3.5 text-xs">
-              {(
-                [
-                  ['controlInput', 'Klavye ve Fare Kontrolü'],
-                  ['clipboard', 'Pano (Kopyala/Yapıştır) Paylaşımı'],
-                  ['audio', 'Sistem Sesi Aktarımı'],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="flex items-center justify-between cursor-pointer">
-                  <span>{label}</span>
-                  <input
-                    type="checkbox"
-                    checked={perms[key]}
-                    onChange={(e) => setPerms((p) => ({ ...p, [key]: e.target.checked }))}
-                    className="h-4 w-4 accent-[#0A84FF] rounded"
-                  />
-                </label>
-              ))}
-            </div>
-
-            <div className="rounded-2xl bg-white/[0.06] p-3 space-y-2">
-              <div className="text-[11px] font-semibold text-white/60 flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-[#0A84FF]" /> Sohbet
-              </div>
-              <div className="max-h-28 overflow-y-auto space-y-1.5 text-xs">
-                {preChatLogs.length === 0 ? (
-                  <p className="text-[11px] text-white/40 text-center py-1.5">
-                    Onaylamadan önce karşı tarafla yazışabilirsiniz.
-                  </p>
-                ) : (
-                  preChatLogs.map((c) => (
-                    <div key={c.id} className={`flex flex-col ${c.isMe ? 'items-end' : 'items-start'}`}>
-                      <div className={`max-w-[85%] px-3 py-1.5 rounded-2xl text-xs ${c.isMe ? 'bg-[#0A84FF] text-white' : 'bg-white/15 text-white'}`}>
-                        {c.text}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-              <form
                 onSubmit={(e) => sendPreChat(e, incoming.sessionId, incoming.fromId)}
-                className="flex items-center gap-1.5"
+                className="flex items-center gap-2"
               >
                 <input
                   value={preChatInput}
                   onChange={(e) => setPreChatInput(e.target.value)}
-                  placeholder="Mesaj yaz..."
-                  className="flex-1 apple-input px-3 py-1.5 text-xs"
+                  placeholder="Mesaj yazın"
+                  className="ds-input"
                 />
-                <button type="submit" className="rounded-full bg-[#0A84FF] text-white p-1.5">
-                  <Send className="w-3.5 h-3.5" />
+                <button type="submit" aria-label="Gönder" className="ds-btn ds-btn-secondary shrink-0">
+                  <Send size={16} />
                 </button>
               </form>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
               <button
+                type="button"
                 onClick={() => {
                   setPreChatLogs([]);
                   rejectIncoming();
                 }}
-                className="rounded-full bg-white/10 hover:bg-white/15 py-2.5 text-xs font-medium transition"
+                className="ds-btn ds-btn-secondary"
               >
                 Reddet
               </button>
               <button
+                type="button"
                 onClick={() => setConfirmBlockReq(incoming)}
-                className="rounded-full bg-[#FF453A]/20 hover:bg-[#FF453A]/30 text-[#FF6961] py-2.5 text-xs font-semibold transition"
+                className="ds-btn ds-btn-secondary"
+                style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
               >
                 Engelle
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setPreChatLogs((prevPre) => {
                     if (prevPre.length > 0) setChatLogs((c) => [...c, ...prevPre]);
@@ -2802,7 +3235,7 @@ export const WebViewerTab: React.FC<Props> = ({
                   });
                   acceptIncoming();
                 }}
-                className="rounded-full bg-[#30D158] hover:bg-[#28be4c] py-2.5 text-xs font-semibold text-black transition"
+                className="ds-btn ds-btn-primary"
               >
                 Kabul Et
               </button>
@@ -2813,20 +3246,26 @@ export const WebViewerTab: React.FC<Props> = ({
 
       {/* Engelleme Onay Diyaloğu */}
       {confirmBlockReq && (
-        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-xs rounded-[24px] bg-[#1C1C22] border border-white/10 p-5 shadow-2xl text-white text-center space-y-3">
-            <h4 className="text-sm font-semibold">Cihazı Engelle</h4>
-            <p className="text-xs text-white/70 leading-relaxed">
-              <b>{confirmBlockReq.requesterName}</b> ({formatAysId(confirmBlockReq.fromId)}) cihazını engellemek istediğinize emin misiniz?
+        <div className="fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-4">
+          <div
+            className="ds-card w-full max-w-xs text-center space-y-3"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <h4 className="ds-h3">Cihazı engelle</h4>
+            <p className="ds-muted">
+              <strong>{confirmBlockReq.requesterName}</strong> ({formatAysId(confirmBlockReq.fromId)})
+              cihazını engellemek istediğinize emin misiniz?
             </p>
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
+                type="button"
                 onClick={() => setConfirmBlockReq(null)}
-                className="rounded-full bg-white/10 py-2 text-xs font-medium"
+                className="ds-btn ds-btn-secondary"
               >
                 Vazgeç
               </button>
               <button
+                type="button"
                 onClick={() => {
                   const id = confirmBlockReq.fromId;
                   if (!blockedIds.includes(id)) setBlockedIds((prev) => [id, ...prev]);
@@ -2842,7 +3281,8 @@ export const WebViewerTab: React.FC<Props> = ({
                   setPreChatLogs([]);
                   showToast(`${formatAysId(id)} engellendi.`);
                 }}
-                className="rounded-full bg-[#FF453A] text-white py-2 text-xs font-semibold"
+                className="ds-btn ds-btn-secondary"
+                style={{ backgroundColor: 'var(--danger)', borderColor: 'var(--danger)', color: '#FFFFFF' }}
               >
                 Evet, Engelle
               </button>

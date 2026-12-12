@@ -65,6 +65,7 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
   let proHub: {
     notifyPeerStatus: (aysDeskId: string, online: boolean) => void;
     syncHostPasswordToOrg: (orgId: string, aysDeskId: string, password: string, machineAlias?: string) => Promise<void>;
+    notifyConnectionLog: (orgId: string) => void;
   } | null = null;
   signaling = new AysSignalingServer(
     httpServer,
@@ -74,6 +75,7 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
     (orgId, id, password, alias) => {
       void proHub?.syncHostPasswordToOrg(orgId, id, password, alias);
     },
+    (orgId) => proHub?.notifyConnectionLog(orgId),
   );
 
   let cachedLatestVersion = '2.2.8';
@@ -274,6 +276,7 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
       machineAlias: item.machineAlias || null,
       expiresAt: item.expiresAt,
       latestVersion,
+      hasTemplateExe: hasMasterTemplateExe(),
       directDownloadUrl: `/api/download/enrolled/${item.code}`,
     });
   });
@@ -320,6 +323,19 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
   ];
   const webDistDir = webDistCandidates.find((dir) => fs.existsSync(path.join(dir, 'index.html')));
   if (webDistDir) {
+    // Prerendered temiz URL rotalarını (örn. /downloads) 301 yönlendirmeden HTTP 200 ile sun
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/ws')) return next();
+      const rel = req.path.replace(/^\/+|\/+$/g, '');
+      if (rel && !path.extname(rel)) {
+        const prerendered = path.join(webDistDir, rel, 'index.html');
+        if (fs.existsSync(prerendered)) {
+          res.sendFile(prerendered);
+          return;
+        }
+      }
+      next();
+    });
     app.use(express.static(webDistDir));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api') || req.path.startsWith('/ws')) return next();

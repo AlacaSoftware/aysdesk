@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   Ban,
   Check,
   Clock,
@@ -10,6 +12,7 @@ import {
   FileUp,
   Folder,
   FolderPlus,
+  History,
   KeyRound,
   Lock,
   MessageSquare,
@@ -33,6 +36,7 @@ import { ViewerSessionView, type ViewerTabHandle } from './components/ViewerSess
 import { PopoutViewerWindow, type PopoutPayload } from './components/PopoutViewerWindow';
 import type {
   BrandingConfig,
+  ConnectionHistoryEntry,
   RemoteControlEvent,
   SavedDevice,
   ScreenInfo,
@@ -280,7 +284,19 @@ function MainDesktopApp() {
       return ['Genel'];
     }
   });
-  const [deviceTab, setDeviceTab] = useState<'favorites' | 'recent'>('recent');
+  const [deviceTab, setDeviceTab] = useState<'favorites' | 'recent' | 'history'>('recent');
+  const [connectionHistory, setConnectionHistory] = useState<ConnectionHistoryEntry[]>(() => {
+    try {
+      const raw = localStorage.getItem('aysdesk_desktop_conn_history_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
   const [proMode, setProMode] = useState<boolean>(() =>
     window.location.search.includes('pro=1'),
   );
@@ -1715,6 +1731,29 @@ function MainDesktopApp() {
           setMyId(msg.id);
           localStorage.setItem('aysdesk_desktop_id', msg.id);
           if (msg.iceServers?.length) iceRef.current = msg.iceServers;
+          try {
+            ws.send(JSON.stringify({ type: 'get-connection-history' }));
+          } catch {
+            // ignore
+          }
+        } else if (msg.type === 'connection-history') {
+          const list = Array.isArray(msg.entries) ? msg.entries : [];
+          setConnectionHistory(list);
+          try {
+            localStorage.setItem('aysdesk_desktop_conn_history_v1', JSON.stringify(list));
+          } catch {
+            // ignore
+          }
+        } else if (msg.type === 'session-history-entry') {
+          setConnectionHistory((prev) => {
+            const next = [msg.entry, ...prev.filter((x) => x.id !== msg.entry.id)].slice(0, 100);
+            try {
+              localStorage.setItem('aysdesk_desktop_conn_history_v1', JSON.stringify(next));
+            } catch {
+              // ignore
+            }
+            return next;
+          });
         } else if (msg.type === 'error') {
           const pendingUnassigned = viewerTabsRef.current.find((t) => t.status === 'pending' && !t.sessionId);
           if (pendingUnassigned) {
@@ -2676,6 +2715,23 @@ function MainDesktopApp() {
                     <Folder className="w-3 h-3" />
                     Listem ({favoriteDevices.length})
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeviceTab('history');
+                      if (wsRef.current?.readyState === WebSocket.OPEN) {
+                        wsRef.current.send(JSON.stringify({ type: 'get-connection-history' }));
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition ${
+                      deviceTab === 'history'
+                        ? 'bg-white text-[#1D1D1F] shadow-sm'
+                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                    }`}
+                  >
+                    <History className="w-3 h-3" />
+                    Geçmiş ({connectionHistory.length})
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -2790,7 +2846,97 @@ function MainDesktopApp() {
                 )}
 
                 <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-                  {activeList.length === 0 ? (
+                  {deviceTab === 'history' ? (
+                    connectionHistory.length === 0 ? (
+                      <p className="text-xs text-[#86868B] text-center py-4 my-auto">
+                        Henüz kayıtlı bağlantı geçmişi yok. Size yapılan veya sizin başlattığınız oturumlar burada listelenir.
+                      </p>
+                    ) : (
+                      <div className="flex-1 min-h-0 overflow-y-auto pr-1 grid gap-2 content-start grid-cols-1">
+                        {connectionHistory.map((h) => {
+                          const isIncoming = h.targetAysId === myId || h.callerAysId !== myId;
+                          const peerCode = isIncoming ? h.callerAysId : h.targetAysId;
+                          const actorLabel = isIncoming
+                            ? h.proUserName
+                              ? `${h.proUserName}${h.organizationName ? ` · ${h.organizationName}` : ''}`
+                              : h.callerName || formatAysId(peerCode)
+                            : h.deviceAlias || h.targetName || formatAysId(peerCode);
+                          const secs = Math.max(0, Math.round(h.durationSeconds || 0));
+                          const durText =
+                            secs < 60
+                              ? `${secs} sn`
+                              : secs < 3600
+                              ? `${Math.floor(secs / 60)} dk ${secs % 60} sn`
+                              : `${Math.floor(secs / 3600)} sa ${Math.floor((secs % 3600) / 60)} dk`;
+                          const dateText = (() => {
+                            try {
+                              return new Date(h.startedAt).toLocaleString('tr-TR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              });
+                            } catch {
+                              return h.startedAt;
+                            }
+                          })();
+                          return (
+                            <div
+                              key={h.id}
+                              className="rounded-2xl bg-[#F5F5F7] p-3 flex items-center justify-between gap-3"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                                    isIncoming ? 'bg-[#E5F1FF] text-[#0071E3]' : 'bg-[#E8F8EE] text-[#15803D]'
+                                  }`}
+                                  title={isIncoming ? 'Gelen Bağlantı' : 'Giden Bağlantı'}
+                                >
+                                  {isIncoming ? (
+                                    <ArrowDownLeft className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <ArrowUpRight className="w-3.5 h-3.5" />
+                                  )}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-xs font-semibold truncate text-[#1D1D1F]">
+                                      {actorLabel}
+                                    </span>
+                                    <span className="text-[10px] font-mono text-[#6E6E73]">
+                                      ({formatAysId(peerCode)})
+                                    </span>
+                                    {h.proUserName && (
+                                      <span className="text-[10px] rounded-full bg-[#E5F1FF] text-[#0071E3] px-1.5 py-0.5 font-medium">
+                                        Pro
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[11px] text-[#6E6E73] flex items-center gap-2 flex-wrap mt-0.5">
+                                    <span>{isIncoming ? 'Gelen' : 'Giden'}</span>
+                                    <span>·</span>
+                                    <span>{dateText}</span>
+                                    <span>·</span>
+                                    <span className="font-medium text-[#1D1D1F]">{durText}</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 text-[11px] rounded-full px-2.5 py-1 font-medium ${
+                                  h.authMethod === 'password'
+                                    ? 'bg-[#EEF2FF] text-[#3730A3]'
+                                    : 'bg-white text-[#1D1D1F] border border-[#E5E7EB]'
+                                }`}
+                              >
+                                {h.authMethod === 'password' ? 'Şifre ile' : 'İzin ile'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )
+                  ) : activeList.length === 0 ? (
                     <p className="text-xs text-[#86868B] text-center py-4 my-auto">
                       {deviceTab === 'favorites'
                         ? selectedFolder === 'ALL'

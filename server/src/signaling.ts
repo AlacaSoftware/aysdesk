@@ -2,9 +2,19 @@ import crypto from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { Server as HttpServer } from 'node:http';
-import type { AuditLogEntry, PeerInfo, SignalMessage } from '@aysdesk/shared';
+import type {
+  AuditLogEntry,
+  ConnectionAuthMethod,
+  PeerInfo,
+  SignalMessage,
+} from '@aysdesk/shared';
 import type { ServerIdentity } from './keys.js';
-import { getActiveProUserFromToken } from './proStore.js';
+import {
+  getActiveProUserFromToken,
+  listDeviceConnectionHistory,
+  recordConnectionLog,
+  sanitizeConnectionEntryForPeer,
+} from './proStore.js';
 import { isIpAllowed, isPrivateLanIp, normalizeIp, type SecuritySettings } from './security.js';
 
 const MIN_DESKTOP_VERSION = '2.0.0';
@@ -39,11 +49,20 @@ export interface ActiveSession {
   sessionId: string;
   callerId: string;
   calleeId: string;
+  callerName?: string;
+  calleeName?: string;
   startedAt: string;
+  acceptedAt?: string;
   accepted: boolean;
   adminProOrgId?: string;
+  proOrgId?: string;
+  proOrgName?: string;
+  proUserId?: string;
+  proUserName?: string;
+  proUserEmail?: string;
   permissions?: SignalMessage extends infer _ ? import('@aysdesk/shared').SessionPermissions : never;
   authenticatedByPassword?: boolean;
+  passwordVerified?: boolean;
   handoffToken?: string;
   handoffPreparedAt?: number;
 }
@@ -66,6 +85,7 @@ export class AysSignalingServer {
     private getSecurity: () => SecuritySettings,
     private onPeerStatusChange?: (aysDeskId: string, online: boolean) => void,
     private onSyncHostPassword?: (orgId: string, aysDeskId: string, password: string, machineAlias?: string) => void,
+    private onConnectionLogged?: (orgId: string) => void,
   ) {
     this.wss = new WebSocketServer({ server: httpServer, path: '/ws', maxPayload: 4 * 1024 * 1024 });
     this.wss.on('connection', (ws, req) => this.handleConnection(ws, req));
@@ -165,10 +185,66 @@ export class AysSignalingServer {
     }
   }
 
-  public terminateSession(sessionId: string, reason = 'Oturum sonlandırıldı.'): void {
+  private finalizeSession(sessionId: string, endReason?: string): ActiveSession | null {
     const session = this.sessions.get(sessionId);
-    if (!session) return;
+    if (!session) return null;
     this.sessions.delete(sessionId);
+    this.passwordFailCounts.delete(sessionId);
+
+    if (!session.accepted) return session;
+
+    const endedAt = new Date().toISOString();
+    const startIso = session.acceptedAt || session.startedAt;
+    const startMs = Date.parse(startIso);
+    const endMs = Date.parse(endedAt);
+    const durationSeconds =
+      Number.isFinite(startMs) && Number.isFinite(endMs)
+        ? Math.max(0, Math.round((endMs - startMs) / 1000))
+        : 0;
+    const authMethod: ConnectionAuthMethod = session.authenticatedByPassword
+      ? 'password'
+      : 'approval';
+
+    const recorded = recordConnectionLog({
+      sessionId: session.sessionId,
+      organizationId: session.proOrgId,
+      organizationName: session.proOrgName,
+      proUserId: session.proUserId,
+      proUserName: session.proUserName,
+      proUserEmail: session.proUserEmail,
+      callerAysId: session.callerId,
+      callerName: session.callerName || `Cihaz-${session.callerId.slice(-4)}`,
+      targetAysId: session.calleeId,
+      targetName: session.calleeName || `Cihaz-${session.calleeId.slice(-4)}`,
+      authMethod,
+      startedAt: startIso,
+      endedAt,
+      durationSeconds,
+      endReason,
+    });
+
+    const peerSafeEntry = sanitizeConnectionEntryForPeer(recorded);
+    for (const pid of [session.callerId, session.calleeId]) {
+      const peer = this.peers.get(pid);
+      if (peer) {
+        this.send(peer.socket, {
+          type: 'session-history-entry',
+          entry: peerSafeEntry,
+        });
+      }
+    }
+
+    if (session.proOrgId) {
+      this.broadcastProWorkspaceChanged(session.proOrgId, 'connection-log');
+      this.onConnectionLogged?.(session.proOrgId);
+    }
+
+    return session;
+  }
+
+  public terminateSession(sessionId: string, reason = 'Oturum sonlandırıldı.'): void {
+    const session = this.finalizeSession(sessionId, reason);
+    if (!session) return;
     for (const id of [session.callerId, session.calleeId]) {
       const peer = this.peers.get(id);
       if (peer) {
@@ -265,20 +341,26 @@ export class AysSignalingServer {
         this.socketToId.delete(ws);
         if (this.peers.get(id)?.socket === ws) {
           this.peers.delete(id);
-          // İlgili aktif oturumları temizle
+          // İlgili aktif oturumları temizle (pencere aktarımındaki taze handoff hariç)
           for (const [sid, session] of this.sessions.entries()) {
             if (session.callerId === id || session.calleeId === id) {
+              const activeHandoff =
+                session.callerId === id &&
+                Boolean(session.handoffToken) &&
+                Boolean(session.handoffPreparedAt && Date.now() - session.handoffPreparedAt < 30_000);
+              if (activeHandoff) continue;
               const otherId = session.callerId === id ? session.calleeId : session.callerId;
+              const reason = 'Karşı taraf bağlantıyı kapattı.';
+              this.finalizeSession(sid, reason);
               const other = this.peers.get(otherId);
               if (other) {
                 this.send(other.socket, {
                   type: 'session-end',
                   sessionId: sid,
                   targetId: otherId,
-                  reason: 'Karşı taraf bağlantıyı kapattı.',
+                  reason,
                 });
               }
-              this.sessions.delete(sid);
             }
           }
           this.addAuditLog({
@@ -364,6 +446,11 @@ export class AysSignalingServer {
         iceServers,
       });
 
+      this.send(ws, {
+        type: 'connection-history',
+        entries: listDeviceConnectionHistory(id, 100),
+      });
+
       this.addAuditLog({
         event: 'PEER_REGISTER',
         sourceId: id,
@@ -391,6 +478,14 @@ export class AysSignalingServer {
         type: 'error',
         code: 'UNREGISTERED',
         message: 'Önce cihaz kaydı yapılmalıdır.',
+      });
+      return;
+    }
+
+    if (msg.type === 'get-connection-history') {
+      this.send(ws, {
+        type: 'connection-history',
+        entries: listDeviceConnectionHistory(senderId, 100),
       });
       return;
     }
@@ -450,20 +545,43 @@ export class AysSignalingServer {
       );
 
       let adminProOrgId: string | undefined;
+      let proOrgId: string | undefined;
+      let proOrgName: string | undefined;
+      let proUserId: string | undefined;
+      let proUserName: string | undefined;
+      let proUserEmail: string | undefined;
       if (msg.proToken) {
         const resolved = getActiveProUserFromToken(msg.proToken);
-        if (resolved && (resolved.user.role === 'owner' || resolved.user.role === 'admin')) {
-          adminProOrgId = resolved.organization.id;
+        if (resolved) {
+          proOrgId = resolved.organization.id;
+          proOrgName = resolved.organization.name;
+          proUserId = resolved.user.id;
+          proUserName = resolved.user.fullName;
+          proUserEmail = resolved.user.email;
+          if (resolved.user.role === 'owner' || resolved.user.role === 'admin') {
+            adminProOrgId = resolved.organization.id;
+          }
         }
       }
+
+      const senderPeer = this.peers.get(senderId);
+      const resolvedCallerName =
+        proUserName || msg.requesterName || senderPeer?.info.displayName || `Kullanıcı ${senderId.slice(-4)}`;
 
       this.sessions.set(sessionId, {
         sessionId,
         callerId: senderId,
         calleeId: targetId,
+        callerName: resolvedCallerName,
+        calleeName: target.info.displayName,
         startedAt: new Date().toISOString(),
         accepted: false,
         adminProOrgId,
+        proOrgId,
+        proOrgName,
+        proUserId,
+        proUserName,
+        proUserEmail,
       });
 
       this.addAuditLog({
@@ -471,7 +589,7 @@ export class AysSignalingServer {
         sourceId: senderId,
         targetId,
         ip,
-        detail: `${msg.requesterName || senderId} → ${targetId} bağlantı isteği gönderdi.`,
+        detail: `${resolvedCallerName} → ${targetId} bağlantı isteği gönderdi.`,
       });
 
       // İstek atan tarafa bekleme/oturum bilgisini (karşı tarafta şifre aktif mi?) hemen gönder
@@ -485,12 +603,11 @@ export class AysSignalingServer {
         passwordValid,
       });
 
-      const senderPeer = this.peers.get(senderId);
       this.send(target.socket, {
         type: 'incoming-request',
         sessionId,
         fromId: senderId,
-        requesterName: msg.requesterName || senderPeer?.info.displayName || `Kullanıcı ${senderId.slice(-4)}`,
+        requesterName: resolvedCallerName,
         requesterAvatar: msg.requesterAvatar || senderPeer?.avatarDataUrl,
         requesterIp: ip,
         passwordValid,
@@ -549,6 +666,7 @@ export class AysSignalingServer {
         return;
       }
       this.passwordFailCounts.delete(msg.sessionId);
+      session.passwordVerified = true;
       this.send(ws, { type: 'password-result', sessionId: msg.sessionId, valid: true });
       this.send(target.socket, {
         type: 'password-result',
@@ -586,8 +704,9 @@ export class AysSignalingServer {
 
       if (msg.accepted) {
         session.accepted = true;
+        session.acceptedAt = new Date().toISOString();
         session.permissions = msg.permissions;
-        session.authenticatedByPassword = Boolean(msg.authenticatedByPassword);
+        session.authenticatedByPassword = Boolean(msg.authenticatedByPassword || session.passwordVerified);
         this.addAuditLog({
           event: 'SESSION_ACCEPTED',
           sourceId: senderId,
@@ -643,7 +762,7 @@ export class AysSignalingServer {
 
       const target = this.peers.get(session.calleeId);
       if (!target || target.socket.readyState !== WebSocket.OPEN) {
-        this.sessions.delete(session.sessionId);
+        this.finalizeSession(session.sessionId, 'Karşı cihaz çevrimdışı oldu.');
         this.send(ws, {
           type: 'session-end',
           sessionId: session.sessionId,
@@ -740,8 +859,7 @@ export class AysSignalingServer {
       if (!session) return;
       if (session.callerId !== senderId && session.calleeId !== senderId) return;
       const resolvedTargetId = session.callerId === senderId ? session.calleeId : session.callerId;
-      this.sessions.delete(msg.sessionId);
-      this.passwordFailCounts.delete(msg.sessionId);
+      this.finalizeSession(msg.sessionId, msg.reason || 'Oturum sonlandırıldı.');
       const target = this.peers.get(resolvedTargetId);
       if (target) {
         this.send(target.socket, { ...msg, targetId: senderId });

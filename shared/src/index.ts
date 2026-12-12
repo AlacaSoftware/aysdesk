@@ -75,6 +75,30 @@ export interface PeerInfo {
   hasUnattendedPassword: boolean;
 }
 
+export type ConnectionAuthMethod = 'password' | 'approval';
+
+export interface ConnectionHistoryEntry {
+  id: string;
+  sessionId: string;
+  organizationId?: string;
+  organizationName?: string;
+  proUserId?: string;
+  proUserName?: string;
+  proUserEmail?: string;
+  callerAysId: string;
+  callerName: string;
+  targetAysId: string;
+  targetName?: string;
+  deviceId?: string;
+  deviceAlias?: string;
+  customerFolderName?: string;
+  authMethod: ConnectionAuthMethod;
+  startedAt: string;
+  endedAt: string;
+  durationSeconds: number;
+  endReason?: string;
+}
+
 export interface AuditLogEntry {
   id: string;
   timestamp: string;
@@ -234,6 +258,9 @@ export type SignalMessage =
   | { type: 'pro-unsubscribe' }
   | { type: 'pro-peer-status'; aysDeskId: string; online: boolean }
   | { type: 'pro-workspace-changed'; reason: string }
+  | { type: 'get-connection-history' }
+  | { type: 'connection-history'; entries: ConnectionHistoryEntry[] }
+  | { type: 'session-history-entry'; entry: ConnectionHistoryEntry }
   | { type: 'sync-host-password'; sessionId: string; password: string; machineAlias?: string }
   | { type: 'update-available'; version: string; downloadUrl: string }
   | { type: 'ping' }
