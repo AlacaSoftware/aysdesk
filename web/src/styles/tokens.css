@@ -3,11 +3,11 @@
 :root {
   /* Renkler (Açık Tema - Varsayılan) */
   --bg: #ffffff;
-  --bg-alt: #f5f6f7;
-  --bg-tint: #fef2f2;
-  --bg-band-dark: #18181b;
-  --bg-dark: #18181b;
-  --bg-dark-border: #27272a;
+  --bg-alt: #f5f5f6;
+  --bg-tint: #f7f7f8;
+  --bg-band-dark: #16171a;
+  --bg-dark: #16171a;
+  --bg-dark-border: #27282e;
   --bg-dark-text: #e4e4e7;
   --bg-dark-muted: #a1a1aa;
 
@@ -15,10 +15,10 @@
   --text-muted: #5f6368;
   --border: #e5e7eb;
 
-  /* Tek Marka Vurgu Rengi */
-  --accent: #dc2626;
-  --accent-hover: #b91c1c;
-  --brand-dark: #991b1b;
+  /* Tek Marka Vurgu Rengi (AnyDesk tarzı dengeli kızıl) */
+  --accent: #e03e36;
+  --accent-hover: #c53028;
+  --brand-dark: #c53028;
   --accent-contrast: #ffffff;
 
   /* Durum Renkleri (Sınırlı Kullanım) */
@@ -109,25 +109,25 @@
   }
 }
 
-/* Koyu Tema (Aynı düz kurumsal dil, glow yok, aynı --accent) */
+/* Koyu Tema (AnyDesk tarzı mat siyah/antrasit, bordo yok, dengeli kırmızı vurgu) */
 html[data-ds-theme='dark'],
 .ds-root[data-ds-theme='dark'] {
-  --bg: #111315;
-  --bg-alt: #1a1c1f;
-  --bg-tint: #2a1416;
-  --bg-band-dark: #09090b;
-  --bg-dark: #09090b;
-  --bg-dark-border: #27272a;
+  --bg: #111214;
+  --bg-alt: #17181c;
+  --bg-tint: #17181c;
+  --bg-band-dark: #0c0d0f;
+  --bg-dark: #0c0d0f;
+  --bg-dark-border: #26272e;
   --bg-dark-text: #e4e4e7;
   --bg-dark-muted: #a1a1aa;
 
   --text: #f3f4f6;
   --text-muted: #a1a7b3;
-  --border: #2b2f36;
+  --border: #26272e;
 
-  --accent: #dc2626;
-  --accent-hover: #b91c1c;
-  --brand-dark: #991b1b;
+  --accent: #e03e36;
+  --accent-hover: #c53028;
+  --brand-dark: #1b1c22;
   --accent-contrast: #ffffff;
 
   --success: #22c55e;
@@ -138,6 +138,8 @@ html,
 body {
   background-color: var(--bg);
   color: var(--text);
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 @media (prefers-reduced-motion: reduce) {
