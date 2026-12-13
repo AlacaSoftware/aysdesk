@@ -27,8 +27,8 @@ const COLOR_TOKENS = [
   { name: '--text', hex: '#1A1A1A', role: 'Birincil metin' },
   { name: '--text-muted', hex: '#5F6368', role: 'İkincil ve yardımcı metin' },
   { name: '--border', hex: '#E5E7EB', role: '1px ayırıcı çizgiler' },
-  { name: '--accent', hex: '#2563EB', role: 'Tek marka vurgu rengi' },
-  { name: '--accent-hover', hex: '#1D4FD8', role: 'Vurgu hover durumu' },
+  { name: '--accent', hex: '#DC2626', role: 'Tek marka vurgu rengi' },
+  { name: '--accent-hover', hex: '#B91C1C', role: 'Vurgu hover durumu' },
   { name: '--success', hex: '#15803D', role: 'Onay ikonu ve çevrimiçi noktası' },
   { name: '--danger', hex: '#B91C1C', role: 'Hata ve çıkış durumu' },
 ];

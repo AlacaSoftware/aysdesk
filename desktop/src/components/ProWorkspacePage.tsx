@@ -14,6 +14,7 @@ import {
   KeyRound,
   Link2,
   LogOut,
+  Menu,
   Monitor,
   PanelLeftClose,
   PanelLeftOpen,
@@ -159,7 +160,9 @@ function formatCode(id: string): string {
 interface ProWorkspacePageProps {
   apiBaseUrl?: string;
   latestVersion?: string;
+  hasTemplateExe?: boolean;
   isDesktopPro?: boolean;
+  onGoHome?: () => void;
   onConnect: (aysDeskId: string, password?: string, label?: string) => void;
 }
 
@@ -168,7 +171,9 @@ type ProSection = 'devices' | 'links' | 'logs' | 'team' | 'integration';
 export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   apiBaseUrl = '',
   latestVersion,
+  hasTemplateExe,
   isDesktopPro = false,
+  onGoHome,
   onConnect,
 }) => {
   const api = apiBaseUrl
@@ -183,6 +188,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
   const [section, setSection] = useState<ProSection>('devices');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const [folders, setFolders] = useState<ProFolderItem[]>([]);
   const [recentLinks, setRecentLinks] = useState<ProEnrollLinkItem[]>([]);
@@ -809,89 +815,98 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   );
 
   // =========================================================================
-  // GİRİŞ EKRANI (Giriş yapılmadan kullanılamaz — sade, açıklama metinsiz)
+  // GİRİŞ EKRANI (Düz kurumsal form, tek vurgu --accent)
   // =========================================================================
   if (!session) {
     return (
-      <div className="max-w-md mx-auto py-10 px-4 space-y-5">
-        <form
-          onSubmit={handleLogin}
-          className="rounded-2xl bg-white dark:bg-[#14141A] border border-black/10 dark:border-white/10 p-6 shadow-xl space-y-4"
-        >
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-[#5856D6]/15 text-[#5856D6] flex items-center justify-center shrink-0">
-              <KeyRound className="w-5 h-5" />
-            </div>
+      <div style={{ width: '100%', maxWidth: '420px', margin: '0 auto', padding: 'var(--space-48) var(--container-pad)' }}>
+        <form onSubmit={handleLogin} className="ds-card" style={{ gap: 'var(--space-16)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <KeyRound size={20} strokeWidth={1.75} style={{ color: 'var(--accent)', flexShrink: 0 }} aria-hidden="true" />
             <div>
-              <h1 className="text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                AysDesk Professional
-              </h1>
-              <p className="text-xs text-[#6E6E73] dark:text-[#8E8E93]">
-                Hesap girişi
-              </p>
+              <h1 className="ds-h3">AysDesk Professional</h1>
+              <p className="ds-muted">Destek ekibi hesap girişi</p>
             </div>
           </div>
 
+          <hr className="ds-divider" style={{ margin: 'var(--space-4) 0' }} />
+
           {loginError && (
-            <div className="rounded-xl bg-red-500/10 border border-red-500/25 text-red-600 dark:text-red-400 px-3 py-2 text-xs">
+            <p role="alert" className="ds-field-error">
               {loginError}
-            </div>
+            </p>
           )}
 
-          <div>
-            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-              E-posta
-            </label>
+          <div className="ds-field">
+            <label htmlFor="pro-email" className="ds-label">E-posta</label>
             <input
+              id="pro-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="kullanici@firma.com"
-              className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] px-3 py-2.5 text-sm text-[#1D1D1F] dark:text-[#F5F5F7]"
+              placeholder="kullanici@ornekfirma.com"
+              className="ds-input"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-              Şifre
-            </label>
+          <div className="ds-field">
+            <label htmlFor="pro-pass" className="ds-label">Şifre</label>
             <input
+              id="pro-pass"
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] px-3 py-2.5 text-sm text-[#1D1D1F] dark:text-[#F5F5F7]"
+              className="ds-input"
             />
           </div>
 
           <button
             type="submit"
             disabled={loginLoading}
-            className="w-full rounded-xl bg-[#5856D6] hover:bg-[#4947C6] text-white py-2.5 text-sm font-semibold transition disabled:opacity-60"
+            className="ds-btn ds-btn-primary"
+            style={{ width: '100%' }}
           >
-            {loginLoading ? 'Giriş yapılıyor...' : 'Oturum Aç'}
+            {loginLoading ? 'Giriş yapılıyor...' : 'Oturum aç'}
           </button>
-        </form>
 
-        {!isDesktopPro && (
-          <div className="text-center">
-            <a
-              href={`${api}/api/download/pro`}
-              className="inline-flex items-center gap-2 rounded-xl bg-black/[0.06] hover:bg-black/10 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#1D1D1F] dark:text-white px-4 py-2 text-xs font-semibold transition"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>AysDesk Professional İndir</span>
-            </a>
-          </div>
-        )}
+          {!isDesktopPro && (
+            <div style={{ paddingTop: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (onGoHome) {
+                    e.preventDefault();
+                    onGoHome();
+                  }
+                }}
+                className="ds-link ds-link-compact"
+              >
+                <span>Siteye dön</span>
+              </a>
+              {hasTemplateExe === false ? (
+                <span className="ds-badge">Sürüm hazırlanıyor</span>
+              ) : (
+                <a
+                  href={`${api}/api/download/pro`}
+                  download="AysDeskPro.exe"
+                  className="ds-link ds-link-compact"
+                >
+                  <Download size={15} aria-hidden="true" />
+                  <span>İndir</span>
+                </a>
+              )}
+            </div>
+          )}
+        </form>
       </div>
     );
   }
 
   // =========================================================================
-  // DESTEK KONSOLU (Sol Açılır-Kapanır Navbar + Kompakt Profesyonel Alan)
+  // DESTEK KONSOLU (240px Sabit Sol Sidebar + Mobil Çekmece, Düz Token Stilleri)
   // =========================================================================
   const navItems: Array<{
     key: ProSection;
@@ -900,236 +915,521 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     icon: React.ReactNode;
     visible: boolean;
   }> = [
-    { key: 'devices', label: 'Müşteriler & Cihazlar', count: folders.length, icon: <Monitor className="w-4 h-4 shrink-0" />, visible: true },
-    { key: 'links', label: 'İndirme Linkleri', count: recentLinks.length, icon: <Link2 className="w-4 h-4 shrink-0" />, visible: true },
-    { key: 'logs', label: 'Bağlantı Geçmişi', count: connectionLogs.length, icon: <Clock className="w-4 h-4 shrink-0" />, visible: Boolean(isAdmin) },
+    { key: 'devices', label: 'Müşteriler & Cihazlar', count: folders.length, icon: <Monitor size={16} className="shrink-0" />, visible: true },
+    { key: 'links', label: 'İndirme Linkleri', count: recentLinks.length, icon: <Link2 size={16} className="shrink-0" />, visible: true },
+    { key: 'logs', label: 'Bağlantı Geçmişi', count: connectionLogs.length, icon: <Clock size={16} className="shrink-0" />, visible: Boolean(isAdmin) },
   ];
 
-  return (
-    <div className={`flex gap-3 items-stretch w-full ${isDesktopPro ? 'flex-1 min-h-0 h-full' : 'min-h-[600px]'}`}>
-      {toast && (
-        <div className="fixed bottom-4 right-4 z-50 rounded-xl bg-[#1D1D1F] dark:bg-white text-white dark:text-[#1D1D1F] px-4 py-2.5 text-xs font-semibold shadow-xl">
-          {toast}
-        </div>
-      )}
-
-      {/* Sol Açılır-Kapanır Profesyonel Navbar (Açık & Koyu Tema Uyumlu) */}
-      <aside
-        className={`shrink-0 rounded-2xl bg-white dark:bg-[#141524] text-[#1D1D1F] dark:text-white border border-black/10 dark:border-white/10 shadow-sm dark:shadow-lg flex flex-col justify-between transition-all duration-200 ${
-          sidebarCollapsed ? 'w-14 p-2' : 'w-56 p-3'
-        }`}
-      >
-        <div className="space-y-3">
-          <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'} gap-2 pb-2 border-b border-black/10 dark:border-white/10`}>
-            {!sidebarCollapsed && (
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="h-7 w-7 rounded-lg bg-black/[0.05] dark:bg-white/10 flex items-center justify-center p-1.5 shrink-0">
-                  <img
-                    src={isDesktopPro ? './alaca-logo.svg' : '/alaca-logo.svg'}
-                    alt="Alaca"
-                    className="h-full w-full object-contain dark:brightness-0 dark:invert"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold leading-tight truncate">AysDesk Pro</div>
-                  <div className="text-[10px] text-[#6E6E73] dark:text-white/60 truncate">{session.organization.name}</div>
+  const renderSidebarContent = (isMobileDrawer = false) => (
+    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', gap: '16px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: !isMobileDrawer && sidebarCollapsed ? 'center' : 'space-between',
+            gap: '6px',
+            paddingBottom: '12px',
+            borderBottom: '1px solid var(--border)',
+          }}
+        >
+          {(isMobileDrawer || !sidebarCollapsed) && (
+            isDesktopPro ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <img
+                  src="./icon-pro.png"
+                  alt="AysDesk Professional"
+                  width={24}
+                  height={24}
+                  style={{ objectFit: 'contain', borderRadius: '5px', flexShrink: 0 }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+                    AysDesk Professional
+                  </div>
+                  <div style={{ fontSize: '14px', color: 'var(--text-muted)' }} className="truncate">
+                    {session.organization.name}
+                  </div>
                 </div>
               </div>
-            )}
+            ) : (
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (onGoHome) {
+                    e.preventDefault();
+                    onGoHome();
+                  }
+                }}
+                aria-label="AysDesk Ana Sayfaya Dön"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, textDecoration: 'none', color: 'inherit' }}
+              >
+                <img
+                  src="/pro-icon.png"
+                  alt="AysDesk Professional"
+                  width={24}
+                  height={24}
+                  style={{ objectFit: 'contain', borderRadius: '5px', flexShrink: 0 }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+                    AysDesk Professional
+                  </div>
+                  <div style={{ fontSize: '14px', color: 'var(--text-muted)' }} className="truncate">
+                    {session.organization.name}
+                  </div>
+                </div>
+              </a>
+            )
+          )}
+          {isMobileDrawer ? (
+            <button
+              type="button"
+              aria-label="Menüyü kapat"
+              onClick={() => setMobileSidebarOpen(false)}
+              className="ds-icon-btn shrink-0"
+              style={{ width: '40px', height: '40px' }}
+            >
+              <X size={18} className="shrink-0" />
+            </button>
+          ) : (
             <button
               type="button"
               onClick={() => setSidebarCollapsed((v) => !v)}
-              title={sidebarCollapsed ? 'Menüyü Genişlet' : 'Menüyü Daralt'}
-              className="p-1.5 rounded-lg hover:bg-black/[0.06] dark:hover:bg-white/10 text-[#6E6E73] dark:text-white/75 hover:text-[#1D1D1F] dark:hover:text-white transition"
+              aria-label={sidebarCollapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}
+              title={sidebarCollapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}
+              className="ds-icon-btn shrink-0"
+              style={{ width: '30px', height: '30px', border: 0 }}
             >
-              {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+              {sidebarCollapsed ? <PanelLeftOpen size={16} className="shrink-0" /> : <PanelLeftClose size={16} className="shrink-0" />}
             </button>
-          </div>
-
-          <nav className="space-y-1">
-            {navItems
-              .filter((i) => i.visible)
-              .map((item) => {
-                const active = section === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    title={item.label}
-                    onClick={() => setSection(item.key)}
-                    className={`w-full flex items-center ${
-                      sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5'
-                    } py-2 rounded-xl text-xs font-medium transition ${
-                      active
-                        ? 'bg-[#5856D6] text-white shadow-sm'
-                        : 'text-[#48484A] dark:text-white/75 hover:bg-black/[0.05] dark:hover:bg-white/10 hover:text-[#1D1D1F] dark:hover:text-white'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      {item.icon}
-                      {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                    </span>
-                    {!sidebarCollapsed && typeof item.count === 'number' && (
-                      <span
-                        className={`text-[10px] rounded-full px-1.5 py-0.5 tabular-nums ${
-                          active ? 'bg-white/20 text-white' : 'bg-black/[0.06] dark:bg-white/15'
-                        }`}
-                      >
-                        {item.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-          </nav>
+          )}
         </div>
 
-        <div className="space-y-2 pt-3 border-t border-black/10 dark:border-white/10">
-          {/* Gizli Yönetim Menüsü — Yalnızca Yönetici (owner/admin) görebilir */}
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }} aria-label="Konsol menüsü">
+          {navItems
+            .filter((i) => i.visible)
+            .map((item) => {
+              const active = section === item.key;
+              const collapsed = !isMobileDrawer && sidebarCollapsed;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-label={item.label}
+                  title={collapsed ? item.label : undefined}
+                  onClick={() => {
+                    setSection(item.key);
+                    setMobileSidebarOpen(false);
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: collapsed ? 'center' : 'space-between',
+                    minHeight: '40px',
+                    padding: collapsed ? '0' : '0 8px',
+                    gap: '6px',
+                    borderRadius: 'var(--radius)',
+                    border: 0,
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontWeight: active ? 600 : 500,
+                    backgroundColor: active ? '#FEF2F2' : 'transparent',
+                    color: active ? 'var(--accent)' : 'var(--text)',
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                    {item.icon}
+                    {!collapsed && <span style={{ whiteSpace: 'nowrap' }}>{item.label}</span>}
+                  </span>
+                  {!collapsed && typeof item.count === 'number' && (
+                    <span
+                      className="ds-badge shrink-0"
+                      style={{ fontVariantNumeric: 'tabular-nums', padding: '2px 6px' }}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
           {isAdmin && (
-            <div className="space-y-1">
+            <div style={{ marginTop: '4px' }}>
               <button
                 type="button"
-                title="Yönetim (Sadece Admin)"
+                aria-label="Yönetim"
+                title={!isMobileDrawer && sidebarCollapsed ? 'Yönetim' : undefined}
                 onClick={() => {
-                  if (sidebarCollapsed) setSidebarCollapsed(false);
+                  if (!isMobileDrawer && sidebarCollapsed) setSidebarCollapsed(false);
                   setAdminMenuOpen((v) => !v);
                 }}
-                className={`w-full flex items-center ${
-                  sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2'
-                } py-1.5 rounded-lg text-[11px] font-medium transition ${
-                  section === 'team' || section === 'integration'
-                    ? 'bg-[#5856D6]/15 text-[#5856D6] dark:text-[#A5A4FF]'
-                    : 'text-[#6E6E73] dark:text-white/60 hover:bg-black/[0.05] dark:hover:bg-white/10 hover:text-[#1D1D1F] dark:hover:text-white'
-                }`}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: !isMobileDrawer && sidebarCollapsed ? 'center' : 'space-between',
+                  minHeight: '40px',
+                  padding: !isMobileDrawer && sidebarCollapsed ? '0' : '0 8px',
+                  borderRadius: 'var(--radius)',
+                  border: 0,
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: section === 'team' || section === 'integration' ? 600 : 500,
+                  backgroundColor:
+                    section === 'team' || section === 'integration' ? '#FEF2F2' : 'transparent',
+                  color:
+                    section === 'team' || section === 'integration' ? 'var(--accent)' : 'var(--text)',
+                }}
               >
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  {!sidebarCollapsed && <span className="truncate">Yönetim</span>}
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                  <ShieldCheck size={16} className="shrink-0" />
+                  {(isMobileDrawer || !sidebarCollapsed) && <span>Yönetim</span>}
                 </span>
-                {!sidebarCollapsed &&
-                  (adminMenuOpen ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />)}
+                {(isMobileDrawer || !sidebarCollapsed) &&
+                  (adminMenuOpen ? <ChevronDown size={15} className="shrink-0" /> : <ChevronRight size={15} className="shrink-0" />)}
               </button>
 
-              {adminMenuOpen && !sidebarCollapsed && (
-                <div className="pl-2 space-y-1 border-l-2 border-[#5856D6]/25 ml-2">
+              {adminMenuOpen && (isMobileDrawer || !sidebarCollapsed) && (
+                <div
+                  style={{
+                    marginLeft: '12px',
+                    paddingLeft: '8px',
+                    borderLeft: '1px solid var(--border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                    marginTop: '4px',
+                  }}
+                >
                   <button
                     type="button"
-                    onClick={() => setSection('team')}
-                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-[11px] font-medium transition ${
-                      section === 'team'
-                        ? 'bg-[#5856D6] text-white'
-                        : 'text-[#48484A] dark:text-white/75 hover:bg-black/[0.05] dark:hover:bg-white/10'
-                    }`}
+                    onClick={() => {
+                      setSection('team');
+                      setMobileSidebarOpen(false);
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      minHeight: '36px',
+                      padding: '0 8px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: 0,
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      fontWeight: section === 'team' ? 600 : 500,
+                      backgroundColor: section === 'team' ? '#FEF2F2' : 'transparent',
+                      color: section === 'team' ? 'var(--accent)' : 'var(--text)',
+                    }}
                   >
-                    <span className="flex items-center gap-1.5 truncate">
-                      <Users className="w-3.5 h-3.5 shrink-0" />
-                      <span>Ekip & Hesaplar</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Users size={15} />
+                      <span>Ekip &amp; Hesaplar</span>
                     </span>
-                    <span className="text-[10px] opacity-75 tabular-nums">{users.length}</span>
+                    <span className="ds-muted">{users.length}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSection('integration')}
-                    className={`w-full flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-medium transition ${
-                      section === 'integration'
-                        ? 'bg-[#5856D6] text-white'
-                        : 'text-[#48484A] dark:text-white/75 hover:bg-black/[0.05] dark:hover:bg-white/10'
-                    }`}
+                    onClick={() => {
+                      setSection('integration');
+                      setMobileSidebarOpen(false);
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      minHeight: '36px',
+                      padding: '0 8px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: 0,
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      fontWeight: section === 'integration' ? 600 : 500,
+                      backgroundColor: section === 'integration' ? '#FEF2F2' : 'transparent',
+                      color: section === 'integration' ? 'var(--accent)' : 'var(--text)',
+                    }}
                   >
-                    <Webhook className="w-3.5 h-3.5 shrink-0" />
-                    <span>API & Webhook</span>
+                    <Webhook size={15} />
+                    <span>API &amp; Webhook</span>
                   </button>
                 </div>
               )}
             </div>
           )}
+        </nav>
+      </div>
 
-          {!sidebarCollapsed && (
-            <div className="px-1.5 space-y-0.5">
-              <div className="text-xs font-semibold truncate">{session.user.fullName}</div>
-              <div className="text-[10px] text-[#6E6E73] dark:text-white/60 truncate">{session.user.email}</div>
-              <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                {totalOnline} çevrimiçi / {totalDevices} cihaz
-              </div>
+      <div
+        style={{
+          paddingTop: '12px',
+          borderTop: '1px solid var(--border)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        {(isMobileDrawer || !sidebarCollapsed) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }} className="truncate">
+              {session.user.fullName}
             </div>
-          )}
+            <div style={{ fontSize: '14px', color: 'var(--text-muted)' }} className="truncate">
+              {session.user.email}
+            </div>
+            <div style={{ fontSize: '14px', color: 'var(--success)', fontWeight: 500 }}>
+              {totalOnline} çevrimiçi / {totalDevices} cihaz
+            </div>
+          </div>
+        )}
 
-          <div className={`flex ${sidebarCollapsed ? 'flex-col items-center' : 'flex-wrap'} gap-1.5`}>
+        {!isMobileDrawer && sidebarCollapsed ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <button
               type="button"
               onClick={() => loadWorkspace(session)}
               disabled={loadingWs}
+              aria-label="Yenile"
               title="Yenile"
-              className="inline-flex items-center justify-center gap-1 rounded-lg bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/10 dark:hover:bg-white/20 px-2.5 py-1.5 text-[11px] font-medium transition flex-1"
+              className="ds-btn ds-btn-secondary"
+              style={{ width: '100%', height: '38px', minWidth: 0, padding: 0, flex: '0 0 auto' }}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingWs ? 'animate-spin' : ''}`} />
-              {!sidebarCollapsed && <span>Yenile</span>}
+              <RefreshCw size={15} className={`shrink-0 ${loadingWs ? 'animate-spin' : ''}`} />
             </button>
-            {!isDesktopPro && !sidebarCollapsed && (
+
+            {!isDesktopPro && hasTemplateExe !== false && (
               <a
                 href={`${api}/api/download/pro`}
-                className="inline-flex items-center justify-center gap-1 rounded-lg bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/10 dark:hover:bg-white/20 px-2.5 py-1.5 text-[11px] font-medium transition"
+                download="AysDeskPro.exe"
+                aria-label="AysDesk Professional EXE İndir"
                 title="AysDesk Professional EXE İndir"
+                className="ds-btn ds-btn-secondary"
+                style={{ width: '100%', height: '38px', minWidth: 0, padding: 0, flex: '0 0 auto' }}
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>EXE</span>
+                <Download size={15} className="shrink-0" />
               </a>
             )}
+
             <button
               type="button"
               onClick={handleLogout}
+              aria-label="Çıkış"
               title="Çıkış"
-              className="inline-flex items-center justify-center gap-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:bg-red-500/20 dark:hover:bg-red-500/30 dark:text-red-200 px-2.5 py-1.5 text-[11px] font-medium transition"
+              className="ds-btn ds-btn-secondary"
+              style={{
+                width: '100%',
+                height: '38px',
+                minWidth: 0,
+                padding: 0,
+                flex: '0 0 auto',
+                borderColor: 'var(--danger)',
+                color: 'var(--danger)',
+              }}
             >
-              <LogOut className="w-3.5 h-3.5" />
-              {!sidebarCollapsed && <span>Çıkış</span>}
+              <LogOut size={15} className="shrink-0" />
             </button>
           </div>
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: !isDesktopPro && hasTemplateExe !== false ? '1fr 1fr' : '1fr',
+              gap: '6px',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => loadWorkspace(session)}
+              disabled={loadingWs}
+              aria-label="Yenile"
+              className="ds-btn ds-btn-secondary"
+              style={{ height: '38px', minWidth: 0, padding: '0 10px', fontSize: '14px' }}
+            >
+              <RefreshCw size={15} className={`shrink-0 ${loadingWs ? 'animate-spin' : ''}`} />
+              <span>Yenile</span>
+            </button>
+
+            {!isDesktopPro && hasTemplateExe !== false && (
+              <a
+                href={`${api}/api/download/pro`}
+                download="AysDeskPro.exe"
+                className="ds-btn ds-btn-secondary"
+                style={{ height: '38px', minWidth: 0, padding: '0 10px', fontSize: '14px' }}
+                title="AysDesk Professional EXE İndir"
+              >
+                <Download size={15} className="shrink-0" />
+                <span>EXE</span>
+              </a>
+            )}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Çıkış"
+              className="ds-btn ds-btn-secondary"
+              style={{
+                gridColumn: !isDesktopPro && hasTemplateExe !== false ? '1 / -1' : undefined,
+                height: '38px',
+                minWidth: 0,
+                padding: '0 10px',
+                fontSize: '14px',
+                borderColor: 'var(--danger)',
+                color: 'var(--danger)',
+              }}
+            >
+              <LogOut size={15} className="shrink-0" />
+              <span>Çıkış</span>
+            </button>
+          </div>
+        )}
+
+        {!isDesktopPro && (isMobileDrawer || !sidebarCollapsed) && (
+          <a
+            href="/"
+            onClick={(e) => {
+              if (onGoHome) {
+                e.preventDefault();
+                onGoHome();
+              }
+            }}
+            className="ds-link ds-link-compact"
+            style={{ fontSize: '13px', marginTop: '2px' }}
+          >
+            <span>Siteye dön</span>
+          </a>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div
+      className={`flex flex-col md:flex-row items-stretch w-full max-w-full min-w-0 overflow-x-clip border-0 sm:border sm:border-[var(--border)] sm:rounded-[8px] ${isDesktopPro ? 'flex-1 min-h-0 h-full' : 'min-h-[640px]'}`}
+      style={{
+        backgroundColor: 'var(--bg)',
+        color: 'var(--text)',
+      }}
+    >
+      {toast && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: '16px',
+            right: '16px',
+            zIndex: 50,
+            backgroundColor: 'var(--bg-dark)',
+            color: '#FFFFFF',
+            borderRadius: 'var(--radius)',
+            padding: '10px 16px',
+            fontSize: '14px',
+            fontWeight: 500,
+          }}
+        >
+          {toast}
         </div>
+      )}
+
+      {/* Mobil Üst Çubuk & Çekmece */}
+      <div
+        className="flex md:hidden items-center justify-between px-4 h-14 border-b border-[var(--border)] bg-[var(--bg)] shrink-0"
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <img
+            src={isDesktopPro ? './icon-pro.png' : '/pro-icon.png'}
+            alt="AysDesk Professional"
+            width={24}
+            height={24}
+            style={{ objectFit: 'contain', borderRadius: '5px' }}
+          />
+          <span style={{ fontSize: '15px', fontWeight: 600 }} className="truncate">
+            AysDesk Pro
+          </span>
+        </div>
+        <button
+          type="button"
+          aria-label="Konsol menüsünü aç"
+          onClick={() => setMobileSidebarOpen(true)}
+          className="ds-icon-btn"
+        >
+          <Menu size={18} />
+        </button>
+      </div>
+
+      {mobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-50 md:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konsol menüsü"
+        >
+          <div
+            className="w-72 max-w-[85vw] h-full p-4 border-r border-[var(--border)] overflow-y-auto"
+            style={{ backgroundColor: 'var(--bg)' }}
+          >
+            {renderSidebarContent(true)}
+          </div>
+          <div
+            className="flex-1 bg-black/40"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Sabit Masaüstü Sol Sidebar (240px) */}
+      <aside
+        className="hidden md:flex shrink-0 flex-col border-r border-[var(--border)] px-3 py-4 transition-all"
+        style={{
+          width: sidebarCollapsed ? '64px' : '240px',
+          backgroundColor: 'var(--bg)',
+        }}
+      >
+        {renderSidebarContent(false)}
       </aside>
 
       {/* Sağ Ana İçerik Alanı */}
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-4">
+      <div className="flex-1 min-w-0 max-w-full min-h-0 flex flex-col p-3 sm:p-6 gap-4" style={{ backgroundColor: 'var(--bg)' }}>
 
       {/* 1. MÜŞTERİLER & CİHAZLAR */}
       {section === 'devices' && (
-        <div className="rounded-2xl bg-white dark:bg-[#14141A] border border-black/10 dark:border-white/10 p-4 flex-1 min-h-0 flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search className="w-4 h-4 text-[#8E8E93] absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="flex-1 min-h-0 min-w-0 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)] min-w-0">
+            <div className="relative flex-1 min-w-[200px] max-w-md">
+              <Search size={16} style={{ color: 'var(--text-muted)', position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Müşteri, makine adı veya 9 haneli kod ara..."
-                className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] pl-9 pr-3 py-2 text-xs text-[#1D1D1F] dark:text-[#F5F5F7]"
+                placeholder="Müşteri, makine adı veya 9 haneli kod ara"
+                className="ds-input"
+                style={{ height: '40px', paddingLeft: '36px', fontSize: '14px' }}
               />
             </div>
 
-            <form onSubmit={handleCreateFolder} className="flex items-center gap-1.5">
+            <form onSubmit={handleCreateFolder} className="flex items-center gap-2 w-full sm:w-auto">
               <input
                 type="text"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
-                placeholder="Yeni müşteri klasörü..."
-                className="rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] px-3 py-2 text-xs text-[#1D1D1F] dark:text-[#F5F5F7] w-44"
+                placeholder="Yeni müşteri klasörü"
+                className="ds-input flex-1 sm:w-48"
+                style={{ height: '40px', fontSize: '14px' }}
               />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded-xl bg-black/[0.06] dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 px-3 py-2 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
-              >
-                <FolderPlus className="w-3.5 h-3.5" />
+              <button type="submit" className="ds-btn ds-btn-secondary shrink-0" style={{ height: '40px', padding: '0 14px', fontSize: '14px' }}>
+                <FolderPlus size={15} className="shrink-0" />
                 <span>Ekle</span>
               </button>
             </form>
           </div>
 
-          <div className="grid md:grid-cols-[260px_1fr] xl:grid-cols-[290px_1fr] gap-4 flex-1 min-h-[360px]">
-            {/* Sol: Müşteri & Alt Klasör Ağacı (Klasöre girince açılır) */}
-            <aside className="md:border-r border-black/10 dark:border-white/10 md:pr-3 space-y-1 overflow-y-auto">
+          <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-5 flex-1 min-h-[360px] min-w-0">
+            {/* Sol: Müşteri & Alt Klasör Ağacı */}
+            <aside className="min-w-0 md:border-r border-[var(--border)] md:pr-4 space-y-1 overflow-y-auto">
               {orderedFolderTree.length === 0 ? (
-                <div className="text-xs text-[#8E8E93] p-3">Henüz müşteri klasörü yok.</div>
+                <div className="ds-muted p-2">Henüz müşteri klasörü yok.</div>
               ) : (
                 orderedFolderTree.map(({ folder: f, depth, childCount }) => {
                   const active = activeFolder?.id === f.id;
@@ -1139,16 +1439,22 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     <div
                       key={f.id}
                       style={{ marginLeft: depth > 0 ? `${Math.min(depth, 4) * 14}px` : undefined }}
-                      className={`space-y-1 ${depth > 0 ? 'pl-2 border-l-2 border-[#5856D6]/35' : ''}`}
+                      className={depth > 0 ? 'pl-2 border-l border-[var(--border)] space-y-1' : 'space-y-1'}
                     >
                       <div
-                        className={`w-full flex items-center justify-between gap-1 rounded-xl px-2 py-1.5 text-xs transition ${
-                          active
-                            ? 'bg-[#5856D6] text-white font-semibold'
-                            : depth > 0
-                              ? 'bg-black/[0.02] dark:bg-white/[0.03] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7]'
-                              : 'hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7]'
-                        }`}
+                        style={{
+                          minHeight: '40px',
+                          backgroundColor: active ? '#FEF2F2' : 'transparent',
+                          color: active ? 'var(--accent)' : 'var(--text)',
+                          borderRadius: 'var(--radius)',
+                          padding: '0 8px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '4px',
+                          fontSize: '14px',
+                          fontWeight: active ? 600 : 500,
+                        }}
                       >
                         {childCount > 0 ? (
                           <button
@@ -1157,13 +1463,13 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                               e.stopPropagation();
                               setExpandedFolderIds((prev) => ({ ...prev, [f.id]: !prev[f.id] }));
                             }}
-                            className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/15 shrink-0"
-                            title={isExpanded ? 'Alt klasörleri gizle' : 'Alt klasörleri göster'}
+                            aria-label={isExpanded ? 'Alt klasörleri gizle' : 'Alt klasörleri göster'}
+                            className="p-1 shrink-0"
                           >
-                            {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                            {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                           </button>
                         ) : depth > 0 ? (
-                          <CornerDownRight className={`w-3 h-3 shrink-0 ${active ? 'text-white/80' : 'text-[#5856D6]'}`} />
+                          <CornerDownRight size={14} className="shrink-0" style={{ color: 'var(--text-muted)' }} />
                         ) : (
                           <span className="w-3.5 shrink-0" />
                         )}
@@ -1175,12 +1481,12 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                               setExpandedFolderIds((prev) => ({ ...prev, [f.id]: true }));
                             }
                           }}
-                          className="flex items-center gap-1.5 min-w-0 flex-1 text-left py-0.5"
+                          className="flex items-center gap-1.5 min-w-0 flex-1 text-left py-1"
                         >
-                          <Folder className="w-3.5 h-3.5 shrink-0" />
+                          <Folder size={15} className="shrink-0" />
                           <span className="truncate">{f.name}</span>
                         </button>
-                        <span className={`text-[11px] shrink-0 ${active ? 'text-white/80' : 'text-[#8E8E93]'}`}>
+                        <span className="ds-muted shrink-0" style={{ fontSize: '14px' }}>
                           {onCount > 0 ? `${onCount}/` : ''}
                           {f.devices.length}
                         </span>
@@ -1192,14 +1498,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             setSubFolderParentId(subFolderParentId === f.id ? null : f.id);
                             setSubFolderName('');
                           }}
-                          title="Alt Klasör Ekle"
-                          className={`p-1 rounded-lg transition shrink-0 ${
-                            active
-                              ? 'text-white/75 hover:text-white hover:bg-white/15'
-                              : 'text-[#8E8E93] hover:text-[#5856D6]'
-                          }`}
+                          aria-label="Alt klasör ekle"
+                          className="p-1 shrink-0"
+                          style={{ color: 'var(--text-muted)' }}
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus size={14} />
                         </button>
                         <button
                           type="button"
@@ -1207,33 +1510,25 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             e.stopPropagation();
                             handleDeleteFolder(f);
                           }}
-                          title="Klasörü Sil"
-                          className={`p-1 rounded-lg transition shrink-0 ${
-                            active
-                              ? 'text-white/75 hover:text-white hover:bg-white/15'
-                              : 'text-[#8E8E93] hover:text-red-500'
-                          }`}
+                          aria-label="Klasörü sil"
+                          className="p-1 shrink-0"
+                          style={{ color: 'var(--text-muted)' }}
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 size={14} />
                         </button>
                       </div>
                       {subFolderParentId === f.id && (
-                        <form
-                          onSubmit={handleCreateSubFolder}
-                          className="flex items-center gap-1 pl-4 pr-1"
-                        >
+                        <form onSubmit={handleCreateSubFolder} className="flex items-center gap-1 pl-4 pr-1">
                           <input
                             autoFocus
                             type="text"
                             value={subFolderName}
                             onChange={(e) => setSubFolderName(e.target.value)}
-                            placeholder="Alt klasör adı..."
-                            className="flex-1 min-w-0 rounded-lg border border-black/15 dark:border-white/20 bg-white dark:bg-[#1C1C24] px-2 py-1 text-[11px]"
+                            placeholder="Alt klasör adı"
+                            className="ds-input"
+                            style={{ height: '34px', fontSize: '14px' }}
                           />
-                          <button
-                            type="submit"
-                            className="rounded-lg bg-[#5856D6] text-white px-2 py-1 text-[11px] font-semibold"
-                          >
+                          <button type="submit" className="ds-btn ds-btn-primary" style={{ height: '34px', padding: '0 10px', fontSize: '14px' }}>
                             Ekle
                           </button>
                         </form>
@@ -1245,20 +1540,21 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             </aside>
 
             {/* Sağ: Seçili Müşterinin Alt Klasörleri & Makineleri */}
-            <div className="space-y-3">
+            <div className="space-y-3 min-w-0">
               {activeFolder ? (
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
                     <div>
                       {activeFolderBreadcrumb.length > 1 && (
-                        <div className="flex flex-wrap items-center gap-1 text-[11px] text-[#6E6E73] dark:text-[#8E8E93] mb-0.5">
+                        <div className="flex flex-wrap items-center gap-1 ds-muted mb-0.5">
                           {activeFolderBreadcrumb.map((bc, idx) => (
                             <React.Fragment key={bc.id}>
-                              {idx > 0 && <ChevronRight className="w-3 h-3" />}
+                              {idx > 0 && <ChevronRight size={14} />}
                               <button
                                 type="button"
                                 onClick={() => setSelectedFolderId(bc.id)}
-                                className="hover:text-[#5856D6] transition"
+                                className="hover:underline"
+                                style={{ color: 'var(--text-muted)', background: 'transparent', border: 0, padding: 0, cursor: 'pointer' }}
                               >
                                 {bc.name}
                               </button>
@@ -1266,14 +1562,12 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                           ))}
                         </div>
                       )}
-                      <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                        {activeFolder.name}
-                      </h3>
+                      <h3 className="ds-h3">{activeFolder.name}</h3>
                       {activeFolder.externalCode && (
-                        <div className="text-[11px] text-[#8E8E93]">Cari Kodu: {activeFolder.externalCode}</div>
+                        <div className="ds-muted">Cari kodu: {activeFolder.externalCode}</div>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => {
@@ -1281,93 +1575,93 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                           setSubFolderParentId(activeFolder.id);
                           setSubFolderName('');
                         }}
-                        className="inline-flex items-center gap-1 rounded-xl border border-black/10 dark:border-white/15 px-2.5 py-1.5 text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7]"
+                        className="ds-btn ds-btn-secondary"
+                        style={{ height: '38px', padding: '0 12px', fontSize: '14px' }}
                       >
-                        <FolderPlus className="w-3.5 h-3.5" />
-                        <span>Alt Klasör</span>
+                        <FolderPlus size={15} />
+                        <span>Alt klasör</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowAddDevice((v) => !v)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#5856D6] hover:bg-[#4947C6] text-white px-3 py-1.5 text-xs font-semibold"
+                        className={`ds-btn ${showAddDevice ? 'ds-btn-secondary' : 'ds-btn-primary'}`}
+                        style={{ height: '38px', padding: '0 14px', fontSize: '14px' }}
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Cihaz Ekle</span>
+                        <Plus size={15} className="shrink-0" />
+                        <span>Cihaz ekle</span>
                       </button>
                     </div>
                   </div>
 
                   {activeSubFolders.length > 0 && (
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">
-                        Alt Klasörler ({activeSubFolders.length})
-                      </div>
-                      <div className="grid sm:grid-cols-3 gap-2">
-                        {activeSubFolders.map((sf) => (
-                          <button
-                            key={sf.id}
-                            type="button"
-                            onClick={() => {
-                              setExpandedFolderIds((prev) => ({ ...prev, [activeFolder.id]: true, [sf.id]: true }));
-                              setSelectedFolderId(sf.id);
-                            }}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-[#5856D6]/25 bg-[#5856D6]/[0.05] hover:bg-[#5856D6]/[0.12] px-3 py-2 text-xs text-left transition"
-                          >
-                            <span className="flex items-center gap-2 min-w-0 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                              <Folder className="w-3.5 h-3.5 text-[#5856D6] shrink-0" />
-                              <span className="truncate">{sf.name}</span>
-                            </span>
-                            <span className="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6] shrink-0">
-                              {sf.devices.length} cihaz
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                    <div className="flex flex-wrap gap-2">
+                      {activeSubFolders.map((sf) => (
+                        <button
+                          key={sf.id}
+                          type="button"
+                          onClick={() => {
+                            setExpandedFolderIds((prev) => ({ ...prev, [activeFolder.id]: true, [sf.id]: true }));
+                            setSelectedFolderId(sf.id);
+                          }}
+                          className="ds-btn ds-btn-secondary"
+                          style={{ height: '38px', padding: '0 12px', fontSize: '14px' }}
+                        >
+                          <Folder size={15} style={{ color: 'var(--accent)' }} />
+                          <span>{sf.name}</span>
+                          <span className="ds-muted">({sf.devices.length})</span>
+                        </button>
+                      ))}
                     </div>
                   )}
 
                   {showAddDevice && (
                     <form
                       onSubmit={handleAddDevice}
-                      className="rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/10 dark:border-white/10 p-3 grid sm:grid-cols-2 gap-2"
+                      className="p-4 border border-[var(--border)] rounded-[8px] bg-[var(--bg-alt)] grid sm:grid-cols-2 gap-3"
                     >
                       <input
                         required
                         value={devAlias}
                         onChange={(e) => setDevAlias(e.target.value)}
-                        placeholder="Makine Adı (Örn: Muhasebe PC)"
-                        className="rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-2.5 py-1.5 text-xs"
+                        placeholder="Makine adı (Örn: Muhasebe PC)"
+                        className="ds-input"
+                        style={{ height: '40px', fontSize: '14px' }}
                       />
                       <input
                         required
                         value={devAysId}
                         onChange={(e) => setDevAysId(e.target.value)}
-                        placeholder="9 Haneli AysDesk Kodu"
-                        className="rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-2.5 py-1.5 text-xs"
+                        placeholder="9 haneli AysDesk kodu"
+                        className="ds-input font-mono"
+                        style={{ height: '40px', fontSize: '14px' }}
                       />
                       <input
                         value={devPass}
                         onChange={(e) => setDevPass(e.target.value)}
-                        placeholder="Erişim Şifresi (İsteğe bağlı)"
-                        className="rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-2.5 py-1.5 text-xs"
+                        placeholder="Erişim şifresi (isteğe bağlı)"
+                        className="ds-input"
+                        style={{ height: '40px', fontSize: '14px' }}
                       />
                       <input
                         value={devNotes}
                         onChange={(e) => setDevNotes(e.target.value)}
-                        placeholder="Not (İsteğe bağlı)"
-                        className="rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-2.5 py-1.5 text-xs"
+                        placeholder="Not (isteğe bağlı)"
+                        className="ds-input"
+                        style={{ height: '40px', fontSize: '14px' }}
                       />
                       <div className="sm:col-span-2 flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setShowAddDevice(false)}
-                          className="rounded-lg px-3 py-1 text-xs text-[#8E8E93]"
+                          className="ds-btn ds-btn-secondary"
+                          style={{ height: '38px', fontSize: '14px' }}
                         >
                           Vazgeç
                         </button>
                         <button
                           type="submit"
-                          className="rounded-lg bg-[#5856D6] text-white px-3 py-1 text-xs font-semibold"
+                          className="ds-btn ds-btn-primary"
+                          style={{ height: '38px', fontSize: '14px' }}
                         >
                           Kaydet
                         </button>
@@ -1376,120 +1670,120 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                   )}
 
                   {activeFolder.devices.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-black/15 dark:border-white/15 p-6 text-center text-xs text-[#8E8E93]">
+                    <div className="p-6 text-center ds-muted border border-[var(--border)] rounded-[8px]">
                       Bu klasörde henüz kayıtlı cihaz yok.
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-2">
-                      {activeFolder.devices.map((d) => {
-                        const isRevealed = Boolean(revealedDeviceIds[d.id]);
-                        const hasPass = Boolean(d.hasPassword || d.unattendedPassword);
-                        return (
-                        <div
-                          key={d.id}
-                          className="rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.025] hover:bg-black/[0.035] dark:hover:bg-white/[0.05] px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 transition"
-                        >
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold shrink-0 border ${
-                                d.online
-                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
-                                  : 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20'
-                              }`}
-                            >
-                              <span
-                                className={`w-2 h-2 rounded-full shrink-0 ${
-                                  d.online ? 'bg-emerald-500' : 'bg-slate-400'
-                                }`}
-                              />
-                              <span>{d.online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
-                            </span>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                                  {d.machineAlias}
-                                </span>
-                                {hasPass && (
-                                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 text-[10px] font-semibold shrink-0">
-                                    <KeyRound className="w-2.5 h-2.5" />
-                                    <span>
-                                      {isAdmin && isRevealed && d.unattendedPassword
-                                        ? d.unattendedPassword
-                                        : 'Şifreli'}
-                                    </span>
-                                    {isAdmin && d.unattendedPassword && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setRevealedDeviceIds((prev) => ({
-                                            ...prev,
-                                            [d.id]: !prev[d.id],
-                                          }))
-                                        }
-                                        title={isRevealed ? 'Şifreyi gizle' : 'Şifreyi göster'}
-                                        className="ml-0.5 hover:opacity-75"
-                                      >
-                                        {isRevealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                                      </button>
-                                    )}
+                    <div className="ds-table-scroll">
+                      <table className="ds-table" style={{ fontSize: '14px' }}>
+                        <thead>
+                          <tr>
+                            <th>Durum</th>
+                            <th>Cihaz</th>
+                            <th>Adres</th>
+                            <th style={{ textAlign: 'right' }}>İşlem</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {activeFolder.devices.map((d) => {
+                            const isRevealed = Boolean(revealedDeviceIds[d.id]);
+                            const hasPass = Boolean(d.hasPassword || d.unattendedPassword);
+                            return (
+                              <tr key={d.id} style={{ height: '40px' }}>
+                                <td style={{ verticalAlign: 'middle' }}>
+                                  <span className="ds-badge">
+                                    {d.online && <span className="ds-status-dot" aria-hidden="true" />}
+                                    <span>{d.online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
                                   </span>
-                                )}
-                              </div>
-                              {(d.machineName || d.windowsUser) && (
-                                <div className="text-[11px] text-[#6E6E73] dark:text-[#8E8E93] truncate">
-                                  {d.machineName} {d.windowsUser ? `(${d.windowsUser})` : ''}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0 ml-auto">
-                            <span className="text-xs font-mono font-semibold text-[#48484A] dark:text-[#D1D1D6] bg-black/[0.04] dark:bg-white/[0.06] rounded-lg px-2.5 py-1 tabular-nums">
-                              {formatCode(d.aysDeskId)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleDeviceConnectClick(activeFolder.name, d)}
-                              className="rounded-lg bg-[#0A84FF] hover:bg-[#1E8FFF] text-white px-3.5 py-1.5 text-xs font-semibold transition"
-                            >
-                              Bağlan
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditDeviceModal({
-                                  id: d.id,
-                                  folderId: d.folderId,
-                                  aysDeskId: d.aysDeskId,
-                                  machineAlias: d.machineAlias,
-                                  unattendedPassword: d.unattendedPassword || '',
-                                  updatePassword: false,
-                                  notes: d.notes || '',
-                                })
-                              }
-                              title="Düzenle"
-                              className="p-1.5 rounded-lg text-[#8E8E93] hover:text-[#5856D6] hover:bg-[#5856D6]/10 transition"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDevice(d.id)}
-                              title="Sil"
-                              className="p-1.5 rounded-lg text-[#8E8E93] hover:text-red-500 hover:bg-red-500/10 transition"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                        );
-                      })}
+                                </td>
+                                <td style={{ verticalAlign: 'middle' }}>
+                                  <div className="flex items-center gap-2">
+                                    <span style={{ fontWeight: 600 }}>{d.machineAlias}</span>
+                                    {hasPass && (
+                                      <span className="ds-badge">
+                                        <KeyRound size={12} aria-hidden="true" />
+                                        <span>
+                                          {isAdmin && isRevealed && d.unattendedPassword
+                                            ? d.unattendedPassword
+                                            : 'Şifreli'}
+                                        </span>
+                                        {isAdmin && d.unattendedPassword && (
+                                          <button
+                                            type="button"
+                                            aria-label={isRevealed ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                                            onClick={() =>
+                                              setRevealedDeviceIds((prev) => ({
+                                                ...prev,
+                                                [d.id]: !prev[d.id],
+                                              }))
+                                            }
+                                            style={{ background: 'transparent', border: 0, padding: 0, cursor: 'pointer', display: 'inline-flex' }}
+                                          >
+                                            {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                                          </button>
+                                        )}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {(d.machineName || d.windowsUser) && (
+                                    <div className="ds-muted" style={{ fontSize: '14px' }}>
+                                      {d.machineName} {d.windowsUser ? `(${d.windowsUser})` : ''}
+                                    </div>
+                                  )}
+                                </td>
+                                <td style={{ verticalAlign: 'middle', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+                                  {formatCode(d.aysDeskId)}
+                                </td>
+                                <td style={{ verticalAlign: 'middle', textAlign: 'right' }}>
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeviceConnectClick(activeFolder.name, d)}
+                                      className="ds-btn ds-btn-primary"
+                                      style={{ height: '34px', padding: '0 12px', fontSize: '14px' }}
+                                    >
+                                      Bağlan
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label="Cihazı düzenle"
+                                      onClick={() =>
+                                        setEditDeviceModal({
+                                          id: d.id,
+                                          folderId: d.folderId,
+                                          aysDeskId: d.aysDeskId,
+                                          machineAlias: d.machineAlias,
+                                          unattendedPassword: d.unattendedPassword || '',
+                                          updatePassword: false,
+                                          notes: d.notes || '',
+                                        })
+                                      }
+                                      className="ds-icon-btn"
+                                      style={{ width: '34px', height: '34px' }}
+                                    >
+                                      <Pencil size={14} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label="Cihazı sil"
+                                      onClick={() => handleDeleteDevice(d.id)}
+                                      className="ds-icon-btn"
+                                      style={{ width: '34px', height: '34px', color: 'var(--danger)' }}
+                                    >
+                                      <Trash2 size={14} />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </>
               ) : (
-                <div className="text-xs text-[#8E8E93] p-6 text-center">
+                <div className="p-6 text-center ds-muted">
                   Görüntülemek için soldan bir müşteri klasörü seçin.
                 </div>
               )}
@@ -1500,18 +1794,17 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
       {/* 2. İNDİRME LİNKLERİ */}
       {section === 'links' && (
-        <div className="rounded-2xl bg-white dark:bg-[#14141A] border border-black/10 dark:border-white/10 p-5 space-y-5">
+        <div className="space-y-5">
           <form onSubmit={handleCreateLink} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                Mevcut Müşteri Klasörü
-              </label>
+            <div className="ds-field">
+              <label className="ds-label">Mevcut müşteri klasörü</label>
               <select
                 value={linkFolderId}
                 onChange={(e) => setLinkFolderId(e.target.value)}
-                className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+                className="ds-select"
+                style={{ height: '40px', fontSize: '14px' }}
               >
-                <option value="">-- Yeni Müşteri Adı Gir --</option>
+                <option value="">-- Yeni müşteri adı gir --</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
@@ -1520,107 +1813,105 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               </select>
             </div>
             {!linkFolderId && (
-              <div>
-                <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                  Müşteri Adı
-                </label>
+              <div className="ds-field">
+                <label className="ds-label">Müşteri adı</label>
                 <input
                   required
                   value={linkCustomerName}
                   onChange={(e) => setLinkCustomerName(e.target.value)}
-                  placeholder="Örn: ABC Gıda Ltd."
-                  className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+                  placeholder="Örn: Örnek A.Ş."
+                  className="ds-input"
+                  style={{ height: '40px', fontSize: '14px' }}
                 />
               </div>
             )}
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                Makine Adı *
-              </label>
+            <div className="ds-field">
+              <label className="ds-label">Makine adı</label>
               <input
                 required
                 value={linkAlias}
                 onChange={(e) => setLinkAlias(e.target.value)}
                 placeholder="Örn: Ana Sunucu"
-                className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+                className="ds-input"
+                style={{ height: '40px', fontSize: '14px' }}
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                Otomatik Şifre (Opsiyonel)
-              </label>
+            <div className="ds-field">
+              <label className="ds-label">Otomatik şifre (isteğe bağlı)</label>
               <input
                 value={linkPass}
                 onChange={(e) => setLinkPass(e.target.value)}
                 placeholder="Boş bırakılabilir"
-                className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+                className="ds-input"
+                style={{ height: '40px', fontSize: '14px' }}
               />
             </div>
-            <button
-              type="submit"
-              className="rounded-xl bg-[#5856D6] hover:bg-[#4947C6] text-white px-4 py-2 text-xs font-semibold"
-            >
-              Link Oluştur
+            <button type="submit" className="ds-btn ds-btn-primary" style={{ height: '40px', fontSize: '14px' }}>
+              Link oluştur
             </button>
           </form>
 
           {createdLinkUrl && (
-            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 flex items-center justify-between gap-2">
-              <code className="text-xs text-emerald-700 dark:text-emerald-300 truncate">{createdLinkUrl}</code>
+            <div className="p-3 border border-[var(--border)] rounded-[8px] bg-[var(--bg-alt)] flex items-center justify-between gap-2">
+              <code className="ds-inline-code truncate">{createdLinkUrl}</code>
               <button
                 type="button"
                 onClick={() => copyText('created-link', createdLinkUrl)}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 text-white px-3 py-1 text-xs font-semibold shrink-0"
+                className="ds-btn ds-btn-secondary shrink-0"
+                style={{ height: '36px', fontSize: '14px' }}
               >
-                {copiedKey === 'created-link' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedKey === 'created-link' ? <Check size={15} style={{ color: 'var(--success)' }} /> : <Copy size={15} />}
                 <span>Kopyala</span>
               </button>
             </div>
           )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+          <div className="ds-table-scroll">
+            <table className="ds-table" style={{ fontSize: '14px' }}>
               <thead>
-                <tr className="border-b border-black/10 dark:border-white/10 text-left text-[#8E8E93]">
-                  <th className="py-2 pr-3">Kod</th>
-                  <th className="py-2 pr-3">Müşteri</th>
-                  <th className="py-2 pr-3">Makine</th>
-                  <th className="py-2 pr-3">Durum</th>
-                  <th className="py-2 text-right">Link</th>
+                <tr>
+                  <th>Kod</th>
+                  <th>Müşteri</th>
+                  <th>Makine</th>
+                  <th>Durum</th>
+                  <th style={{ textAlign: 'right' }}>Link</th>
                 </tr>
               </thead>
               <tbody>
                 {recentLinks.map((l) => (
-                  <tr key={l.code} className="border-b border-black/[0.05] dark:border-white/[0.06]">
-                    <td className="py-2 pr-3 font-mono font-semibold">{l.code}</td>
-                    <td className="py-2 pr-3">{l.customerName}</td>
-                    <td className="py-2 pr-3">{l.machineAlias}</td>
-                    <td className="py-2 pr-3">
+                  <tr key={l.code} style={{ height: '40px' }}>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, verticalAlign: 'middle' }}>{l.code}</td>
+                    <td style={{ verticalAlign: 'middle' }}>{l.customerName}</td>
+                    <td style={{ verticalAlign: 'middle' }}>{l.machineAlias}</td>
+                    <td style={{ verticalAlign: 'middle' }}>
                       {l.usedAt ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                          Kayıtlı ({formatCode(l.enrolledAysDeskId || '')})
+                        <span className="ds-badge">
+                          <span className="ds-status-dot" aria-hidden="true" />
+                          <span>Kayıtlı ({formatCode(l.enrolledAysDeskId || '')})</span>
                         </span>
                       ) : (
-                        <span className="text-amber-600 dark:text-amber-400">Bekliyor</span>
+                        <span className="ds-badge">Bekliyor</span>
                       )}
                     </td>
-                    <td className="py-2 text-right">
+                    <td style={{ textAlign: 'right', verticalAlign: 'middle' }}>
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => copyText(l.code, l.downloadUrl)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-black/10 dark:border-white/15 px-2.5 py-1 text-[11px]"
+                          className="ds-btn ds-btn-secondary"
+                          style={{ height: '32px', padding: '0 10px', fontSize: '14px' }}
                         >
-                          <Copy className="w-3 h-3" />
+                          <Copy size={14} />
                           <span>Kopyala</span>
                         </button>
                         <button
                           type="button"
+                          aria-label="Linki sil"
                           onClick={() => handleDeleteLink(l.code)}
-                          title="Linki Sil"
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 px-2 py-1 text-[11px]"
+                          className="ds-icon-btn"
+                          style={{ width: '32px', height: '32px', borderColor: 'var(--danger)', color: 'var(--danger)' }}
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 size={14} />
                         </button>
                       </div>
                     </td>
@@ -1653,23 +1944,22 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
           return haystack.includes(q);
         });
         return (
-          <div className="rounded-2xl bg-white dark:bg-[#14141A] border border-black/10 dark:border-white/10 p-5 space-y-4">
+          <div className="space-y-5 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                  Bağlantı Geçmişi ({filteredLogs.length})
-                </h3>
-                <p className="text-xs text-[#6E6E73] dark:text-[#8E8E93]">
+                <h3 className="ds-h3">Bağlantı geçmişi ({filteredLogs.length})</h3>
+                <p className="ds-muted">
                   Hangi Pro kullanıcısının hangi cihaza ne zaman, ne kadar süreyle ve hangi yöntemle bağlandığını görüntülersiniz.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => session && loadLogs(session)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 dark:border-white/15 px-3 py-1.5 text-xs font-medium"
+                className="ds-btn ds-btn-secondary"
+                style={{ height: '38px', padding: '0 12px', fontSize: '14px' }}
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Logları Yenile</span>
+                <RefreshCw size={15} className="shrink-0" />
+                <span>Yenile</span>
               </button>
             </div>
 
@@ -1679,12 +1969,14 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 value={logSearch}
                 onChange={(e) => setLogSearch(e.target.value)}
                 placeholder="Cihaz, müşteri, Pro kullanıcı veya 9 haneli kod ara"
-                className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+                className="ds-input"
+                style={{ height: '40px', fontSize: '14px' }}
               />
               <select
                 value={logUserFilter}
                 onChange={(e) => setLogUserFilter(e.target.value)}
-                className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+                className="ds-select"
+                style={{ height: '40px', fontSize: '14px' }}
               >
                 <option value="">Tüm Pro kullanıcıları</option>
                 {users.map((u) => (
@@ -1696,7 +1988,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <select
                 value={logMethodFilter}
                 onChange={(e) => setLogMethodFilter(e.target.value as '' | 'password' | 'approval')}
-                className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+                className="ds-select"
+                style={{ height: '40px', fontSize: '14px' }}
               >
                 <option value="">Tüm bağlantı yöntemleri</option>
                 <option value="password">Şifre ile</option>
@@ -1705,45 +1998,43 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             </div>
 
             {filteredLogs.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-black/10 dark:border-white/10 p-6 text-center text-xs text-[#8E8E93]">
+              <div className="ds-muted p-6 text-center border border-dashed border-[var(--border)] rounded-[8px]">
                 Kayıtlı bağlantı geçmişi bulunmuyor.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
+              <div className="ds-table-scroll">
+                <table className="ds-table" style={{ fontSize: '14px' }}>
                   <thead>
-                    <tr className="text-left text-[#6E6E73] dark:text-[#8E8E93] border-b border-black/10 dark:border-white/10">
-                      <th className="py-2 pr-3">Pro Kullanıcısı</th>
-                      <th className="py-2 pr-3">Hedef Cihaz / Müşteri</th>
-                      <th className="py-2 pr-3">Yöntem</th>
-                      <th className="py-2 pr-3">Tarih / Saat</th>
-                      <th className="py-2 text-right">Süre</th>
+                    <tr style={{ height: '40px' }}>
+                      <th>Pro Kullanıcısı</th>
+                      <th>Hedef Cihaz / Müşteri</th>
+                      <th>Yöntem</th>
+                      <th>Tarih / Saat</th>
+                      <th style={{ textAlign: 'right' }}>Süre</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredLogs.map((l) => (
-                      <tr key={l.id} className="border-b border-black/5 dark:border-white/5">
-                        <td className="py-2.5 pr-3">
-                          <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                            {l.proUserName || l.callerName}
-                          </div>
-                          {l.proUserEmail && (
-                            <div className="text-[11px] text-[#8E8E93]">{l.proUserEmail}</div>
-                          )}
+                      <tr key={l.id} style={{ height: '40px' }}>
+                        <td style={{ verticalAlign: 'middle' }}>
+                          <div style={{ fontWeight: 600 }}>{l.proUserName || l.callerName}</div>
+                          {l.proUserEmail && <div className="ds-muted">{l.proUserEmail}</div>}
                         </td>
-                        <td className="py-2.5 pr-3">
-                          <div className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+                        <td style={{ verticalAlign: 'middle' }}>
+                          <div style={{ fontWeight: 500 }}>
                             {l.customerFolderName ? `${l.customerFolderName} · ` : ''}
                             {l.deviceAlias || l.targetName || formatCode(l.targetAysId)}
                           </div>
-                          <div className="text-[11px] font-mono text-[#8E8E93]">{formatCode(l.targetAysId)}</div>
+                          <div className="ds-muted" style={{ fontFamily: 'var(--font-mono)' }}>
+                            {formatCode(l.targetAysId)}
+                          </div>
                         </td>
-                        <td className="py-2.5 pr-3">
-                          <span className="rounded-full bg-black/[0.06] dark:bg-white/10 px-2 py-0.5 text-[11px] font-medium">
+                        <td style={{ verticalAlign: 'middle' }}>
+                          <span className="ds-badge">
                             {l.authMethod === 'password' ? 'Şifre ile' : 'İzin ile'}
                           </span>
                         </td>
-                        <td className="py-2.5 pr-3 whitespace-nowrap text-[#6E6E73] dark:text-[#A1A1A6]">
+                        <td style={{ verticalAlign: 'middle', whiteSpace: 'nowrap' }} className="ds-muted">
                           {new Date(l.startedAt).toLocaleString('tr-TR', {
                             day: '2-digit',
                             month: '2-digit',
@@ -1752,7 +2043,15 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             minute: '2-digit',
                           })}
                         </td>
-                        <td className="py-2.5 text-right font-mono font-semibold whitespace-nowrap">
+                        <td
+                          style={{
+                            verticalAlign: 'middle',
+                            textAlign: 'right',
+                            fontFamily: 'var(--font-mono)',
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           {formatDurationTr(l.durationSeconds)}
                         </td>
                       </tr>
@@ -1767,15 +2066,13 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
       {/* 3. EKİP & HESAPLAR (Admin/Owner) */}
       {section === 'team' && isAdmin && (
-        <div className="rounded-2xl bg-white dark:bg-[#14141A] border border-black/10 dark:border-white/10 p-5 space-y-5">
-          <div>
-            <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">Kullanıcı Hesapları</h3>
-          </div>
+        <div className="space-y-5">
+          <h3 className="ds-h3">Kullanıcı hesapları</h3>
 
           {teamError && (
-            <div className="rounded-xl bg-red-500/10 border border-red-500/25 text-red-600 dark:text-red-400 px-3 py-2 text-xs">
+            <p role="alert" className="ds-field-error">
               {teamError}
-            </div>
+            </p>
           )}
 
           <form onSubmit={handleCreateUser} className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
@@ -1783,8 +2080,9 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               required
               value={newUserName}
               onChange={(e) => setNewUserName(e.target.value)}
-              placeholder="Ad Soyad"
-              className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+              placeholder="Ad soyad"
+              className="ds-input"
+              style={{ height: '40px', fontSize: '14px' }}
             />
             <input
               required
@@ -1792,7 +2090,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               value={newUserEmail}
               onChange={(e) => setNewUserEmail(e.target.value)}
               placeholder="E-posta"
-              className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+              className="ds-input"
+              style={{ height: '40px', fontSize: '14px' }}
             />
             <input
               required
@@ -1800,179 +2099,190 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               minLength={6}
               value={newUserPass}
               onChange={(e) => setNewUserPass(e.target.value)}
-              placeholder="Şifre (en az 6 karakter)"
-              className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+              placeholder="Şifre (en az 6)"
+              className="ds-input"
+              style={{ height: '40px', fontSize: '14px' }}
             />
             <select
               value={newUserRole}
               onChange={(e) => setNewUserRole(e.target.value as 'agent' | 'admin')}
-              className="rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+              className="ds-select"
+              style={{ height: '40px', fontSize: '14px' }}
             >
               <option value="agent">Kullanıcı</option>
               <option value="admin">Yönetici (Admin)</option>
             </select>
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#5856D6] hover:bg-[#4947C6] text-white px-3 py-2 text-xs font-semibold"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Hesap Oluştur</span>
+            <button type="submit" className="ds-btn ds-btn-primary" style={{ height: '40px', fontSize: '14px' }}>
+              <UserPlus size={15} />
+              <span>Hesap oluştur</span>
             </button>
           </form>
 
-          <div className="space-y-2">
-            {users.map((u) => (
-              <div
-                key={u.id}
-                className="rounded-xl border border-black/10 dark:border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
-              >
-                <div>
-                  <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    {u.fullName}{' '}
-                    <span className="rounded-full bg-[#5856D6]/15 text-[#5856D6] dark:text-[#A5A4FF] px-2 py-0.5 text-[10px] ml-1">
-                      {u.role === 'owner' ? 'Sahip' : u.role === 'admin' ? 'Yönetici' : 'Kullanıcı'}
-                    </span>
-                    {!u.isActive && (
-                      <span className="rounded-full bg-red-500/15 text-red-500 px-2 py-0.5 text-[10px] ml-1">
-                        Pasif
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-[#8E8E93]">{u.email}</div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {resetPassUserId === u.id ? (
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="password"
-                        minLength={6}
-                        value={resetPassValue}
-                        onChange={(e) => setResetPassValue(e.target.value)}
-                        placeholder="Yeni şifre (6+)"
-                        className="rounded-lg border border-black/15 dark:border-white/20 bg-white dark:bg-[#1C1C24] px-2.5 py-1 text-[11px] w-36"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleChangeUserPassword(u.id)}
-                        className="rounded-lg bg-[#5856D6] text-white px-2.5 py-1 text-[11px] font-semibold"
-                      >
-                        Kaydet
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setResetPassUserId(null);
-                          setResetPassValue('');
-                        }}
-                        className="rounded-lg px-2 py-1 text-[11px] text-[#8E8E93]"
-                      >
-                        İptal
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setResetPassUserId(u.id);
-                        setResetPassValue('');
-                      }}
-                      className="rounded-lg border border-black/10 dark:border-white/15 px-2.5 py-1 text-[11px]"
-                    >
-                      Şifre Değiştir
-                    </button>
-                  )}
-                  {u.role !== 'owner' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleUserActive(u)}
-                        className="rounded-lg border border-black/10 dark:border-white/15 px-2.5 py-1 text-[11px]"
-                      >
-                        {u.isActive ? 'Pasife Al' : 'Aktifleştir'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteUser(u)}
-                        className="rounded-lg border border-red-500/30 text-red-500 px-2.5 py-1 text-[11px]"
-                      >
-                        Sil
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
+          <div className="ds-table-scroll">
+            <table className="ds-table" style={{ fontSize: '14px' }}>
+              <thead>
+                <tr>
+                  <th>Kullanıcı</th>
+                  <th>Rol</th>
+                  <th style={{ textAlign: 'right' }}>İşlemler</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id} style={{ height: '40px' }}>
+                    <td style={{ verticalAlign: 'middle' }}>
+                      <div style={{ fontWeight: 600 }}>{u.fullName}</div>
+                      <div className="ds-muted">{u.email}</div>
+                    </td>
+                    <td style={{ verticalAlign: 'middle' }}>
+                      <div className="flex items-center gap-1.5">
+                        <span className="ds-badge">
+                          {u.role === 'owner' ? 'Sahip' : u.role === 'admin' ? 'Yönetici' : 'Kullanıcı'}
+                        </span>
+                        {!u.isActive && <span className="ds-badge">Pasif</span>}
+                      </div>
+                    </td>
+                    <td style={{ textAlign: 'right', verticalAlign: 'middle' }}>
+                      <div className="inline-flex flex-wrap items-center gap-1.5 justify-end">
+                        {resetPassUserId === u.id ? (
+                          <>
+                            <input
+                              type="password"
+                              minLength={6}
+                              value={resetPassValue}
+                              onChange={(e) => setResetPassValue(e.target.value)}
+                              placeholder="Yeni şifre (6+)"
+                              className="ds-input w-36"
+                              style={{ height: '34px', fontSize: '14px' }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleChangeUserPassword(u.id)}
+                              className="ds-btn ds-btn-primary"
+                              style={{ height: '34px', padding: '0 10px', fontSize: '14px' }}
+                            >
+                              Kaydet
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResetPassUserId(null);
+                                setResetPassValue('');
+                              }}
+                              className="ds-btn ds-btn-secondary"
+                              style={{ height: '34px', padding: '0 10px', fontSize: '14px' }}
+                            >
+                              İptal
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetPassUserId(u.id);
+                              setResetPassValue('');
+                            }}
+                            className="ds-btn ds-btn-secondary"
+                            style={{ height: '34px', padding: '0 10px', fontSize: '14px' }}
+                          >
+                            Şifre değiştir
+                          </button>
+                        )}
+                        {u.role !== 'owner' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleUserActive(u)}
+                              className="ds-btn ds-btn-secondary"
+                              style={{ height: '34px', padding: '0 10px', fontSize: '14px' }}
+                            >
+                              {u.isActive ? 'Pasife al' : 'Aktifleştir'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteUser(u)}
+                              className="ds-btn ds-btn-secondary"
+                              style={{ height: '34px', padding: '0 10px', fontSize: '14px', borderColor: 'var(--danger)', color: 'var(--danger)' }}
+                            >
+                              Sil
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
-      {/* 4. API & WEBHOOK (ERP Entegrasyonu — ServiceConfiguration için) */}
+      {/* 4. API & WEBHOOK (ERP Entegrasyonu) */}
       {section === 'integration' && isAdmin && integration && (
-        <div className="rounded-2xl bg-white dark:bg-[#14141A] border border-black/10 dark:border-white/10 p-5 space-y-4">
-          <div>
-            <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-              Harici Sistem (ERP / CRM) Entegrasyonu
-            </h3>
-            <p className="text-xs text-[#6E6E73] dark:text-[#8E8E93]">
-              Bu bilgileri ERP sisteminizdeki <strong>ServiceConfiguration → AysDesk</strong> alanına girerek müşteri linki üretme ve otomatik cihaz kaydını bağlayabilirsiniz.
+        <div className="space-y-4">
+          <div className="ds-prose">
+            <h3 className="ds-h3">Harici sistem (ERP / CRM) entegrasyonu</h3>
+            <p className="ds-muted" style={{ marginTop: '4px' }}>
+              Bu bilgileri ERP sisteminizdeki <strong>ServiceConfiguration → AysDesk</strong> alanına
+              girerek otomatik cihaz eşleşmesini etkinleştirebilirsiniz.
             </p>
           </div>
 
-          <div className="space-y-3 max-w-xl">
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                API Anahtarı (X-AysDesk-Key)
-              </label>
+          <div className="space-y-4 max-w-xl">
+            <div className="ds-field">
+              <label className="ds-label">API anahtarı (X-AysDesk-Key)</label>
               <div className="flex gap-2">
                 <input
                   readOnly
                   value={integration.apiKey}
-                  className="flex-1 rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] px-3 py-2 text-xs font-mono"
+                  className="ds-input font-mono"
+                  style={{ height: '40px', fontSize: '14px' }}
                 />
                 <button
                   type="button"
                   onClick={() => copyText('apikey', integration.apiKey)}
-                  className="rounded-xl border border-black/10 dark:border-white/15 px-3 py-2 text-xs"
+                  className="ds-btn ds-btn-secondary shrink-0"
+                  style={{ height: '40px', fontSize: '14px' }}
                 >
                   Kopyala
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveIntegration(true)}
-                  className="rounded-xl border border-amber-500/40 text-amber-600 dark:text-amber-400 px-3 py-2 text-xs"
+                  className="ds-btn ds-btn-secondary shrink-0"
+                  style={{ height: '40px', fontSize: '14px' }}
                 >
                   Yenile
                 </button>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                Varsayılan Webhook URL (İsteğe Bağlı)
-              </label>
+            <div className="ds-field">
+              <label className="ds-label">Varsayılan webhook URL (isteğe bağlı)</label>
               <input
                 value={editWebhookUrl}
                 onChange={(e) => setEditWebhookUrl(e.target.value)}
-                placeholder="https://erp.firmaniz.com/api/v1/CustomerManagement/CustomerRemoteConnections/complete-enrollment"
-                className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs"
+                placeholder="https://erp.ornekfirma.com/api/v1/CustomerManagement/CustomerRemoteConnections/complete-enrollment"
+                className="ds-input"
+                style={{ height: '40px', fontSize: '14px' }}
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">
-                Webhook Gizli Anahtarı (X-AysDesk-Integration-Key)
-              </label>
+            <div className="ds-field">
+              <label className="ds-label">Webhook gizli anahtarı (X-AysDesk-Integration-Key)</label>
               <div className="flex gap-2">
                 <input
                   value={editWebhookSecret}
                   onChange={(e) => setEditWebhookSecret(e.target.value)}
-                  className="flex-1 rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C24] px-3 py-2 text-xs font-mono"
+                  className="ds-input font-mono"
+                  style={{ height: '40px', fontSize: '14px' }}
                 />
                 <button
                   type="button"
                   onClick={() => copyText('whsecret', editWebhookSecret)}
-                  className="rounded-xl border border-black/10 dark:border-white/15 px-3 py-2 text-xs"
+                  className="ds-btn ds-btn-secondary shrink-0"
+                  style={{ height: '40px', fontSize: '14px' }}
                 >
                   Kopyala
                 </button>
@@ -1983,30 +2293,35 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <button
                 type="button"
                 onClick={() => handleSaveIntegration(false)}
-                className="rounded-xl bg-[#5856D6] hover:bg-[#4947C6] text-white px-4 py-2 text-xs font-semibold"
+                className="ds-btn ds-btn-primary"
+                style={{ height: '40px', fontSize: '14px' }}
               >
-                Entegrasyon Ayarlarını Kaydet
+                Entegrasyon ayarlarını kaydet
               </button>
               <button
                 type="button"
                 onClick={handleTestIntegration}
                 disabled={testingIntegration}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#5856D6]/40 text-[#5856D6] dark:text-[#A5A4FF] hover:bg-[#5856D6]/10 px-4 py-2 text-xs font-semibold disabled:opacity-60"
+                className="ds-btn ds-btn-secondary"
+                style={{ height: '40px', fontSize: '14px' }}
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${testingIntegration ? 'animate-spin' : ''}`} />
-                <span>{testingIntegration ? 'Test ediliyor...' : 'Bağlantıyı Test Et'}</span>
+                <RefreshCw size={15} className={testingIntegration ? 'animate-spin' : ''} />
+                <span>{testingIntegration ? 'Test ediliyor...' : 'Bağlantıyı test et'}</span>
               </button>
             </div>
 
-      {testResult && (
+            {testResult && (
               <div
-                className={`rounded-xl border px-3.5 py-2.5 text-xs ${
-                  testResult.ok
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
-                }`}
+                role="status"
+                style={{
+                  border: `1px solid ${testResult.ok ? 'var(--success)' : 'var(--danger)'}`,
+                  borderRadius: 'var(--radius)',
+                  padding: '10px 14px',
+                  fontSize: '14px',
+                  color: testResult.ok ? 'var(--success)' : 'var(--danger)',
+                }}
               >
-                <strong>{testResult.ok ? 'Bağlantı Başarılı: ' : 'Bağlantı Hatası: '}</strong>
+                <strong>{testResult.ok ? 'Bağlantı başarılı: ' : 'Bağlantı hatası: '}</strong>
                 {testResult.message}
                 {typeof testResult.latencyMs === 'number' ? ` (${testResult.latencyMs} ms)` : ''}
               </div>
@@ -2018,23 +2333,25 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
       {/* Admin Şifreli Cihaz Bağlantı Yöntemi Seçimi */}
       {connectPromptDevice && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#1C1C24] border border-black/10 dark:border-white/10 p-5 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="ds-card w-full max-w-sm space-y-4" style={{ backgroundColor: 'var(--bg)' }}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                <h3 className="ds-h3 truncate">
                   {connectPromptDevice.folderName} — {connectPromptDevice.device.machineAlias}
                 </h3>
-                <p className="text-xs font-mono text-[#6E6E73] dark:text-[#A1A1A6] mt-0.5">
+                <p className="ds-muted font-mono mt-1">
                   {formatCode(connectPromptDevice.device.aysDeskId)}
                 </p>
               </div>
               <button
                 type="button"
+                aria-label="Kapat"
                 onClick={() => setConnectPromptDevice(null)}
-                className="p-1 text-[#8E8E93] hover:text-[#1D1D1F] dark:hover:text-white"
+                className="ds-icon-btn"
+                style={{ width: '36px', height: '36px', border: 0 }}
               >
-                <X className="w-4 h-4" />
+                <X size={16} />
               </button>
             </div>
 
@@ -2050,10 +2367,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     `${folderName} — ${device.machineAlias}`,
                   );
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#5856D6] hover:bg-[#4947C6] text-white py-2.5 text-xs font-semibold transition"
+                className="ds-btn ds-btn-primary"
+                style={{ width: '100%' }}
               >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>Kayıtlı Şifre ile Giriş Yap</span>
+                <KeyRound size={16} />
+                <span>Kayıtlı şifre ile giriş yap</span>
               </button>
               <button
                 type="button"
@@ -2062,10 +2380,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                   setConnectPromptDevice(null);
                   onConnect(device.aysDeskId, undefined, `${folderName} — ${device.machineAlias}`);
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A84FF] hover:bg-[#1E8FFF] text-white py-2.5 text-xs font-semibold transition"
+                className="ds-btn ds-btn-secondary"
+                style={{ width: '100%' }}
               >
-                <Monitor className="w-3.5 h-3.5" />
-                <span>İstek ile Giriş Yap</span>
+                <Monitor size={16} />
+                <span>İstek ile giriş yap</span>
               </button>
             </div>
           </div>
@@ -2074,47 +2393,50 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
       {/* Kayıtlı Cihaz Düzenleme Modalı */}
       {editDeviceModal && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveDeviceEdit}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1C24] border border-black/10 dark:border-white/10 p-5 shadow-2xl space-y-3.5"
+            className="ds-card w-full max-w-md space-y-4"
+            style={{ backgroundColor: 'var(--bg)' }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">Cihaz Bilgilerini Düzenle</h3>
+              <h3 className="ds-h3">Cihaz bilgilerini düzenle</h3>
               <button
                 type="button"
+                aria-label="Kapat"
                 onClick={() => setEditDeviceModal(null)}
-                className="p-1 text-[#8E8E93] hover:text-[#1D1D1F] dark:hover:text-white"
+                className="ds-icon-btn"
+                style={{ width: '36px', height: '36px', border: 0 }}
               >
-                <X className="w-4 h-4" />
+                <X size={16} />
               </button>
             </div>
 
-            <div className="space-y-2.5 text-xs">
-              <div>
-                <label className="block font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">Makine Adı *</label>
+            <div className="space-y-3">
+              <div className="ds-field">
+                <label className="ds-label">Makine adı</label>
                 <input
                   required
                   value={editDeviceModal.machineAlias}
                   onChange={(e) => setEditDeviceModal({ ...editDeviceModal, machineAlias: e.target.value })}
-                  className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] px-3 py-2"
+                  className="ds-input"
                 />
               </div>
-              <div>
-                <label className="block font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">AysDesk Kodu *</label>
+              <div className="ds-field">
+                <label className="ds-label">AysDesk kodu</label>
                 <input
                   required
                   value={editDeviceModal.aysDeskId}
                   onChange={(e) => setEditDeviceModal({ ...editDeviceModal, aysDeskId: e.target.value })}
-                  className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] px-3 py-2 font-mono"
+                  className="ds-input font-mono"
                 />
               </div>
-              <div>
-                <label className="block font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">Müşteri Klasörü</label>
+              <div className="ds-field">
+                <label className="ds-label">Müşteri klasörü</label>
                 <select
                   value={editDeviceModal.folderId}
                   onChange={(e) => setEditDeviceModal({ ...editDeviceModal, folderId: e.target.value })}
-                  className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#14141A] px-3 py-2"
+                  className="ds-select"
                 >
                   {folders.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -2124,8 +2446,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 </select>
               </div>
               {isAdmin && (
-                <div>
-                  <label className="block font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">Erişim Şifresi</label>
+                <div className="ds-field">
+                  <label className="ds-label">Erişim şifresi</label>
                   <input
                     value={editDeviceModal.unattendedPassword}
                     onChange={(e) =>
@@ -2136,16 +2458,16 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                       })
                     }
                     placeholder="Boş bırakırsanız şifre kaldırılır"
-                    className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] px-3 py-2"
+                    className="ds-input"
                   />
                 </div>
               )}
-              <div>
-                <label className="block font-medium text-[#6E6E73] dark:text-[#A1A1A6] mb-1">Not</label>
+              <div className="ds-field">
+                <label className="ds-label">Not</label>
                 <input
                   value={editDeviceModal.notes}
                   onChange={(e) => setEditDeviceModal({ ...editDeviceModal, notes: e.target.value })}
-                  className="w-full rounded-xl border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.04] px-3 py-2"
+                  className="ds-input"
                 />
               </div>
             </div>
@@ -2154,14 +2476,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <button
                 type="button"
                 onClick={() => setEditDeviceModal(null)}
-                className="rounded-xl px-3.5 py-1.5 text-xs text-[#8E8E93]"
+                className="ds-btn ds-btn-secondary"
               >
                 Vazgeç
               </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-[#5856D6] hover:bg-[#4947C6] text-white px-4 py-1.5 text-xs font-semibold"
-              >
+              <button type="submit" className="ds-btn ds-btn-primary">
                 Kaydet
               </button>
             </div>

@@ -2368,7 +2368,7 @@ export const WebViewerTab: React.FC<Props> = ({
                           padding: '0 10px',
                           borderRadius: 'var(--radius-sm)',
                           border: selectedFolder === 'ALL' ? '1px solid var(--accent)' : '1px solid var(--border)',
-                          backgroundColor: selectedFolder === 'ALL' ? '#EFF4FF' : 'var(--bg)',
+                          backgroundColor: selectedFolder === 'ALL' ? '#FEF2F2' : 'var(--bg)',
                           color: selectedFolder === 'ALL' ? 'var(--accent)' : 'var(--text)',
                           fontSize: '14px',
                           fontWeight: 500,
@@ -2388,7 +2388,7 @@ export const WebViewerTab: React.FC<Props> = ({
                               alignItems: 'center',
                               borderRadius: 'var(--radius-sm)',
                               border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
-                              backgroundColor: active ? '#EFF4FF' : 'var(--bg)',
+                              backgroundColor: active ? '#FEF2F2' : 'var(--bg)',
                               color: active ? 'var(--accent)' : 'var(--text)',
                             }}
                           >

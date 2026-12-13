@@ -46,7 +46,7 @@ export const DEFAULT_BRANDING: BrandingConfig = {
   appName: 'AysDesk',
   companyName: 'Alaca Yazılım',
   tagline: 'Hızlı, güvenli ve açık kaynaklı uzak masaüstü.',
-  accentColor: '#0071E3',
+  accentColor: '#DC2626',
   serverUrl: 'ws://localhost:8787',
   serverPublicKey: '',
   bootstrapUrl: '',

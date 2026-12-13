@@ -2247,7 +2247,7 @@ function MainDesktopApp() {
                 />
                 <span className="truncate">{tab.label}</span>
                 {tab.unreadChat > 0 && (
-                  <span className="rounded-full bg-[#0071E3] text-white px-1.5 text-[10px] leading-tight">
+                  <span className="rounded-full bg-[#DC2626] text-white px-1.5 text-[10px] leading-tight">
                     {tab.unreadChat}
                   </span>
                 )}
@@ -2498,7 +2498,7 @@ function MainDesktopApp() {
                     <MessageSquare className="w-3 h-3" />
                     Sohbet & Dosya
                     {unreadChat > 0 && (
-                      <span className="ml-0.5 rounded-full bg-[#0071E3] text-white px-1.5 text-[10px]">
+                      <span className="ml-0.5 rounded-full bg-[#DC2626] text-white px-1.5 text-[10px]">
                         {unreadChat}
                       </span>
                     )}
@@ -2514,7 +2514,7 @@ function MainDesktopApp() {
             ) : (
               <div className="mt-4 pt-3 border-t border-black/5 flex items-center justify-between gap-2 text-[11px] text-[#86868B]">
                 <span className="inline-flex items-center gap-1.5 truncate">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#0071E3] shrink-0" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
                   Şifreli bağlantı
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
@@ -2595,10 +2595,10 @@ function MainDesktopApp() {
           <div className="apple-card p-6 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#86868B] inline-flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-[#0071E3]" /> Oturum Sohbeti & Dosya Paylaşımı
+                <MessageSquare className="w-3.5 h-3.5 text-[#DC2626]" /> Oturum Sohbeti & Dosya Paylaşımı
               </span>
               <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] px-3 py-1.5 text-xs font-medium transition">
-                <FileUp className="w-3.5 h-3.5 text-[#0071E3]" /> Sohbete Dosya Yükle
+                <FileUp className="w-3.5 h-3.5 text-[#DC2626]" /> Sohbete Dosya Yükle
                 <input
                   type="file"
                   onChange={(e) => {
@@ -2636,7 +2636,7 @@ function MainDesktopApp() {
                     {c.file && (
                       <div className={`mt-1 flex items-center justify-between gap-2 rounded-xl p-2 ${c.isMe ? 'bg-black/20' : 'bg-white border border-black/5'}`}>
                         <div className="flex items-center gap-2 min-w-0">
-                          <FileText className={`w-4 h-4 shrink-0 ${c.isMe ? 'text-white' : 'text-[#0071E3]'}`} />
+                          <FileText className={`w-4 h-4 shrink-0 ${c.isMe ? 'text-white' : 'text-[#DC2626]'}`} />
                           <div className="min-w-0">
                             <div className="font-medium truncate">{c.file.name}</div>
                             <div className={`text-[10px] ${c.isMe ? 'text-white/75' : 'text-[#86868B]'}`}>{formatBytes(c.file.size)}</div>
@@ -2644,7 +2644,7 @@ function MainDesktopApp() {
                         </div>
                         <button
                           onClick={() => downloadChatFile(c.file!)}
-                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold shrink-0 ${c.isMe ? 'bg-white text-[#1D1D1F]' : 'bg-[#0071E3] text-white'}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold shrink-0 ${c.isMe ? 'bg-white text-[#1D1D1F]' : 'bg-[#DC2626] text-white'}`}
                         >
                           <Download className="w-3 h-3" /> İndir
                         </button>
@@ -2895,7 +2895,7 @@ function MainDesktopApp() {
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <span
                                   className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                                    isIncoming ? 'bg-[#E5F1FF] text-[#0071E3]' : 'bg-[#E8F8EE] text-[#15803D]'
+                                    isIncoming ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#E8F8EE] text-[#15803D]'
                                   }`}
                                   title={isIncoming ? 'Gelen Bağlantı' : 'Giden Bağlantı'}
                                 >
@@ -2914,7 +2914,7 @@ function MainDesktopApp() {
                                       ({formatAysId(peerCode)})
                                     </span>
                                     {h.proUserName && (
-                                      <span className="text-[10px] rounded-full bg-[#E5F1FF] text-[#0071E3] px-1.5 py-0.5 font-medium">
+                                      <span className="text-[10px] rounded-full bg-[#FEF2F2] text-[#DC2626] px-1.5 py-0.5 font-medium">
                                         Pro
                                       </span>
                                     )}
@@ -3025,7 +3025,7 @@ function MainDesktopApp() {
                                 })
                               }
                               title="Düzenle / Klasör değiştir"
-                              className="p-1 text-[#86868B] hover:text-[#0071E3]"
+                              className="p-1 text-[#86868B] hover:text-[#DC2626]"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -3125,7 +3125,7 @@ function MainDesktopApp() {
                   onChange={(e) =>
                     setEditDeviceModal({ ...editDeviceModal, favorite: e.target.checked })
                   }
-                  className="accent-[#0071E3]"
+                  className="accent-[#DC2626]"
                 />
               </label>
               {editDeviceModal.favorite && (
@@ -3415,7 +3415,7 @@ function MainDesktopApp() {
                       type="checkbox"
                       checked={unattendedEnabled}
                       onChange={(e) => setUnattendedEnabled(e.target.checked)}
-                      className="accent-[#0071E3] h-4 w-4"
+                      className="accent-[#DC2626] h-4 w-4"
                     />
                   </label>
                   <input
@@ -3531,7 +3531,7 @@ function MainDesktopApp() {
                             setInstallingService(false);
                           }
                         }}
-                        className="shrink-0 rounded-full bg-[#0071E3] text-white px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                        className="shrink-0 rounded-full bg-[#DC2626] text-white px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
                       >
                         {installingService ? 'Kuruluyor...' : 'Servisi Kur'}
                       </button>
@@ -3573,7 +3573,7 @@ function MainDesktopApp() {
                           <button
                             type="button"
                             onClick={() => setBlockedIds((prev) => prev.filter((x) => x !== bid))}
-                            className="text-[11px] text-[#0071E3] hover:underline"
+                            className="text-[11px] text-[#DC2626] hover:underline"
                           >
                             Kaldır
                           </button>
@@ -3644,7 +3644,7 @@ function MainDesktopApp() {
                     type="checkbox"
                     checked={perms[k]}
                     onChange={(e) => setPerms((p) => ({ ...p, [k]: e.target.checked }))}
-                    className="accent-[#0071E3]"
+                    className="accent-[#DC2626]"
                   />
                 </label>
               ))}
@@ -3653,7 +3653,7 @@ function MainDesktopApp() {
             {/* Onay Öncesi Canlı Sohbet */}
             <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
               <div className="text-[11px] font-semibold text-[#6E6E73] flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-[#0071E3]" /> Sohbet
+                <MessageSquare className="w-3.5 h-3.5 text-[#DC2626]" /> Sohbet
               </div>
               <div className="max-h-28 overflow-y-auto space-y-1.5 text-xs">
                 {preChatLogs.length === 0 ? (
@@ -3665,7 +3665,7 @@ function MainDesktopApp() {
                     <div key={c.id} className={`flex flex-col ${c.isMe ? 'items-end' : 'items-start'}`}>
                       <div
                         className={`max-w-[85%] px-3 py-1.5 rounded-2xl text-xs ${
-                          c.isMe ? 'bg-[#0071E3] text-white' : 'bg-white text-[#1D1D1F] border border-black/5'
+                          c.isMe ? 'bg-[#DC2626] text-white' : 'bg-white text-[#1D1D1F] border border-black/5'
                         }`}
                       >
                         {c.text}

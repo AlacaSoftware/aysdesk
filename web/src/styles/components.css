@@ -1264,15 +1264,15 @@
 }
 
 .ds-badge-accent {
-  background-color: #eff4ff;
+  background-color: #fef2f2;
   color: var(--accent);
   border-color: var(--accent);
 }
 
 .ds-root[data-ds-theme='dark'] .ds-badge-accent {
-  background-color: #162447;
-  color: #93c5fd;
-  border-color: #3b82f6;
+  background-color: #3b171a;
+  color: #fca5a5;
+  border-color: #dc2626;
 }
 
 /* Ürün Ekran Görüntüsü Çerçevesi (Tek Yumuşak Gölge + 3 Noktalı Üst Bar) */

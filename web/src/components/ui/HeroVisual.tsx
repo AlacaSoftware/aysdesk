@@ -345,7 +345,7 @@ export const HeroVisual: React.FC<HeroVisualProps> = ({
           <text x="64" y="202" fill="var(--text-muted)" fontSize="12" fontFamily="var(--font-sans)">
             Kurumsal vurgu rengi
           </text>
-          {['#2563EB', '#1D4FD8', '#0F766E', '#15803D', '#B91C1C', '#B45309', '#4338CA', '#1F2328'].map((hex, i) => (
+          {['#DC2626', '#B91C1C', '#0F766E', '#15803D', '#2563EB', '#B45309', '#4338CA', '#1F2328'].map((hex, i) => (
             <circle
               key={hex}
               cx={74 + i * 32}

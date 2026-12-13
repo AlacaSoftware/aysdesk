@@ -20,8 +20,8 @@ interface Props {
 }
 
 const PRESET_COLORS = [
-  '#2563EB',
-  '#1D4FD8',
+  '#DC2626',
+  '#B91C1C',
   '#0F766E',
   '#15803D',
   '#B91C1C',
@@ -40,7 +40,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
   const versionInfo = `v${latestVersion || __APP_VERSION__}`;
   const [config, setConfig] = useState<BrandingConfig>({
     ...DEFAULT_BRANDING,
-    accentColor: '#2563EB',
+    accentColor: '#DC2626',
     serverUrl: defaultServerUrl,
     serverPublicKey: defaultPublicKey,
   });

@@ -937,11 +937,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             isDesktopPro ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                 <img
-                  src="./alaca-logo.svg"
-                  alt="Alaca Yazılım"
-                  width={20}
-                  height={20}
-                  style={{ objectFit: 'contain', flexShrink: 0 }}
+                  src="./icon-pro.png"
+                  alt="AysDesk Professional"
+                  width={24}
+                  height={24}
+                  style={{ objectFit: 'contain', borderRadius: '5px', flexShrink: 0 }}
                 />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
@@ -965,11 +965,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, textDecoration: 'none', color: 'inherit' }}
               >
                 <img
-                  src="/alaca-logo.svg"
-                  alt="Alaca Yazılım"
-                  width={20}
-                  height={20}
-                  style={{ objectFit: 'contain', flexShrink: 0 }}
+                  src="/pro-icon.png"
+                  alt="AysDesk Professional"
+                  width={24}
+                  height={24}
+                  style={{ objectFit: 'contain', borderRadius: '5px', flexShrink: 0 }}
                 />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
@@ -1035,7 +1035,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     cursor: 'pointer',
                     fontSize: '14px',
                     fontWeight: active ? 600 : 500,
-                    backgroundColor: active ? '#EFF4FF' : 'transparent',
+                    backgroundColor: active ? '#FEF2F2' : 'transparent',
                     color: active ? 'var(--accent)' : 'var(--text)',
                   }}
                 >
@@ -1078,7 +1078,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                   fontSize: '14px',
                   fontWeight: section === 'team' || section === 'integration' ? 600 : 500,
                   backgroundColor:
-                    section === 'team' || section === 'integration' ? '#EFF4FF' : 'transparent',
+                    section === 'team' || section === 'integration' ? '#FEF2F2' : 'transparent',
                   color:
                     section === 'team' || section === 'integration' ? 'var(--accent)' : 'var(--text)',
                 }}
@@ -1121,7 +1121,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                       cursor: 'pointer',
                       fontSize: '14px',
                       fontWeight: section === 'team' ? 600 : 500,
-                      backgroundColor: section === 'team' ? '#EFF4FF' : 'transparent',
+                      backgroundColor: section === 'team' ? '#FEF2F2' : 'transparent',
                       color: section === 'team' ? 'var(--accent)' : 'var(--text)',
                     }}
                   >
@@ -1149,7 +1149,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                       cursor: 'pointer',
                       fontSize: '14px',
                       fontWeight: section === 'integration' ? 600 : 500,
-                      backgroundColor: section === 'integration' ? '#EFF4FF' : 'transparent',
+                      backgroundColor: section === 'integration' ? '#FEF2F2' : 'transparent',
                       color: section === 'integration' ? 'var(--accent)' : 'var(--text)',
                     }}
                   >
@@ -1339,10 +1339,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           <img
-            src={isDesktopPro ? './alaca-logo.svg' : '/alaca-logo.svg'}
-            alt="Alaca Yazılım"
-            width={22}
-            height={22}
+            src={isDesktopPro ? './icon-pro.png' : '/pro-icon.png'}
+            alt="AysDesk Professional"
+            width={24}
+            height={24}
+            style={{ objectFit: 'contain', borderRadius: '5px' }}
           />
           <span style={{ fontSize: '15px', fontWeight: 600 }} className="truncate">
             AysDesk Pro
@@ -1443,7 +1444,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                       <div
                         style={{
                           minHeight: '40px',
-                          backgroundColor: active ? '#EFF4FF' : 'transparent',
+                          backgroundColor: active ? '#FEF2F2' : 'transparent',
                           color: active ? 'var(--accent)' : 'var(--text)',
                           borderRadius: 'var(--radius)',
                           padding: '0 8px',

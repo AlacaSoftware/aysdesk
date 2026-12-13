@@ -825,8 +825,8 @@ export const ViewerSessionView: React.FC<Props> = ({
             {targetAvatar ? (
               <img src={targetAvatar} alt="" className="h-11 w-11 rounded-full object-cover border border-black/10" />
             ) : (
-              <div className="h-11 w-11 rounded-full bg-[#0071E3]/12 flex items-center justify-center">
-                <div className="h-5 w-5 rounded-full border-2 border-[#0071E3] border-t-transparent animate-spin" />
+              <div className="h-11 w-11 rounded-full bg-[#DC2626]/12 flex items-center justify-center">
+                <div className="h-5 w-5 rounded-full border-2 border-[#DC2626] border-t-transparent animate-spin" />
               </div>
             )}
             <div className="min-w-0 flex-1">
@@ -871,7 +871,7 @@ export const ViewerSessionView: React.FC<Props> = ({
 
               <div className="rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.06] p-3 space-y-2">
                 <div className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#A1A1A6] flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-[#0071E3]" /> Sohbet
+                  <MessageSquare className="w-3.5 h-3.5 text-[#DC2626]" /> Sohbet
                 </div>
                 <div className="max-h-32 overflow-y-auto space-y-1.5 text-xs">
                   {preChatLogs.length === 0 ? (
@@ -883,7 +883,7 @@ export const ViewerSessionView: React.FC<Props> = ({
                       <div key={c.id} className={`flex flex-col ${c.isMe ? 'items-end' : 'items-start'}`}>
                         <div
                           className={`max-w-[85%] px-3 py-1.5 rounded-2xl text-xs ${
-                            c.isMe ? 'bg-[#0071E3] text-white' : 'bg-white text-[#1D1D1F] border border-black/5'
+                            c.isMe ? 'bg-[#DC2626] text-white' : 'bg-white text-[#1D1D1F] border border-black/5'
                           }`}
                         >
                           {c.text}
@@ -1204,7 +1204,7 @@ export const ViewerSessionView: React.FC<Props> = ({
                     {c.file && (
                       <div className={`mt-1 flex items-center justify-between gap-2 rounded-xl p-2 ${c.isMe ? 'bg-black/20' : 'bg-white border border-black/5'}`}>
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <FileText className={`w-3.5 h-3.5 shrink-0 ${c.isMe ? 'text-white' : 'text-[#0071E3]'}`} />
+                          <FileText className={`w-3.5 h-3.5 shrink-0 ${c.isMe ? 'text-white' : 'text-[#DC2626]'}`} />
                           <div className="min-w-0">
                             <div className="font-medium truncate">{c.file.name}</div>
                             <div className={`text-[10px] ${c.isMe ? 'text-white/75' : 'text-[#86868B]'}`}>
@@ -1215,7 +1215,7 @@ export const ViewerSessionView: React.FC<Props> = ({
                         <button
                           onClick={() => void downloadChatFile(c.file!)}
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold shrink-0 ${
-                            c.isMe ? 'bg-white text-[#1D1D1F]' : 'bg-[#0071E3] text-white'
+                            c.isMe ? 'bg-white text-[#1D1D1F]' : 'bg-[#DC2626] text-white'
                           }`}
                         >
                           <Download className="w-3 h-3" /> İndir
