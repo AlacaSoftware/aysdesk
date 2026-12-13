@@ -13,7 +13,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
         <div style={{ maxWidth: '760px' }}>
           <h1 className="ds-h1">Hakkımızda</h1>
           <p className="ds-body" style={{ marginTop: 'var(--space-16)', color: 'var(--text-muted)' }}>
-            AysDesk, Alaca Yazılım ve AYS Yazılım Mühendisliği bünyesinde geliştirilen, kurumsal
+            AysDesk, AYS Yazılım Mühendisliği bünyesinde geliştirilen, kurumsal
             teknik destek ve şirket içi BT operasyonları için tasarlanmış uzak masaüstü platformudur.
           </p>
 
@@ -28,7 +28,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
             }}
           >
             <div>
-              <h2 className="ds-h2">Alaca Yazılım ve AYS Yazılım Mühendisliği</h2>
+              <h2 className="ds-h2">AYS Yazılım Mühendisliği</h2>
               <p className="ds-body" style={{ marginTop: 'var(--space-12)' }}>
                 Kurumsal iş yazılımları, ERP entegrasyonları ve saha destek altyapıları geliştiren
                 mühendislik ekibimiz, uzak erişim süreçlerinde dış bulut bağımlılığını ortadan
@@ -78,15 +78,6 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
                 alignItems: 'center',
               }}
             >
-              <a
-                href="https://alacayazilim.com.tr"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ds-link"
-              >
-                <span>alacayazilim.com.tr</span>
-                <ExternalLink size={15} aria-hidden="true" />
-              </a>
               <a
                 href="https://www.aysyazilim.com/"
                 target="_blank"

@@ -15,7 +15,7 @@ export interface BrandingConfig {
   defaultPermissions: SessionPermissions;
   ipWhitelist: string[];
   lanOnlyMode: boolean;
-  /** Sabit AysDesk / Alaca Yazılım ibaresi */
+  /** Sabit AysDesk / AYS Yazılım ibaresi */
   poweredByText: string;
 }
 
@@ -44,7 +44,7 @@ export interface SavedDevice {
 
 export const DEFAULT_BRANDING: BrandingConfig = {
   appName: 'AysDesk',
-  companyName: 'Alaca Yazılım',
+  companyName: 'AYS Yazılım',
   tagline: 'Hızlı, güvenli ve açık kaynaklı uzak masaüstü.',
   accentColor: '#DC2626',
   serverUrl: 'ws://localhost:8787',
@@ -62,7 +62,7 @@ export const DEFAULT_BRANDING: BrandingConfig = {
   },
   ipWhitelist: [],
   lanOnlyMode: false,
-  poweredByText: 'Powered by AysDesk · Alaca Yazılım',
+  poweredByText: 'Powered by AysDesk · AYS Yazılım',
 };
 
 export interface PeerInfo {

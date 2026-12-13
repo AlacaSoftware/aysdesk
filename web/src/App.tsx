@@ -42,7 +42,7 @@ const ROUTE_META_MAP = Object.fromEntries(
 
 const NOT_FOUND_META = {
   path: '/404',
-  title: 'Sayfa Bulunamadı (404) — AysDesk | Alaca Yazılım',
+  title: 'Sayfa Bulunamadı (404) — AysDesk | AYS Yazılım',
   description: 'Aradığınız sayfa AysDesk üzerinde bulunamadı.',
   robots: 'noindex, nofollow',
 };

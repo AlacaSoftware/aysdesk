@@ -200,7 +200,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <div className="ds-container" style={{ position: 'relative', zIndex: 2 }}>
           <div className="ds-hero-grid">
             <div className="ds-hero-copy">
-              <Eyebrow>Alaca Yazılım · Kurumsal Uzak Masaüstü</Eyebrow>
+              <Eyebrow>AYS Yazılım · Kurumsal Uzak Masaüstü</Eyebrow>
               <h1 className="ds-hero-h1">Uzak masaüstü, kendi kontrolünüzde</h1>
               <p className="ds-body" style={{ marginTop: 'var(--space-16)', fontSize: '17px' }}>
                 Windows bilgisayarlara kurulum gerektirmeden tarayıcıdan veya masaüstü istemcisiyle
@@ -755,9 +755,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
               <div className="lg:col-span-6">
                 <Eyebrow>Kurumsal güvence</Eyebrow>
-                <h2 className="ds-marketing-h2">Alaca Yazılım ve AYS Yazılım mühendisliği</h2>
+                <h2 className="ds-marketing-h2">AYS Yazılım mühendisliği</h2>
                 <p className="ds-body" style={{ marginTop: 'var(--space-16)' }}>
-                  AysDesk, kurumsal ERP ve teknik destek ekipleri için Alaca Yazılım ve AYS Yazılım
+                  AysDesk, kurumsal ERP ve teknik destek ekipleri için AYS Yazılım
                   tarafından geliştirilmektedir. Kurumsal geçiş ve sunucu kurulumu için destek
                   hattımızdan doğrudan bilgi alabilirsiniz.
                 </p>
@@ -769,9 +769,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     </a>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-24)' }}>
-                    <InlineLink href="https://alacayazilim.com.tr" target="_blank" rel="noopener noreferrer">
-                      alacayazilim.com.tr
-                    </InlineLink>
                     <InlineLink href="https://www.aysyazilim.com/" target="_blank" rel="noopener noreferrer">
                       aysyazilim.com
                     </InlineLink>

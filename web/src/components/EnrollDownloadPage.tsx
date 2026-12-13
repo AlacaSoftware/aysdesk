@@ -39,10 +39,10 @@ export const EnrollDownloadPage: React.FC<Props> = ({ code }) => {
     <div className="ds-root" style={{ justifyContent: 'center', padding: 'var(--space-24) var(--container-pad)' }}>
       <div className="ds-card" style={{ width: '100%', maxWidth: '520px', margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <img src="/alaca-logo.svg" alt="Alaca Yazılım logosu" width={28} height={28} />
+          <img src="/alaca-logo.svg" alt="AYS Yazılım logosu" width={28} height={28} />
           <div>
             <div className="ds-brand-title">AysDesk</div>
-            <div className="ds-brand-sub">Alaca Yazılım Kurumsal Destek</div>
+            <div className="ds-brand-sub">AYS Yazılım Kurumsal Destek</div>
           </div>
         </div>
 
@@ -125,7 +125,7 @@ export const EnrollDownloadPage: React.FC<Props> = ({ code }) => {
             </ol>
 
             <div style={{ fontSize: '14px', color: 'var(--text-muted)', paddingTop: 'var(--space-8)' }}>
-              Powered by AysDesk · Alaca Yazılım
+              Powered by AysDesk · AYS Yazılım
             </div>
           </>
         )}

@@ -177,7 +177,7 @@ const ADMIN_HTML = `<!doctype html>
       <div id="setupErr" class="alert hidden"></div>
       <button type="submit" class="btn" style="width:100%;margin-top:16px;padding:12px">Kurulumu Tamamla ve Sunucuyu Başlat</button>
     </form>
-    <p class="muted" style="margin-top:16px;text-align:center">Powered by AysDesk · Alaca Yazılım</p>
+    <p class="muted" style="margin-top:16px;text-align:center">Powered by AysDesk · AYS Yazılım</p>
   </div>
 
   <!-- 2. YÖNETİCİ GİRİŞ EKRANI -->
@@ -189,7 +189,7 @@ const ADMIN_HTML = `<!doctype html>
       <div id="loginErr" class="alert hidden"></div>
       <button type="submit" class="btn" style="width:100%;margin-top:14px;padding:11px">Giriş Yap</button>
     </form>
-    <p class="muted" style="margin-top:16px;text-align:center">Powered by AysDesk · Alaca Yazılım</p>
+    <p class="muted" style="margin-top:16px;text-align:center">Powered by AysDesk · AYS Yazılım</p>
   </div>
 
   <!-- 3. YÖNETİM PANELİ -->
@@ -266,7 +266,7 @@ const ADMIN_HTML = `<!doctype html>
       <div id="logsList" style="max-height:280px;overflow:auto"></div>
     </div>
 
-    <div class="footer">Powered by AysDesk · Alaca Yazılım — Self-Host Server Console</div>
+    <div class="footer">Powered by AysDesk · AYS Yazılım — Self-Host Server Console</div>
   </div>
 </div>
 

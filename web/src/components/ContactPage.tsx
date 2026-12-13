@@ -17,7 +17,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
           <h1 className="ds-h1">İletişim</h1>
           <p className="ds-body" style={{ marginTop: 'var(--space-16)', color: 'var(--text-muted)' }}>
             AysDesk kurulumu, AysDesk Professional ekip yönetimi veya kendi sunucunuzda devreye alma
-            süreçleri için Alaca Yazılım ve AYS Yazılım ekibine doğrudan ulaşabilirsiniz.
+            süreçleri için AYS Yazılım ekibine doğrudan ulaşabilirsiniz.
           </p>
 
           <div
@@ -47,18 +47,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
             <div className="ds-card">
               <h2 className="ds-h3">Kurumsal kanallar</h2>
               <p className="ds-muted">
-                Alaca Yazılım ve AYS Yazılım Mühendisliği resmi iletişim kanalları:
+                AYS Yazılım Mühendisliği resmi iletişim kanalları:
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
-                <a
-                  href="https://alacayazilim.com.tr"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ds-link"
-                >
-                  <span>alacayazilim.com.tr</span>
-                  <ExternalLink size={15} aria-hidden="true" />
-                </a>
                 <a
                   href="https://www.aysyazilim.com/"
                   target="_blank"

@@ -4,7 +4,7 @@
     "category": "Genel",
     "featured": true,
     "question": "AysDesk nedir ve hangi platformlarda çalışır?",
-    "answer": "AysDesk, Alaca Yazılım tarafından geliştirilen uzak masaüstü ve teknik destek uygulamasıdır. Masaüstü istemcisi Windows 10 ve Windows 11 (64-bit) sistemlerde çalışır; Web’den Bağlan arayüzü güncel tarayıcılardan kullanılabilir ve AysDesk Server Linux Docker ile Windows Server ortamlarını destekler."
+    "answer": "AysDesk, AYS Yazılım tarafından geliştirilen uzak masaüstü ve teknik destek uygulamasıdır. Masaüstü istemcisi Windows 10 ve Windows 11 (64-bit) sistemlerde çalışır; Web’den Bağlan arayüzü güncel tarayıcılardan kullanılabilir ve AysDesk Server Linux Docker ile Windows Server ortamlarını destekler."
   },
   {
     "id": "genel-kurulum",
@@ -116,7 +116,7 @@
     "id": "lisans-ucret",
     "category": "Lisans ve Destek",
     "question": "AysDesk’in kullanım ve lisans modeli nasıldır?",
-    "answer": "AysDesk açık kaynaklı olarak geliştirilmektedir ve standart masaüstü istemcisi doğrudan indirilebilir. Kurumsal destek, AysDesk Professional veya özel sunucu devreye alma ihtiyaçları için İletişim sayfası üzerinden Alaca Yazılım ekibiyle görüşebilirsiniz."
+    "answer": "AysDesk açık kaynaklı olarak geliştirilmektedir ve standart masaüstü istemcisi doğrudan indirilebilir. Kurumsal destek, AysDesk Professional veya özel sunucu devreye alma ihtiyaçları için İletişim sayfası üzerinden AYS Yazılım ekibiyle görüşebilirsiniz."
   },
   {
     "id": "lisans-erp",
@@ -134,6 +134,6 @@
     "id": "lisans-destek",
     "category": "Lisans ve Destek",
     "question": "Teknik destek ve kurumsal bilgi için nasıl ulaşabilirim?",
-    "answer": "Alaca Yazılım ve AYS Yazılım kurumsal destek hattı olan +90 216 354 6400 numarasından bizimle iletişime geçebilir veya İletişim (/contact) sayfasını kullanabilirsiniz."
+    "answer": "AYS Yazılım kurumsal destek hattı olan +90 216 354 6400 numarasından bizimle iletişime geçebilir veya İletişim (/contact) sayfasını kullanabilirsiniz."
   }
 ]

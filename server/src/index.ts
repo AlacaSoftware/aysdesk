@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
@@ -361,7 +361,7 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
     }
     console.log(`  Sunucu Public Key    → ${identity.publicKey}`);
     console.log(`  Template .exe Durumu → ${hasMasterTemplateExe() ? 'HAZIR (Gerçek .exe üretir)' : 'Henüz derlenmedi'}`);
-    console.log(`  Powered by AysDesk · Alaca Yazılım`);
+    console.log(`  Powered by AysDesk · AYS Yazılım`);
   });
 }
 

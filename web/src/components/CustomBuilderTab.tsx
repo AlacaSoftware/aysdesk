@@ -95,7 +95,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
     const effectiveName =
       config.appName.trim() && config.appName.trim() !== 'AysDesk'
         ? config.appName.trim()
-        : config.companyName.trim() && config.companyName.trim() !== 'Alaca Yazılım'
+        : config.companyName.trim() && config.companyName.trim() !== 'AYS Yazılım'
           ? config.companyName.trim()
           : config.appName.trim() || 'AysDeskCustom';
     return (
@@ -117,7 +117,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
       const effectiveAppName =
         config.appName.trim() && config.appName.trim() !== 'AysDesk'
           ? config.appName.trim()
-          : config.companyName.trim() && config.companyName.trim() !== 'Alaca Yazılım'
+          : config.companyName.trim() && config.companyName.trim() !== 'AYS Yazılım'
             ? config.companyName.trim()
             : config.appName.trim() || 'AysDesk';
 
@@ -463,7 +463,7 @@ export const CustomBuilderTab: React.FC<Props> = ({
                 <div>Yalnızca yerel ağ (LAN-Only) etkin</div>
               )}
               <div style={{ paddingTop: '4px' }}>
-                {config.companyName || 'Alaca Yazılım'} · {config.poweredByText}
+                {config.companyName || 'AYS Yazılım'} · {config.poweredByText}
               </div>
             </div>
           </div>

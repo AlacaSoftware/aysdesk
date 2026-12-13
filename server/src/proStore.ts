@@ -273,7 +273,7 @@ export function ensureBootstrapOrganization(): {
     return { organization: db.organizations[0], createdBootstrap: false };
   }
 
-  const orgName = (process.env.AYSDESK_BOOTSTRAP_ORG || 'Alaca Yazılım').trim();
+  const orgName = (process.env.AYSDESK_BOOTSTRAP_ORG || 'AYS Yazılım').trim();
   const ownerEmail = (process.env.AYSDESK_BOOTSTRAP_EMAIL || 'admin@aysdesk.local').trim().toLowerCase();
   const envPass = (process.env.AYSDESK_BOOTSTRAP_PASSWORD || '').trim();
   const ownerPass = envPass || crypto.randomBytes(12).toString('base64url');
@@ -382,7 +382,7 @@ export function completeInitialProSetup(input: {
     throw new Error('İlk kurulum zaten tamamlandı.');
   }
   const db = loadDb();
-  const orgName = input.organizationName.trim() || 'Alaca Yazılım';
+  const orgName = input.organizationName.trim() || 'AYS Yazılım';
   const email = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim() || email;
 

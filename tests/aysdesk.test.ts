@@ -80,7 +80,7 @@ test('normalizeVideoPointer: geniş ekranda sol/sağ pillarbox boşluğunu doğr
   assert.ok(Math.abs(rightEdge.x - 1.0) < 0.001);
 });
 
-test('slugifyExeName & sanitizeBranding: Türkçe karakter dönüşümü ve Alaca ibaresi koruması', () => {
+test('slugifyExeName & sanitizeBranding: Türkçe karakter dönüşümü ve AYS Yazılım ibaresi koruması', () => {
   assert.equal(slugifyExeName('Çağrı Şirket ĞüÖ'), 'CagriSirketGuO');
   assert.equal(slugifyExeName('   '), 'AysDeskCustom');
 
@@ -95,7 +95,7 @@ test('slugifyExeName & sanitizeBranding: Türkçe karakter dönüşümü ve Alac
   );
   assert.equal(cfg.appName, 'FirmaDesk');
   assert.equal(cfg.accentColor, DEFAULT_BRANDING.accentColor);
-  assert.equal(cfg.poweredByText, 'Powered by AysDesk · Alaca Yazılım');
+  assert.equal(cfg.poweredByText, 'Powered by AysDesk · AYS Yazılım');
 });
 
 test('IP Whitelist (CIDR) ve LAN-Only güvenlik kuralları', () => {

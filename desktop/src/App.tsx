@@ -2303,13 +2303,13 @@ function MainDesktopApp() {
         <div className="flex items-center gap-3">
           {proMode ? (
             <div className="h-8 w-8 rounded-xl bg-[#141524] border border-white/15 flex items-center justify-center p-1.5 shadow-sm">
-              <img src="./alaca-logo.svg" alt="Alaca Yazılım" className="h-full w-full object-contain brightness-0 invert" />
+              <img src="./alaca-logo.svg" alt="AYS Yazılım" className="h-full w-full object-contain brightness-0 invert" />
             </div>
           ) : branding.logoDataUrl ? (
             <img src={branding.logoDataUrl} alt="logo" className="h-9 w-9 rounded-xl object-contain" />
           ) : (
             <div className="h-9 w-9 rounded-xl bg-white dark:bg-white/[0.08] border border-black/10 dark:border-white/15 flex items-center justify-center p-1.5 shadow-sm">
-              <img src="./alaca-logo.svg" alt="Alaca Yazılım" className="alaca-logo-adaptive h-full w-full object-contain" />
+              <img src="./alaca-logo.svg" alt="AYS Yazılım" className="alaca-logo-adaptive h-full w-full object-contain" />
             </div>
           )}
           <div>
@@ -3270,11 +3270,11 @@ function MainDesktopApp() {
         </div>
       )}
 
-      {/* Sabit Zarif AysDesk / Alaca Yazılım İmzası */}
+      {/* Sabit Zarif AysDesk / AYS Yazılım İmzası */}
       <footer className="px-5 py-2.5 shrink-0 border-t border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-[#16161B]/85 flex items-center justify-between text-[11px] text-[#86868B]">
         <span>{hostname}</span>
         <span className="inline-flex items-center gap-1.5 font-medium text-[#6E6E73]">
-          <img src="./alaca-logo.svg" alt="Alaca" className="alaca-logo-adaptive h-3.5 w-3.5 object-contain" />
+          <img src="./alaca-logo.svg" alt="AYS Yazılım" className="alaca-logo-adaptive h-3.5 w-3.5 object-contain" />
           {branding.poweredByText}
         </span>
       </footer>

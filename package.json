@@ -2,7 +2,7 @@
   "name": "aysdesk",
   "version": "1.0.0",
   "private": true,
-  "description": "AysDesk - Open-source, white-label, self-hostable Remote Desktop by Alaca Yazilim",
+  "description": "AysDesk - Open-source, white-label, self-hostable Remote Desktop by AYS Yazilim",
   "workspaces": [
     "shared",
     "server",

@@ -116,7 +116,7 @@ function trySignExeBuffer(exeBuf: Buffer): Buffer {
     const pfxPass = process.env.AYSDESK_SIGN_PASSWORD || '';
     const psScript = pfxPath
       ? `$p = ConvertTo-SecureString '${pfxPass.replace(/'/g, "''")}' -AsPlainText -Force; $c = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2('${pfxPath.replace(/'/g, "''")}', $p); Set-AuthenticodeSignature -FilePath '${tmpFile.replace(/'/g, "''")}' -Certificate $c -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com' | Out-Null`
-      : `$c = Get-ChildItem Cert:\\CurrentUser\\My -CodeSigningCert | Where-Object { $_.Subject -like '*Alaca Yazilim*' } | Select-Object -First 1; if ($c) { Set-AuthenticodeSignature -FilePath '${tmpFile.replace(/'/g, "''")}' -Certificate $c -HashAlgorithm SHA256 | Out-Null }`;
+      : `$c = Get-ChildItem Cert:\\CurrentUser\\My -CodeSigningCert | Where-Object { $_.Subject -like '*AYS Yazilim*' } | Select-Object -First 1; if ($c) { Set-AuthenticodeSignature -FilePath '${tmpFile.replace(/'/g, "''")}' -Certificate $c -HashAlgorithm SHA256 | Out-Null }`;
 
     execFileSync('powershell', ['-NoProfile', '-Command', psScript], {
       stdio: 'ignore',
@@ -174,7 +174,7 @@ export function buildPatchedExe(config: BrandingConfig): Buffer | null {
       vi.setStringValues(targetLang, {
         FileDescription: `${config.appName} — ${config.poweredByText}`,
         ProductName: config.appName,
-        CompanyName: config.companyName || 'Alaca Yazılım',
+        CompanyName: config.companyName || 'AYS Yazılım',
         OriginalFilename: safeFile,
         InternalName: slugifyExeName(config.appName),
       });

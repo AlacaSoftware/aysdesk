@@ -63,7 +63,6 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
       links: [
         { label: 'Hakkımızda', href: '/about' },
         { label: 'İletişim', href: '/contact' },
-        { label: 'Alaca Yazılım', href: 'https://alacayazilim.com.tr', external: true },
         { label: 'AYS Yazılım', href: 'https://www.aysyazilim.com/', external: true },
         { label: '+90 216 354 6400', href: 'tel:+902163546400', externalLinkNoIcon: true },
       ],
@@ -171,7 +170,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
 
         <div className="ds-footer-bottom">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
-            <span>Powered by AysDesk · Alaca Yazılım &amp; AYS Yazılım</span>
+            <span>Powered by AysDesk · AYS Yazılım</span>
           </div>
 
           <div className="ds-theme-switcher" role="group" aria-label="Tema seçimi">

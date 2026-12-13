@@ -2,84 +2,84 @@
   {
     "key": "landing",
     "path": "/",
-    "title": "AysDesk — Uzak Masaüstü Bağlantısı | Alaca Yazılım",
+    "title": "AysDesk — Uzak Masaüstü Bağlantısı | AYS Yazılım",
     "description": "AysDesk, Windows bilgisayarlara kurulum gerektirmeden tarayıcıdan veya masaüstü istemcisiyle bağlanmanızı sağlar.",
     "robots": "index, follow"
   },
   {
     "key": "products",
     "path": "/products",
-    "title": "Ürünler — AysDesk Uzak Masaüstü Ailesi | Alaca Yazılım",
+    "title": "Ürünler — AysDesk Uzak Masaüstü Ailesi | AYS Yazılım",
     "description": "AysDesk, AysDesk Professional, AysDesk Server ve Özel Marka çözümlerini karşılaştırın ve ihtiyacınıza uygun sürümü seçin.",
     "robots": "index, follow"
   },
   {
     "key": "downloads",
     "path": "/downloads",
-    "title": "İndirmeler — AysDesk | Alaca Yazılım",
+    "title": "İndirmeler — AysDesk | AYS Yazılım",
     "description": "AysDesk, AysDesk Professional, Özel Marka Oluşturucu ve AysDesk Server indirme paketleri.",
     "robots": "index, follow"
   },
   {
     "key": "connect",
     "path": "/connect",
-    "title": "Web'den Bağlan — AysDesk | Alaca Yazılım",
+    "title": "Web'den Bağlan — AysDesk | AYS Yazılım",
     "description": "Tarayıcı üzerinden 9 haneli oturum adresiyle uzak masaüstü bağlantısı kurun.",
     "robots": "index, follow"
   },
   {
     "key": "aysdesk",
     "path": "/aysdesk",
-    "title": "AysDesk Masaüstü — Kurulumsuz Uzak Masaüstü | Alaca Yazılım",
+    "title": "AysDesk Masaüstü — Kurulumsuz Uzak Masaüstü | AYS Yazılım",
     "description": "Tek yürütülebilir dosya ile Windows 10/11 bilgisayarlara bağlanın.",
     "robots": "index, follow"
   },
   {
     "key": "pro-promo",
     "path": "/pro",
-    "title": "AysDesk Professional — Kurumsal Destek Konsolu | Alaca Yazılım",
+    "title": "AysDesk Professional — Kurumsal Destek Konsolu | AYS Yazılım",
     "description": "Destek ekipleri için müşteri klasörleri, rol bazlı yetkiler ve ERP/webhook entegrasyonu.",
     "robots": "index, follow"
   },
   {
     "key": "download",
     "path": "/server",
-    "title": "Kendi Sunucunuzda Kurulum — AysDesk Server | Alaca Yazılım",
+    "title": "Kendi Sunucunuzda Kurulum — AysDesk Server | AYS Yazılım",
     "description": "AysDesk sinyal ve aktarım servisini Docker Compose veya Windows Server üzerinde barındırın.",
     "robots": "index, follow"
   },
   {
     "key": "builder",
     "path": "/custom",
-    "title": "Özel Marka Oluşturucu — AysDesk | Alaca Yazılım",
+    "title": "Özel Marka Oluşturucu — AysDesk | AYS Yazılım",
     "description": "Kurumunuza özel ad, logo ve sunucu ayarlarıyla derlenmiş AysDesk istemcisi oluşturun.",
     "robots": "index, follow"
   },
   {
     "key": "faq",
     "path": "/faq",
-    "title": "Sık Sorulan Sorular — AysDesk | Alaca Yazılım",
+    "title": "Sık Sorulan Sorular — AysDesk | AYS Yazılım",
     "description": "AysDesk kurulum, WebRTC (DTLS) şifreleme, kendi sunucunuzda barındırma ve kurumsal destek hakkında sık sorulan sorular.",
     "robots": "index, follow"
   },
   {
     "key": "guide",
     "path": "/guide",
-    "title": "Kullanım Kılavuzu — AysDesk | Alaca Yazılım",
+    "title": "Kullanım Kılavuzu — AysDesk | AYS Yazılım",
     "description": "AysDesk 9 haneli adres paylaşımı, şifreli erişim ve oturum kontrolü adımları.",
     "robots": "index, follow"
   },
   {
     "key": "about",
     "path": "/about",
-    "title": "Hakkımızda — Alaca Yazılım & AYS Yazılım | AysDesk",
-    "description": "AysDesk uzak masaüstü platformunu geliştiren Alaca Yazılım ve AYS Yazılım Mühendisliği hakkında.",
+    "title": "Hakkımızda — AYS Yazılım | AysDesk",
+    "description": "AysDesk uzak masaüstü platformunu geliştiren AYS Yazılım Mühendisliği hakkında.",
     "robots": "index, follow"
   },
   {
     "key": "contact",
     "path": "/contact",
-    "title": "İletişim — AysDesk | Alaca Yazılım",
+    "title": "İletişim — AysDesk | AYS Yazılım",
     "description": "AysDesk kurumsal destek, sunucu kurulumu ve ekip hesabı talepleri için telefon ve iletişim kanalları.",
     "robots": "index, follow"
   },

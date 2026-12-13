@@ -46,7 +46,6 @@ const RESOURCES_LINKS = [
 const CORPORATE_LINKS = [
   { label: 'Hakkımızda', href: '/about', external: false },
   { label: 'İletişim', href: '/contact', external: false },
-  { label: 'Alaca Yazılım', href: 'https://alacayazilim.com.tr', external: true },
   { label: 'AYS Yazılım', href: 'https://www.aysyazilim.com/', external: true },
 ];
 
@@ -171,14 +170,14 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           >
             <img
               src="/alaca-logo.svg?v=2"
-              alt="Alaca Yazılım logosu"
+              alt="AYS Yazılım logosu"
               width={28}
               height={28}
               style={{ objectFit: 'contain', display: 'block' }}
             />
             <div>
               <div className="ds-brand-title">AysDesk</div>
-              <div className="ds-brand-sub">by Alaca Yazılım</div>
+              <div className="ds-brand-sub">by AYS Yazılım</div>
             </div>
           </a>
 
@@ -506,14 +505,14 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               <img
                 src="/alaca-logo.svg?v=2"
-                alt="Alaca Yazılım logosu"
+                alt="AYS Yazılım logosu"
                 width={26}
                 height={26}
                 style={{ objectFit: 'contain', display: 'block' }}
               />
               <div>
                 <div className="ds-brand-title">AysDesk</div>
-                <div className="ds-brand-sub">by Alaca Yazılım</div>
+                <div className="ds-brand-sub">by AYS Yazılım</div>
               </div>
             </a>
             <button
