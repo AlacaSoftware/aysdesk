@@ -965,7 +965,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, textDecoration: 'none', color: 'inherit' }}
               >
                 <img
-                  src="/pro-icon.png"
+                  src="/pro-icon.png?v=3"
                   alt="AysDesk Professional"
                   width={24}
                   height={24}
@@ -1339,7 +1339,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           <img
-            src={isDesktopPro ? './icon-pro.png' : '/pro-icon.png'}
+            src={isDesktopPro ? './icon-pro.png' : '/pro-icon.png?v=3'}
             alt="AysDesk Professional"
             width={24}
             height={24}

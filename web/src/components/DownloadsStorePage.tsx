@@ -258,7 +258,17 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
                 return (
                   <article key={pkg.id} className="ds-card ds-card-interactive">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-                      <Icon size={20} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                      {pkg.id === 'pro' ? (
+                        <img
+                          src="/pro-icon.png?v=3"
+                          alt="AysDesk Professional"
+                          width={24}
+                          height={24}
+                          style={{ objectFit: 'contain', display: 'block' }}
+                        />
+                      ) : (
+                        <Icon size={20} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                      )}
                       <span className="ds-muted">{versionText}</span>
                     </div>
                     <h3 className="ds-h3">{pkg.name}</h3>

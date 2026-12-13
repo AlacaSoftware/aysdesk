@@ -131,7 +131,17 @@ export const ProductsOverviewPage: React.FC<ProductsOverviewPageProps> = ({ onNa
                         gap: '12px',
                       }}
                     >
-                      <Icon size={20} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                      {prod.href === '/pro' ? (
+                        <img
+                          src="/pro-icon.png?v=3"
+                          alt="AysDesk Professional"
+                          width={24}
+                          height={24}
+                          style={{ objectFit: 'contain', display: 'block' }}
+                        />
+                      ) : (
+                        <Icon size={20} strokeWidth={1.75} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                      )}
                       {prod.recommended && <Badge tone="accent">Önerilen</Badge>}
                     </div>
                     <h3 className="ds-h3">{prod.name}</h3>

@@ -169,7 +169,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             aria-label="AysDesk Ana Sayfa"
           >
             <img
-              src="/alaca-logo.svg?v=2"
+              src={currentPath === '/pro' ? '/pro-icon.png?v=3' : '/alaca-logo.svg?v=2'}
               alt="AYS Yazılım logosu"
               width={28}
               height={28}
@@ -504,7 +504,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               aria-label="AysDesk Ana Sayfa"
             >
               <img
-                src="/alaca-logo.svg?v=2"
+                src={currentPath === '/pro' ? '/pro-icon.png?v=3' : '/alaca-logo.svg?v=2'}
                 alt="AYS Yazılım logosu"
                 width={26}
                 height={26}
