@@ -1230,8 +1230,8 @@
 }
 
 .ds-btn-inverse:hover:not(:disabled) {
-  background-color: #f1f5ff;
-  border-color: #f1f5ff;
+  background-color: var(--bg-tint);
+  border-color: var(--bg-tint);
 }
 
 .ds-btn-inverse-outline {
@@ -1393,7 +1393,7 @@
     right: -12px;
     top: 0;
     width: 66%;
-    background-color: #0f172a;
+    background-color: var(--bg-band-dark);
     border: 1px solid #334155;
     border-radius: 16px;
     padding: 8px 8px 14px 8px;
@@ -1441,7 +1441,7 @@
   z-index: 3;
   width: 58%;
   margin: -36px 0 0 auto;
-  background-color: #0f172a;
+  background-color: var(--bg-band-dark);
   border: 2px solid #334155;
   border-radius: 22px;
   padding: 10px 8px 12px 8px;

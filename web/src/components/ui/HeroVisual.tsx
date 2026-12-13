@@ -146,7 +146,7 @@ export const HeroVisual: React.FC<HeroVisualProps> = ({
 
           {/* Üstte kulaklık ikonu ve "Oturum sohbeti" balonu */}
           <g transform="translate(296, 46)">
-            <rect x="0" y="0" width="256" height="52" rx="12" fill="#eff4ff" stroke="var(--accent)" strokeWidth="2" />
+            <rect x="0" y="0" width="256" height="52" rx="12" fill="#fef2f2" stroke="var(--accent)" strokeWidth="2" />
             {/* Basit tek renk kulaklık çizimi */}
             <path d="M 22 30 A 11 11 0 0 1 44 30" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
             <rect x="18" y="28" width="6" height="11" rx="2" fill="none" stroke="var(--accent)" strokeWidth="2" />
@@ -231,11 +231,11 @@ export const HeroVisual: React.FC<HeroVisualProps> = ({
           <rect x="16" y="24" width="768" height="552" rx="16" fill="var(--bg)" stroke="var(--border)" strokeWidth="2" />
 
           {/* Üst port ve platform rozetleri (marka logosu çizilmez, düz metin) */}
-          <rect x="44" y="52" width="106" height="32" rx="4" fill="#eff4ff" stroke="var(--accent)" strokeWidth="1.5" />
+          <rect x="44" y="52" width="106" height="32" rx="4" fill="#fef2f2" stroke="var(--accent)" strokeWidth="1.5" />
           <text x="97" y="73" textAnchor="middle" fill="var(--accent)" fontSize="13" fontWeight="600" fontFamily="var(--font-mono)">
             Port 8787
           </text>
-          <rect x="160" y="52" width="106" height="32" rx="4" fill="#eff4ff" stroke="var(--accent)" strokeWidth="1.5" />
+          <rect x="160" y="52" width="106" height="32" rx="4" fill="#fef2f2" stroke="var(--accent)" strokeWidth="1.5" />
           <text x="213" y="73" textAnchor="middle" fill="var(--accent)" fontSize="13" fontWeight="600" fontFamily="var(--font-mono)">
             Port 8788
           </text>
@@ -474,7 +474,7 @@ export const HeroVisual: React.FC<HeroVisualProps> = ({
           return (
             <g key={item.name}>
               <rect x={x} y="392" width="150" height="124" rx="12" fill="var(--bg)" stroke="var(--border)" strokeWidth="2" />
-              <rect x={x + 18} y="412" width="32" height="32" rx="8" fill="#eff4ff" stroke="var(--accent)" strokeWidth="1.5" />
+              <rect x={x + 18} y="412" width="32" height="32" rx="8" fill="#fef2f2" stroke="var(--accent)" strokeWidth="1.5" />
               <circle cx={x + 34} cy="428" r="5" fill="var(--accent)" />
               <text x={x + 18} y="472" fill="var(--text)" fontSize="14" fontWeight="600" fontFamily="var(--font-sans)">
                 {item.name}

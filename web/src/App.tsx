@@ -240,11 +240,11 @@ export default function App() {
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => {
     try {
       const saved = localStorage.getItem('aysdesk_theme_pref');
-      if (saved === 'dark') return 'dark';
+      if (saved === 'light') return 'light';
     } catch {
       // ignore storage errors
     }
-    return 'light';
+    return 'dark';
   });
 
   useEffect(() => {

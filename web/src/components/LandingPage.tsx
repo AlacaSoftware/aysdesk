@@ -583,7 +583,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   <div className="ds-big-value" style={{ color: '#ffffff' }}>
                     {item.value}
                   </div>
-                  <div style={{ fontSize: '16px', fontWeight: 600, color: '#93c5fd', marginTop: '4px' }}>
+                  <div style={{ fontSize: '16px', fontWeight: 600, color: '#fca5a5', marginTop: '4px' }}>
                     {item.label}
                   </div>
                   <p className="ds-muted" style={{ margin: 0 }}>
