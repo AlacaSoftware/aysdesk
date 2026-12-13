@@ -869,9 +869,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               <Button variant="inverse" size="lg" mobileFullWidth onClick={() => onNavigate('/downloads')}>
                 İndir
               </Button>
-              <InlineLink href="tel:+902163546400" inverse>
-                Satış ile iletişim
-              </InlineLink>
             </div>
           </div>
         </div>

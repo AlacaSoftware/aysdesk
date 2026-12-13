@@ -640,9 +640,6 @@ export const ProductDetailTemplate: React.FC<ProductPageTemplateProps> = ({
               >
                 İndir
               </Button>
-              <InlineLink href="tel:+902163546400" inverse>
-                Satış ile iletişime geç
-              </InlineLink>
             </div>
           </div>
         </div>
