@@ -307,6 +307,40 @@ fn set_fullscreen(window: tauri::WebviewWindow, enabled: bool) -> bool {
     window.is_fullscreen().unwrap_or(enabled)
 }
 
+#[tauri::command]
+fn set_always_on_top(app: AppHandle, pinned: bool) -> bool {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_always_on_top(pinned);
+    }
+    pinned
+}
+
+#[tauri::command]
+fn set_window_mode(app: AppHandle, mode: String) {
+    let Some(w) = app.get_webview_window("main") else {
+        return;
+    };
+    let _ = w.unminimize();
+    if mode == "easy" {
+        let _ = w.unmaximize();
+        let _ = w.set_size(LogicalSize::new(360.0, 560.0));
+        if let Ok(Some(mon)) = w.current_monitor().or_else(|_| w.primary_monitor()) {
+            let scale = mon.scale_factor();
+            let pos = mon.position();
+            let size = mon.size();
+            let win_w = (360.0 * scale).round() as i32;
+            let win_h = (560.0 * scale).round() as i32;
+            let margin = (14.0 * scale).round() as i32;
+            let x = pos.x + (size.width as i32) - win_w - margin;
+            let y = pos.y + ((size.height as i32) - win_h) / 2;
+            let _ = w.set_position(PhysicalPosition::new(x.max(pos.x), y.max(pos.y)));
+        }
+    } else {
+        let _ = w.set_size(LogicalSize::new(980.0, 680.0));
+        let _ = w.center();
+    }
+}
+
 static POPOUT_PAYLOADS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
     std::sync::OnceLock::new();
 
@@ -1100,6 +1134,8 @@ fn main() {
             focus_window,
             focus_session_window,
             set_fullscreen,
+            set_always_on_top,
+            set_window_mode,
             take_popout_payload,
             open_viewer_popout,
             close_current_window,

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Ban,
   Check,
@@ -63,6 +64,8 @@ declare global {
       focusWindow: () => Promise<void>;
       focusSessionWindow?: () => Promise<void>;
       setFullscreen?: (enabled: boolean) => Promise<boolean>;
+      setAlwaysOnTop?: (pinned: boolean) => Promise<boolean>;
+      setWindowMode?: (mode: 'easy' | 'full') => Promise<void>;
       isWindowHidden?: () => Promise<boolean>;
       syncClipboardSeq?: () => Promise<void>;
       pollClipboard?: (force?: boolean) => Promise<{ changed: boolean; text?: string; files: string[] }>;
@@ -122,6 +125,7 @@ interface ViewerTabEntry {
   label: string;
   password?: string;
   proToken?: string;
+  preAcceptedSessionId?: string;
   sessionId: string;
   status: 'pending' | 'active';
   unreadChat: number;
@@ -259,6 +263,11 @@ function MainDesktopApp() {
   const [hostConsents, setHostConsents] = useState<HostOrgConsent[]>([]);
   const [incomingGrantConnect, setIncomingGrantConnect] = useState(true);
   const [incomingGrantPasswordSync, setIncomingGrantPasswordSync] = useState(true);
+  const [reversePrompt, setReversePrompt] = useState<{
+    sessionId: string;
+    requesterId: string;
+    requesterName: string;
+  } | null>(null);
   const [serviceStatus, setServiceStatus] = useState<{
     installed: boolean;
     running: boolean;
@@ -308,6 +317,8 @@ function MainDesktopApp() {
   const [proMode, setProMode] = useState<boolean>(() =>
     window.location.search.includes('pro=1'),
   );
+  const [easyMode, setEasyMode] = useState<boolean>(true);
+  const [proPinned, setProPinned] = useState<boolean>(false);
   const [proUserBanner, setProUserBanner] = useState<{
     fullName: string;
     email: string;
@@ -460,6 +471,17 @@ function MainDesktopApp() {
   useEffect(() => {
     proModeRef.current = proMode;
   }, [proMode]);
+
+  useEffect(() => {
+    if (!proMode || isPopout) return;
+    const shouldBeEasy = easyMode && activeTabId === 'home' && Boolean(proUserBanner);
+    window.aysDesktop?.setWindowMode?.(shouldBeEasy ? 'easy' : 'full').catch(() => {});
+  }, [proMode, isPopout, easyMode, activeTabId, proUserBanner]);
+
+  useEffect(() => {
+    if (!proMode || isPopout) return;
+    window.aysDesktop?.setAlwaysOnTop?.(proPinned).catch(() => {});
+  }, [proMode, isPopout, proPinned]);
 
   useEffect(() => {
     const onUnload = () => {
@@ -1424,6 +1446,7 @@ function MainDesktopApp() {
   const acceptSessionAsHost = async (
     req: IncomingReq,
     grantOpts?: { grantOrgId?: string; grantConnect?: boolean; grantPasswordSync?: boolean },
+    skipResponse = false,
   ) => {
     try {
       if (req.passwordValid) {
@@ -1553,17 +1576,19 @@ function MainDesktopApp() {
         pump();
       }
 
-      sendSignal({
-        type: 'connect-response',
-        sessionId: req.sessionId,
-        targetId: req.fromId,
-        accepted: true,
-        permissions: permsRef.current,
-        authenticatedByPassword: Boolean(req.passwordValid),
-        grantOrgId: grantOpts?.grantOrgId,
-        grantConnect: grantOpts?.grantConnect,
-        grantPasswordSync: grantOpts?.grantPasswordSync,
-      });
+      if (!skipResponse) {
+        sendSignal({
+          type: 'connect-response',
+          sessionId: req.sessionId,
+          targetId: req.fromId,
+          accepted: true,
+          permissions: permsRef.current,
+          authenticatedByPassword: Boolean(req.passwordValid),
+          grantOrgId: grantOpts?.grantOrgId,
+          grantConnect: grantOpts?.grantConnect,
+          grantPasswordSync: grantOpts?.grantPasswordSync,
+        });
+      }
 
       if (
         ((req.verifiedProAdmin && !req.passwordValid) || grantOpts?.grantPasswordSync) &&
@@ -1914,6 +1939,56 @@ function MainDesktopApp() {
           if (!msg.sessionId || msg.sessionId === sessionIdRef.current) {
             cleanupPeer(msg.reason || 'Karşı taraf bağlantıyı kapattı.');
             setStatusText('Çevrimiçi · Bağlantıya hazır');
+          }
+        } else if (msg.type === 'reverse-request') {
+          window.aysDesktop?.focusWindow?.();
+          setReversePrompt({
+            sessionId: msg.sessionId,
+            requesterId: msg.requesterId || '',
+            requesterName: msg.requesterName || 'Karşı Taraf',
+          });
+        } else if (msg.type === 'reverse-response') {
+          if (!msg.accepted) {
+            showToast(msg.reason || 'Bağlantıyı terse çevirme isteği reddedildi.');
+          }
+        } else if (msg.type === 'reverse-started') {
+          setReversePrompt(null);
+          if (sessionIdRef.current === msg.oldSessionId) {
+            cleanupPeer();
+          }
+          for (const [, vh] of viewerHandlesRef.current.entries()) {
+            if (vh.getSessionId() === msg.oldSessionId) {
+              vh.closeForReverse();
+            }
+          }
+          if (myIdRef.current === msg.newCallerId) {
+            const tabId = `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            const newTab: ViewerTabEntry = {
+              tabId,
+              targetId: msg.newCalleeId,
+              label: msg.newCalleeName || formatAysId(msg.newCalleeId),
+              preAcceptedSessionId: msg.newSessionId,
+              sessionId: msg.newSessionId,
+              status: 'active',
+              unreadChat: 0,
+            };
+            setViewerTabs((prev) => [...prev, newTab]);
+            setActiveTabId(tabId);
+            showToast(`Bağlantı tersine çevrildi: ${newTab.label}`);
+          } else if (myIdRef.current === msg.newCalleeId) {
+            setActiveTabId('home');
+            void acceptSessionAsHost(
+              {
+                sessionId: msg.newSessionId,
+                fromId: msg.newCallerId,
+                requesterName: msg.newCallerName || formatAysId(msg.newCallerId),
+                requesterIp: '',
+                passwordValid: false,
+              },
+              undefined,
+              true,
+            );
+            showToast('Bağlantı tersine çevrildi: Ekranınız paylaşılıyor.');
           }
         }
       };
@@ -2303,9 +2378,9 @@ function MainDesktopApp() {
         </div>
       )}
 
-      {/* Üst Çubuk (yalnızca Ana Ekran / Müşteriler sekmesi açıkken tam gösterilir) */}
+      {/* Üst Çubuk (yalnızca Ana Ekran / Müşteriler sekmesi açıkken ve Kolay Mod kapalıyken tam gösterilir) */}
       <header
-        style={{ display: activeTabId === 'home' ? 'flex' : 'none' }}
+        style={{ display: activeTabId === 'home' && !(proMode && easyMode && Boolean(proUserBanner)) ? 'flex' : 'none' }}
         className="px-4 h-12 shrink-0 bg-white/80 dark:bg-[#16161B]/90 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.08] items-center justify-between"
       >
         <div className="flex items-center gap-3">
@@ -2379,8 +2454,12 @@ function MainDesktopApp() {
       {/* Ana İçerik */}
       <main
         style={{ display: activeTabId === 'home' ? 'flex' : 'none' }}
-        className={`flex-1 min-h-0 w-full mx-auto px-3 py-3 flex-col gap-3 overflow-y-auto ${
-          proMode ? 'max-w-none' : 'max-w-6xl'
+        className={`flex-1 min-h-0 w-full mx-auto flex-col gap-3 ${
+          proMode
+            ? easyMode && Boolean(proUserBanner)
+              ? 'max-w-none p-0 overflow-hidden'
+              : 'max-w-none px-3 py-3 overflow-hidden'
+            : 'max-w-6xl px-3 py-3 overflow-y-auto'
         }`}
       >
         {disconnectAlert && (
@@ -2399,6 +2478,10 @@ function MainDesktopApp() {
             <ProWorkspacePage
               apiBaseUrl={branding.serverUrl || 'https://aysdesk.com'}
               isDesktopPro={true}
+              easyMode={easyMode}
+              onToggleEasyMode={() => setEasyMode((v) => !v)}
+              pinned={proPinned}
+              onTogglePin={() => setProPinned((v) => !v)}
               onConnect={(id, pass, label) => {
                 setTargetId(formatAysId(id));
                 handleConnect(undefined, id, pass, label);
@@ -2482,6 +2565,20 @@ function MainDesktopApp() {
                   {formatAysId(activePeerId)} bağlı
                 </span>
                 <div className="flex items-center gap-2">
+                  {!proMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!sessionIdRef.current) return;
+                        sendSignal({ type: 'reverse-request', sessionId: sessionIdRef.current });
+                        showToast('Bağlantıyı terse çevirme isteği gönderildi.');
+                      }}
+                      className="rounded-full bg-white px-3 py-1 text-xs font-medium shadow-sm inline-flex items-center gap-1"
+                    >
+                      <ArrowLeftRight className="w-3 h-3" />
+                      Terse Çevir
+                    </button>
+                  )}
                   <button
                     onClick={() => setChatOpen((v) => !v)}
                     className="rounded-full bg-white px-3 py-1 text-xs font-medium shadow-sm inline-flex items-center gap-1"
@@ -3165,6 +3262,7 @@ function MainDesktopApp() {
           targetId={tab.targetId}
           initialLabel={tab.label !== formatAysId(tab.targetId) ? tab.label : undefined}
           initialPassword={tab.password}
+          preAcceptedSessionId={tab.preAcceptedSessionId}
           isActive={activeTabId === tab.tabId}
           branding={branding}
           effectiveDisplayName={effectiveDisplayName}
@@ -3757,6 +3855,58 @@ function MainDesktopApp() {
               </div>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Bağlantıyı Terse Çevirme Onay Modalı */}
+      {reversePrompt && (
+        <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center">
+                <ArrowLeftRight className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold">Bağlantıyı Terse Çevir</h3>
+                <p className="text-xs text-[#6E6E73]">
+                  {reversePrompt.requesterName} bağlantıyı tersine çevirmek istiyor.
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-[#6E6E73]">
+              Onaylarsanız mevcut oturum yönü değişecek ve roller yer değiştirecektir.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  sendSignal({
+                    type: 'reverse-response',
+                    sessionId: reversePrompt.sessionId,
+                    accepted: false,
+                  });
+                  setReversePrompt(null);
+                }}
+                className="rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] px-4 py-2 text-xs font-medium text-[#1D1D1F]"
+              >
+                Reddet
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sendSignal({
+                    type: 'reverse-response',
+                    sessionId: reversePrompt.sessionId,
+                    accepted: true,
+                  });
+                  setReversePrompt(null);
+                }}
+                className="rounded-full bg-[#2563EB] hover:bg-[#1D4FD8] px-4 py-2 text-xs font-medium text-white"
+              >
+                Onayla ve Çevir
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

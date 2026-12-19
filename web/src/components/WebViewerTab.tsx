@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeftRight,
   Ban,
   Check,
   ChevronDown,
@@ -242,6 +243,11 @@ export const WebViewerTab: React.FC<Props> = ({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [toastText, setToastText] = useState('');
+  const [reversePrompt, setReversePrompt] = useState<{
+    sessionId: string;
+    requesterId: string;
+    requesterName: string;
+  } | null>(null);
   const [disconnectAlert, setDisconnectAlert] = useState('');
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -1099,6 +1105,88 @@ export const WebViewerTab: React.FC<Props> = ({
         } else if (msg.type === 'session-end') {
           cleanupPeer(msg.reason || 'Karşı taraf bağlantıyı kapattı.');
           setStatusText('Çevrimiçi · Bağlantıya hazır');
+        } else if (msg.type === 'reverse-request') {
+          setReversePrompt({
+            sessionId: msg.sessionId,
+            requesterId: msg.requesterId || '',
+            requesterName: msg.requesterName || 'Karşı Taraf',
+          });
+        } else if (msg.type === 'reverse-response') {
+          if (!msg.accepted) {
+            showToast(msg.reason || 'Bağlantıyı terse çevirme isteği reddedildi.');
+          }
+        } else if (msg.type === 'reverse-started') {
+          setReversePrompt(null);
+          cleanupPeer();
+          if (myIdRef.current === msg.newCallerId) {
+            sessionIdRef.current = msg.newSessionId;
+            peerIdRef.current = msg.newCalleeId;
+            wasInSessionRef.current = true;
+            localDisconnectRef.current = false;
+            setDisconnectAlert('');
+            setActivePeerId(msg.newCalleeId);
+            setSessionRole('viewer');
+            setInSession(true);
+            setStatusText('Bağlantı tersine çevrildi, görüntü bekleniyor...');
+
+            const pc = createPeerConnection(msg.newCalleeId, msg.newSessionId);
+            pc.addTransceiver('video', { direction: 'recvonly' });
+            pc.addTransceiver('audio', { direction: 'recvonly' });
+            const dc = pc.createDataChannel('aysdesk-control', { ordered: true });
+            wireDataChannel(dc);
+            const fdc = pc.createDataChannel('aysdesk-frames', { ordered: false, maxRetransmits: 0 });
+            fdc.binaryType = 'arraybuffer';
+            framesDcRef.current = fdc;
+            fdc.onmessage = async (ev) => {
+              if (ev.data instanceof ArrayBuffer || ev.data instanceof Blob) {
+                const buf = ev.data instanceof ArrayBuffer ? ev.data : await ev.data.arrayBuffer();
+                const assembled = frameAssemblerRef.current.push(buf);
+                if (assembled) {
+                  const nextUrl = URL.createObjectURL(assembled);
+                  if (lastFrameObjUrlRef.current) URL.revokeObjectURL(lastFrameObjUrlRef.current);
+                  lastFrameObjUrlRef.current = nextUrl;
+                  setRemoteFrameUrl(nextUrl);
+                }
+              }
+            };
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            sendSignal({
+              type: 'webrtc-offer',
+              sessionId: msg.newSessionId,
+              targetId: msg.newCalleeId,
+              sdp: offer,
+            });
+          } else if (myIdRef.current === msg.newCalleeId) {
+            try {
+              const stream = await navigator.mediaDevices.getDisplayMedia({
+                video: { frameRate: { ideal: 30, max: 60 } },
+                audio: false,
+              });
+              localStreamRef.current = stream;
+              sessionIdRef.current = msg.newSessionId;
+              peerIdRef.current = msg.newCallerId;
+              wasInSessionRef.current = true;
+              localDisconnectRef.current = false;
+              setActivePeerId(msg.newCallerId);
+              setSessionRole('host');
+              setInSession(true);
+
+              const pc = createPeerConnection(msg.newCallerId, msg.newSessionId);
+              stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+              pc.ondatachannel = (ev) => wireDataChannel(ev.channel);
+              stream.getVideoTracks()[0].onended = () => handleDisconnect();
+              setStatusText('Bağlantı tersine çevrildi · Ekranınız paylaşılıyor');
+            } catch {
+              setErrorText('Ekran paylaşım izni verilmedi.');
+              sendSignal({
+                type: 'session-end',
+                sessionId: msg.newSessionId,
+                targetId: msg.newCallerId,
+                reason: 'Ekran paylaşım izni verilmedi.',
+              });
+            }
+          }
         }
       };
     };
@@ -1708,6 +1796,21 @@ export const WebViewerTab: React.FC<Props> = ({
                   </span>
                 )}
               </button>
+              {!pendingIsProRef.current && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!sessionIdRef.current) return;
+                    sendSignal({ type: 'reverse-request', sessionId: sessionIdRef.current });
+                    showToast('Bağlantıyı terse çevirme isteği gönderildi.');
+                  }}
+                  title="Bağlantıyı Terse Çevir"
+                  className="flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-[14px] whitespace-nowrap"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Terse Çevir</span>
+                </button>
+              )}
               <button
                 onClick={toggleFullscreen}
                 title={isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
@@ -3320,6 +3423,65 @@ export const WebViewerTab: React.FC<Props> = ({
           </div>
         </div>
       )}
+      {/* Bağlantıyı Terse Çevirme Onay Modalı */}
+      {reversePrompt && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-sm rounded-[8px] border border-[var(--border)] p-6 space-y-4"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <div className="flex items-center gap-3">
+              <ArrowLeftRight size={22} style={{ color: 'var(--accent)' }} className="shrink-0" />
+              <div>
+                <h3 className="text-[17px] font-semibold">Bağlantıyı Terse Çevir</h3>
+                <p className="text-[14px]" style={{ color: 'var(--text-muted)' }}>
+                  {reversePrompt.requesterName} bağlantıyı tersine çevirmek istiyor.
+                </p>
+              </div>
+            </div>
+            <p className="text-[14px]" style={{ color: 'var(--text-muted)' }}>
+              Onaylarsanız mevcut oturum yönü değişecek ve roller yer değiştirecektir.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  sendSignal({
+                    type: 'reverse-response',
+                    sessionId: reversePrompt.sessionId,
+                    accepted: false,
+                  });
+                  setReversePrompt(null);
+                }}
+                className="ds-btn ds-btn-secondary"
+                style={{ height: '38px', fontSize: '14px' }}
+              >
+                Reddet
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sendSignal({
+                    type: 'reverse-response',
+                    sessionId: reversePrompt.sessionId,
+                    accepted: true,
+                  });
+                  setReversePrompt(null);
+                }}
+                className="ds-btn ds-btn-primary"
+                style={{ height: '38px', fontSize: '14px' }}
+              >
+                Onayla ve Çevir
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };

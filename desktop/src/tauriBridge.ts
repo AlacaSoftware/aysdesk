@@ -111,6 +111,8 @@ export function initTauriBridge(): void {
     focusWindow: () => tauri.core.invoke<void>('focus_window'),
     focusSessionWindow: () => tauri.core.invoke<void>('focus_session_window'),
     setFullscreen: (enabled: boolean) => tauri.core.invoke<boolean>('set_fullscreen', { enabled }),
+    setAlwaysOnTop: (pinned: boolean) => tauri.core.invoke<boolean>('set_always_on_top', { pinned }),
+    setWindowMode: (mode: 'easy' | 'full') => tauri.core.invoke<void>('set_window_mode', { mode }),
     isWindowHidden: () => tauri.core.invoke<boolean>('is_window_hidden'),
     syncClipboardSeq: () => tauri.core.invoke<void>('sync_clipboard_seq'),
     pollClipboard: (force = false) =>

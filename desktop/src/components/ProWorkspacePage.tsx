@@ -14,11 +14,15 @@ import {
   KeyRound,
   Link2,
   LogOut,
+  Maximize2,
   Menu,
+  Minimize2,
   Monitor,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
   RefreshCw,
   Search,
@@ -164,6 +168,10 @@ interface ProWorkspacePageProps {
   latestVersion?: string;
   hasTemplateExe?: boolean;
   isDesktopPro?: boolean;
+  easyMode?: boolean;
+  onToggleEasyMode?: () => void;
+  pinned?: boolean;
+  onTogglePin?: () => void;
   onGoHome?: () => void;
   onConnect: (aysDeskId: string, password?: string, label?: string) => void;
 }
@@ -175,6 +183,10 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   latestVersion,
   hasTemplateExe,
   isDesktopPro = false,
+  easyMode = false,
+  onToggleEasyMode,
+  pinned = false,
+  onTogglePin,
   onGoHome,
   onConnect,
 }) => {
@@ -1379,6 +1391,20 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               </a>
             )}
 
+            {isDesktopPro && onToggleEasyMode && (
+              <button
+                type="button"
+                onClick={onToggleEasyMode}
+                aria-label="Kolay Mod"
+                className="ds-btn ds-btn-secondary"
+                style={{ height: '38px', minWidth: 0, padding: '0 10px', fontSize: '14px' }}
+                title="Sağ kenar kolay bağlantı moduna geç"
+              >
+                <Minimize2 size={15} className="shrink-0" />
+                <span>Kolay Mod</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleLogout}
@@ -1431,6 +1457,20 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               </a>
             )}
 
+            {isDesktopPro && onToggleEasyMode && (
+              <button
+                type="button"
+                onClick={onToggleEasyMode}
+                aria-label="Kolay Mod"
+                className="ds-btn ds-btn-secondary"
+                style={{ height: '38px', minWidth: 0, padding: '0 10px', fontSize: '14px' }}
+                title="Sağ kenar kolay bağlantı moduna geç"
+              >
+                <Minimize2 size={15} className="shrink-0" />
+                <span>Kolay Mod</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleLogout}
@@ -1470,6 +1510,330 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       </div>
     </div>
   );
+
+  if (isDesktopPro && easyMode && session) {
+    const q = search.trim().toLowerCase();
+    const easyFolders = folders.filter((f) => {
+      if (!q) return true;
+      if (f.name.toLowerCase().includes(q)) return true;
+      return f.devices.some(
+        (d) =>
+          d.machineAlias.toLowerCase().includes(q) ||
+          d.aysDeskId.includes(q.replace(/\s+/g, '')),
+      );
+    });
+
+    return (
+      <div
+        className="flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden"
+        style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+      >
+        {toast && (
+          <div
+            role="status"
+            style={{
+              position: 'fixed',
+              bottom: '12px',
+              right: '12px',
+              zIndex: 50,
+              backgroundColor: 'var(--bg-dark)',
+              color: '#FFFFFF',
+              borderRadius: 'var(--radius)',
+              padding: '8px 12px',
+              fontSize: '13px',
+              fontWeight: 500,
+            }}
+          >
+            {toast}
+          </div>
+        )}
+
+        {/* Kolay Mod Üst Bar */}
+        <div
+          className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-[var(--border)] shrink-0"
+          style={{ backgroundColor: 'var(--bg-alt)' }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <img
+              src="./icon-pro.png"
+              alt="AysDesk Pro"
+              width={20}
+              height={20}
+              style={{ objectFit: 'contain', borderRadius: '4px' }}
+            />
+            <div className="min-w-0">
+              <div className="text-[13px] font-semibold truncate">{session.organization.name}</div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                Kolay Bağlantı
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {onTogglePin && (
+              <button
+                type="button"
+                onClick={onTogglePin}
+                title={pinned ? 'Sabitlemeyi kaldır' : 'Her zaman üstte sabitle'}
+                aria-label={pinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}
+                className="ds-icon-btn"
+                style={{
+                  width: '30px',
+                  height: '30px',
+                  backgroundColor: pinned ? 'var(--accent)' : undefined,
+                  color: pinned ? '#FFFFFF' : undefined,
+                  borderColor: pinned ? 'var(--accent)' : undefined,
+                }}
+              >
+                {pinned ? <Pin size={14} /> : <PinOff size={14} />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => loadWorkspace(session)}
+              disabled={loadingWs}
+              title="Yenile"
+              aria-label="Yenile"
+              className="ds-icon-btn"
+              style={{ width: '30px', height: '30px' }}
+            >
+              <RefreshCw size={14} className={loadingWs ? 'animate-spin' : ''} />
+            </button>
+            {onToggleEasyMode && (
+              <button
+                type="button"
+                onClick={onToggleEasyMode}
+                title="Tam Yönetim Panelini Aç"
+                aria-label="Tam Panel"
+                className="ds-btn ds-btn-secondary"
+                style={{ height: '30px', padding: '0 8px', fontSize: '12px' }}
+              >
+                <Maximize2 size={13} />
+                <span>Tam Panel</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Direkt Kod + Arama */}
+        <div className="p-2.5 border-b border-[var(--border)] flex flex-col gap-2 shrink-0">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = directCode.replace(/\D/g, '');
+              if (clean.length !== 9) {
+                setToast('9 haneli geçerli bir AysDesk kodu girin.');
+                return;
+              }
+              setDirectCode('');
+              onConnect(clean, undefined, formatCode(clean));
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <input
+              type="text"
+              value={directCode}
+              onChange={(e) => setDirectCode(formatCode(e.target.value))}
+              placeholder="Direkt 9 haneli kod"
+              maxLength={11}
+              className="ds-input font-mono flex-1 min-w-0"
+              style={{ height: '34px', fontSize: '13px' }}
+            />
+            <button
+              type="submit"
+              className="ds-btn ds-btn-primary shrink-0"
+              style={{ height: '34px', padding: '0 10px', fontSize: '13px' }}
+            >
+              Bağlan
+            </button>
+          </form>
+
+          <div className="relative">
+            <Search
+              size={14}
+              style={{
+                color: 'var(--text-muted)',
+                position: 'absolute',
+                left: '10px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+              }}
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Müşteri veya cihaz ara..."
+              className="ds-input"
+              style={{ height: '34px', paddingLeft: '30px', fontSize: '13px' }}
+            />
+          </div>
+        </div>
+
+        {/* Klasör & Cihaz Listesi */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-1.5">
+          {easyFolders.length === 0 ? (
+            <div className="text-center py-8 text-[13px]" style={{ color: 'var(--text-muted)' }}>
+              Kayıtlı klasör veya cihaz bulunamadı.
+            </div>
+          ) : (
+            easyFolders.map((folder) => {
+              const isExpanded = q ? true : Boolean(expandedFolderIds[folder.id]);
+              const visibleDevices = folder.devices.filter(
+                (d) =>
+                  !q ||
+                  folder.name.toLowerCase().includes(q) ||
+                  d.machineAlias.toLowerCase().includes(q) ||
+                  d.aysDeskId.includes(q.replace(/\s+/g, '')),
+              );
+              return (
+                <div
+                  key={folder.id}
+                  className="rounded-[8px] border border-[var(--border)] overflow-hidden"
+                  style={{ backgroundColor: 'var(--bg)' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedFolderIds((prev) => ({
+                        ...prev,
+                        [folder.id]: !prev[folder.id],
+                      }))
+                    }
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 text-left hover:bg-[var(--bg-alt)] transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                      <Folder size={14} style={{ color: 'var(--accent)' }} className="shrink-0" />
+                      <span className="text-[13px] font-medium truncate">{folder.name}</span>
+                    </div>
+                    <span className="text-[11px] shrink-0" style={{ color: 'var(--text-muted)' }}>
+                      {visibleDevices.filter((d) => d.online).length}/{visibleDevices.length}
+                    </span>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="border-t border-[var(--border)] divide-y divide-[var(--border)]">
+                      {visibleDevices.length === 0 ? (
+                        <div className="px-3 py-2 text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                          Cihaz yok
+                        </div>
+                      ) : (
+                        visibleDevices.map((dev) => (
+                          <div
+                            key={dev.id}
+                            className="flex items-center justify-between gap-2 px-2.5 py-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor: dev.online ? 'var(--success)' : 'var(--border)',
+                                }}
+                              />
+                              <div className="min-w-0">
+                                <div className="text-[13px] font-medium truncate">
+                                  {dev.machineAlias}
+                                </div>
+                                <div
+                                  className="text-[11px] font-mono"
+                                  style={{ color: 'var(--text-muted)' }}
+                                >
+                                  {formatCode(dev.aysDeskId)}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isAdmin && dev.unattendedPassword) {
+                                  setConnectPromptDevice({
+                                    device: dev,
+                                    folderName: folder.name,
+                                  });
+                                } else {
+                                  onConnect(
+                                    dev.aysDeskId,
+                                    undefined,
+                                    `${folder.name} · ${dev.machineAlias}`,
+                                  );
+                                }
+                              }}
+                              className="ds-btn ds-btn-primary shrink-0"
+                              style={{ height: '28px', padding: '0 10px', fontSize: '12px' }}
+                            >
+                              Bağlan
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Kolay modda da şifreli/onaylı bağlantı seçim modalı çalışsın */}
+        {connectPromptDevice && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div
+              className="w-full max-w-xs rounded-[10px] border border-[var(--border)] p-4 flex flex-col gap-3"
+              style={{ backgroundColor: 'var(--bg)' }}
+            >
+              <div className="text-[14px] font-semibold">
+                {connectPromptDevice.device.machineAlias}
+              </div>
+              <div className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                Bağlantı yöntemini seçin:
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const { device, folderName } = connectPromptDevice;
+                  setConnectPromptDevice(null);
+                  onConnect(
+                    device.aysDeskId,
+                    device.unattendedPassword || undefined,
+                    `${folderName} · ${device.machineAlias}`,
+                  );
+                }}
+                className="ds-btn ds-btn-primary w-full"
+                style={{ height: '36px', fontSize: '13px' }}
+              >
+                Kayıtlı Şifre ile Bağlan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const { device, folderName } = connectPromptDevice;
+                  setConnectPromptDevice(null);
+                  onConnect(device.aysDeskId, undefined, `${folderName} · ${device.machineAlias}`);
+                }}
+                className="ds-btn ds-btn-secondary w-full"
+                style={{ height: '36px', fontSize: '13px' }}
+              >
+                Onay İsteyerek Bağlan
+              </button>
+              <button
+                type="button"
+                onClick={() => setConnectPromptDevice(null)}
+                className="ds-btn ds-btn-secondary w-full"
+                style={{ height: '32px', fontSize: '12px' }}
+              >
+                Vazgeç
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

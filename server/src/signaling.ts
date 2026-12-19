@@ -945,6 +945,103 @@ export class AysSignalingServer {
       return;
     }
 
+    if (msg.type === 'reverse-request') {
+      const session = this.sessions.get(msg.sessionId);
+      if (!session || !session.accepted) return;
+      if (session.callerId !== senderId && session.calleeId !== senderId) return;
+      if (session.proOrgId) {
+        this.send(ws, {
+          type: 'error',
+          code: 'REVERSE_NOT_ALLOWED',
+          message: 'Pro oturumlarında bağlantı terse çevrilemez.',
+        });
+        return;
+      }
+      const otherId = session.callerId === senderId ? session.calleeId : session.callerId;
+      const otherPeer = this.peers.get(otherId);
+      const senderPeer = this.peers.get(senderId);
+      if (!otherPeer) {
+        this.send(ws, {
+          type: 'reverse-response',
+          sessionId: msg.sessionId,
+          accepted: false,
+          reason: 'Karşı taraf çevrimdışı.',
+        });
+        return;
+      }
+      this.send(otherPeer.socket, {
+        type: 'reverse-request',
+        sessionId: msg.sessionId,
+        requesterId: senderId,
+        requesterName: senderPeer?.info.displayName || senderId,
+      });
+      return;
+    }
+
+    if (msg.type === 'reverse-response') {
+      const session = this.sessions.get(msg.sessionId);
+      if (!session || !session.accepted) return;
+      if (session.callerId !== senderId && session.calleeId !== senderId) return;
+      const otherId = session.callerId === senderId ? session.calleeId : session.callerId;
+      const otherPeer = this.peers.get(otherId);
+
+      if (!msg.accepted) {
+        if (otherPeer) {
+          this.send(otherPeer.socket, {
+            type: 'reverse-response',
+            sessionId: msg.sessionId,
+            accepted: false,
+            reason: msg.reason || 'Karşı taraf bağlantıyı terse çevirme isteğini reddetti.',
+          });
+        }
+        return;
+      }
+
+      const newCallerId = session.calleeId;
+      const newCalleeId = session.callerId;
+      const newCallerPeer = this.peers.get(newCallerId);
+      const newCalleePeer = this.peers.get(newCalleeId);
+      if (!newCallerPeer || !newCalleePeer) return;
+
+      const oldSessionId = session.sessionId;
+      this.finalizeSession(oldSessionId, 'Bağlantı tersine çevrildi.');
+
+      const newSessionId = crypto.randomUUID();
+      const nowIso = new Date().toISOString();
+      const reversedSession: ActiveSession = {
+        sessionId: newSessionId,
+        callerId: newCallerId,
+        calleeId: newCalleeId,
+        callerName: newCallerPeer.info.displayName,
+        calleeName: newCalleePeer.info.displayName,
+        accepted: true,
+        startedAt: nowIso,
+        acceptedAt: nowIso,
+        authenticatedByPassword: false,
+        permissions: {
+          controlInput: true,
+          clipboard: true,
+          fileTransfer: true,
+          audio: true,
+          privacyScreen: false,
+        },
+      };
+      this.sessions.set(newSessionId, reversedSession);
+
+      const startedPayload: SignalMessage = {
+        type: 'reverse-started',
+        oldSessionId,
+        newSessionId,
+        newCallerId,
+        newCalleeId,
+        newCallerName: newCallerPeer.info.displayName,
+        newCalleeName: newCalleePeer.info.displayName,
+      };
+      this.send(newCallerPeer.socket, startedPayload);
+      this.send(newCalleePeer.socket, startedPayload);
+      return;
+    }
+
     if (msg.type === 'session-end') {
       const session = this.sessions.get(msg.sessionId);
       if (!session) return;

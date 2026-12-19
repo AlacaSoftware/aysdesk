@@ -238,6 +238,27 @@ export type SignalMessage =
       reason?: string;
     }
   | {
+      type: 'reverse-request';
+      sessionId: string;
+      requesterId?: string;
+      requesterName?: string;
+    }
+  | {
+      type: 'reverse-response';
+      sessionId: string;
+      accepted: boolean;
+      reason?: string;
+    }
+  | {
+      type: 'reverse-started';
+      oldSessionId: string;
+      newSessionId: string;
+      newCallerId: string;
+      newCalleeId: string;
+      newCallerName: string;
+      newCalleeName: string;
+    }
+  | {
       type: 'session-handoff-prepare';
       sessionId: string;
       handoffToken: string;

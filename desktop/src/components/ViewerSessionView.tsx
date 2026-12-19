@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeftRight,
   Download,
   EyeOff,
   FileText,
@@ -60,6 +61,7 @@ export interface ViewerTabHandle {
   handleSignal: (msg: SignalMessage) => void;
   sendControl: (evt: RemoteControlEvent) => void;
   disconnect: () => void;
+  closeForReverse: () => void;
   detachForPopout: () => PopoutDetachSnapshot;
   canSendClipboard: () => boolean;
 }
@@ -71,6 +73,7 @@ interface Props {
   initialPassword?: string;
   handoffSessionId?: string;
   handoffToken?: string;
+  preAcceptedSessionId?: string;
   initialTargetAvatar?: string;
   initialPerms?: SessionPermissions;
   initialCanUsePrivacy?: boolean;
@@ -116,6 +119,7 @@ export const ViewerSessionView: React.FC<Props> = ({
   initialPassword,
   handoffSessionId,
   handoffToken,
+  preAcceptedSessionId,
   initialTargetAvatar,
   initialPerms,
   initialCanUsePrivacy,
@@ -637,6 +641,12 @@ export const ViewerSessionView: React.FC<Props> = ({
       },
       sendControl: (e) => sendControlRef.current(e),
       disconnect: () => disconnectRef.current(),
+      closeForReverse: () => {
+        if (closedRef.current) return;
+        closedRef.current = true;
+        cleanupResources();
+        onClosed(tabId);
+      },
       detachForPopout: () => {
         closedRef.current = true;
         cleanupResources();
@@ -673,6 +683,17 @@ export const ViewerSessionView: React.FC<Props> = ({
         type: 'session-handoff-claim',
         sessionId: handoffSessionId,
         handoffToken,
+      });
+      return;
+    }
+    if (preAcceptedSessionId) {
+      void handleSignal({
+        type: 'connect-response',
+        sessionId: preAcceptedSessionId,
+        targetId,
+        accepted: true,
+        permissions: initialPerms,
+        authenticatedByPassword: false,
       });
       return;
     }
@@ -999,6 +1020,20 @@ export const ViewerSessionView: React.FC<Props> = ({
           >
             <EyeOff className="w-3.5 h-3.5" /> Gizlilik
           </button>
+          {!proToken && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!sessionIdRef.current) return;
+                sendSignal({ type: 'reverse-request', sessionId: sessionIdRef.current });
+                showToast('Bağlantıyı terse çevirme isteği gönderildi.');
+              }}
+              title="Bağlantıyı Terse Çevir (Karşı taraf sizin ekranınıza bağlansın)"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-xs"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" /> Terse Çevir
+            </button>
+          )}
           <button
             onClick={() => setChatOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-xs"

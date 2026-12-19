@@ -1024,3 +1024,85 @@ test('proStore: çoklu firma izni (HostOrgConsent) ve seçici şifre senkronizas
   assert.equal(decryptSecret(dev1.encryptedPassword), 'YeniSifre2026!');
   assert.equal(dev2.encryptedPassword, undefined);
 });
+
+test('AysSignalingServer: reverse-request ve reverse-response iki normal kullanıcı arasında bağlantıyı tersine çevirir', async () => {
+  const sec: SecuritySettings = {
+    ipWhitelist: [],
+    lanOnlyMode: false,
+    publicServerUrl: '',
+    githubRepoUrl: '',
+    turnUrls: ['stun:stun.l.google.com:19302'],
+    turnUsername: '',
+    turnCredential: '',
+  };
+  const srv = http.createServer();
+  new AysSignalingServer(
+    srv,
+    { publicKey: 'AYSDESK-PUB-REV', publicKeyPem: '', privateKeyPem: '', createdAt: '' },
+    () => sec,
+  );
+  await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  const addr = srv.address() as { port: number };
+  const baseUrl = `ws://127.0.0.1:${addr.port}/ws`;
+
+  const aWs = new WebSocket(baseUrl);
+  const bWs = new WebSocket(baseUrl);
+
+  try {
+    const waitMsg = (ws: WebSocket, type: string, timeoutMs = 4000) =>
+      new Promise<SignalMessage>((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error(`Timeout waiting for ${type}`)), timeoutMs);
+        const onMsg = (raw: WebSocket.RawData) => {
+          try {
+            const parsed = JSON.parse(raw.toString()) as SignalMessage;
+            if (parsed.type === type) {
+              clearTimeout(t);
+              ws.off('message', onMsg);
+              resolve(parsed);
+            }
+          } catch {
+            // ignore
+          }
+        };
+        ws.on('message', onMsg);
+      });
+
+    const aRegP = waitMsg(aWs, 'registered');
+    const bRegP = waitMsg(bWs, 'registered');
+    aWs.once('open', () => aWs.send(JSON.stringify({ type: 'register', displayName: 'Kullanıcı A' })));
+    bWs.once('open', () => bWs.send(JSON.stringify({ type: 'register', displayName: 'Kullanıcı B' })));
+    const aReg = (await aRegP) as Extract<SignalMessage, { type: 'registered' }>;
+    const bReg = (await bRegP) as Extract<SignalMessage, { type: 'registered' }>;
+
+    const incP = waitMsg(bWs, 'incoming-request');
+    aWs.send(JSON.stringify({ type: 'connect-request', targetId: bReg.id, requesterName: 'Kullanıcı A' }));
+    const inc = (await incP) as Extract<SignalMessage, { type: 'incoming-request' }>;
+
+    const respP = waitMsg(aWs, 'connect-response');
+    bWs.send(JSON.stringify({ type: 'connect-response', sessionId: inc.sessionId, targetId: aReg.id, accepted: true }));
+    await respP;
+
+    // A -> B bağlantısında A terse çevirme isteği gönderir, B onaylar -> yeni caller B, yeni callee A olur
+    const revReqP = waitMsg(bWs, 'reverse-request');
+    aWs.send(JSON.stringify({ type: 'reverse-request', sessionId: inc.sessionId }));
+    const revReq = (await revReqP) as Extract<SignalMessage, { type: 'reverse-request' }>;
+    assert.equal(revReq.requesterId, aReg.id);
+
+    const aStartedP = waitMsg(aWs, 'reverse-started');
+    const bStartedP = waitMsg(bWs, 'reverse-started');
+    bWs.send(JSON.stringify({ type: 'reverse-response', sessionId: inc.sessionId, accepted: true }));
+
+    const [aStarted, bStarted] = (await Promise.all([aStartedP, bStartedP])) as [
+      Extract<SignalMessage, { type: 'reverse-started' }>,
+      Extract<SignalMessage, { type: 'reverse-started' }>,
+    ];
+    assert.equal(aStarted.oldSessionId, inc.sessionId);
+    assert.equal(aStarted.newSessionId, bStarted.newSessionId);
+    assert.equal(aStarted.newCallerId, bReg.id);
+    assert.equal(aStarted.newCalleeId, aReg.id);
+  } finally {
+    aWs.close();
+    bWs.close();
+    await new Promise<void>((r) => srv.close(() => r()));
+  }
+});
