@@ -60,6 +60,25 @@ pub fn cleanup_old_update_binary() {
     });
 }
 
+fn is_newer_version(current: &str, latest: &str) -> bool {
+    let parse = |s: &str| -> (u64, u64, u64) {
+        let clean = s.trim().trim_start_matches(['v', 'V']);
+        let mut parts = clean.split('.').map(|p| {
+            p.split('-')
+                .next()
+                .unwrap_or("0")
+                .parse::<u64>()
+                .unwrap_or(0)
+        });
+        (
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+        )
+    };
+    parse(latest) > parse(current)
+}
+
 pub async fn check_update(current_version: &str) -> UpdateCheckResult {
     let client = match reqwest::Client::builder().user_agent("AysDesk-Updater").build() {
         Ok(c) => c,
@@ -123,7 +142,7 @@ pub async fn check_update(current_version: &str) -> UpdateCheckResult {
             .map(|s| s.to_string())
     });
 
-    if !latest.is_empty() && latest != current_version {
+    if !latest.is_empty() && is_newer_version(current_version, &latest) {
         if let Some(url) = exe_url {
             return UpdateCheckResult {
                 has_update: true,

@@ -18,6 +18,20 @@ jobs:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
       - run: npm install
+      - name: Sync release version from Git tag
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^[vV]', ''
+          Write-Host "Syncing build version to $ver"
+          foreach ($pkgPath in @("desktop/package.json", "web/package.json", "desktop/src-tauri/tauri.conf.json")) {
+            $json = Get-Content $pkgPath -Raw | ConvertFrom-Json
+            $json.version = $ver
+            $json | ConvertTo-Json -Depth 10 | Set-Content $pkgPath -Encoding UTF8
+          }
+          $cargoPath = "desktop/src-tauri/Cargo.toml"
+          $cargo = Get-Content $cargoPath -Raw
+          $cargo = $cargo -replace '(?m)^version\s*=\s*"[^"]+"', "version = `"$ver`""
+          Set-Content $cargoPath $cargo -Encoding UTF8
       - run: npm run build:all
       - run: npm run build:template-tauri
       - run: npm --workspace=server run build:exe

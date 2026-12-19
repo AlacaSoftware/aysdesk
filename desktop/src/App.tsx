@@ -237,7 +237,8 @@ function MainDesktopApp() {
   const [toastText, setToastText] = useState('');
   const [disconnectAlert, setDisconnectAlert] = useState('');
   const [updateInfo, setUpdateInfo] = useState<{ version: string; url: string } | null>(null);
-  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateCheckMsg, setUpdateCheckMsg] = useState('');
   const [updating, setUpdating] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<{
     percent: number;
@@ -971,20 +972,12 @@ function MainDesktopApp() {
         window.aysDesktop.getAppVersion?.().then((v) => v && setAppVersion(v)).catch(() => {});
         window.aysDesktop.getServiceStatus?.().then((s) => setServiceStatus(s)).catch(() => {});
 
-        // Açılışta tek sefer güncelleme kontrolü (sonrası tamamen sunucudan anlık WS push ile gelir — sıfır polling)
+        // Açılışta tek sefer güncelleme kontrolü (yalnızca Ayarlar içinde gösterilir, arka planda otomatik zorlamaz)
         const runUpdateCheck = async () => {
-          if (autoUpdatingRef.current) return;
           try {
             const u = await window.aysDesktop?.checkUpdate();
             if (u?.hasUpdate && u.latestVersion && u.downloadUrl) {
               setUpdateInfo({ version: u.latestVersion, url: u.downloadUrl });
-              const hidden = (await window.aysDesktop?.isWindowHidden?.()) || document.hidden;
-              const idle = !sessionRoleRef.current && !incomingRef.current && viewerTabsRef.current.length === 0;
-              if (hidden && idle && !autoUpdatingRef.current) {
-                autoUpdatingRef.current = true;
-                const r = await window.aysDesktop?.installUpdate(u.downloadUrl, true);
-                if (r && !r.ok) autoUpdatingRef.current = false;
-              }
             }
           } catch {
             // ignore
@@ -1713,20 +1706,6 @@ function MainDesktopApp() {
         }
         if (msg.type === 'update-available') {
           setUpdateInfo({ version: msg.version, url: msg.downloadUrl });
-          setUpdateDismissed(false);
-          void (async () => {
-            try {
-              const hidden = (await window.aysDesktop?.isWindowHidden?.()) || document.hidden;
-              const idle = !sessionRoleRef.current && !incomingRef.current && viewerTabsRef.current.length === 0;
-              if (hidden && idle && !autoUpdatingRef.current) {
-                autoUpdatingRef.current = true;
-                const r = await window.aysDesktop?.installUpdate(msg.downloadUrl, true);
-                if (r && !r.ok) autoUpdatingRef.current = false;
-              }
-            } catch {
-              // ignore
-            }
-          })();
           return;
         }
         if (msg.type === 'registered') {
@@ -2329,31 +2308,6 @@ function MainDesktopApp() {
               <span>{proUserBanner.fullName}</span>
             </span>
           )}
-          {updateInfo && (
-            <button
-              disabled={updating}
-              onClick={async () => {
-                setUpdating(true);
-                setUpdateProgress({ percent: 0, downloadedMB: 0, totalMB: 0 });
-                const r = await window.aysDesktop?.installUpdate(updateInfo.url);
-                if (r && !r.ok) {
-                  setUpdating(false);
-                  setUpdateProgress(null);
-                  showToast(r.reason || 'Güncelleme başarısız');
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#1D1D1F] dark:bg-[#0A84FF] hover:bg-[#333336] dark:hover:bg-[#1E8FFF] text-white px-3.5 py-1.5 text-xs font-medium shadow-sm transition tabular-nums"
-            >
-              <Download className="w-3.5 h-3.5" />
-              {updating
-                ? updateProgress
-                  ? updateProgress.totalMB > 0
-                    ? `Güncelleniyor %${updateProgress.percent} (${updateProgress.downloadedMB}/${updateProgress.totalMB} MB)`
-                    : `Güncelleniyor %${updateProgress.percent} (${updateProgress.downloadedMB} MB)`
-                  : 'Güncelleniyor...'
-                : `Güncelle (v${updateInfo.version})`}
-            </button>
-          )}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1 text-xs font-medium text-[#6E6E73]">
             <span
               className={`h-2 w-2 rounded-full ${wsConnected ? 'bg-[#34C759]' : 'bg-[#FF9500]'}`}
@@ -2374,13 +2328,20 @@ function MainDesktopApp() {
           </button>
           <button
             onClick={() => {
+              setUpdateCheckMsg('');
               setSettingsOpen(true);
               window.aysDesktop?.getServiceStatus?.().then((s) => setServiceStatus(s)).catch(() => {});
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] px-3.5 py-1.5 text-xs font-medium transition"
+            className="relative inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] px-3.5 py-1.5 text-xs font-medium transition"
           >
             <Settings className="w-3.5 h-3.5" />
             Ayarlar
+            {updateInfo && (
+              <span
+                title={`Yeni sürüm mevcut: v${updateInfo.version}`}
+                className="h-2 w-2 rounded-full bg-[#DC2626]"
+              />
+            )}
           </button>
         </div>
       </header>
@@ -3225,51 +3186,6 @@ function MainDesktopApp() {
         </div>
       )}
 
-      {/* Sağ Altta Kaldırılabilir Güncelleme Bildirimi */}
-      {updateInfo && !updateDismissed && (
-        <div className="fixed bottom-12 right-4 z-40 w-72 rounded-2xl bg-white/95 backdrop-blur-xl border border-black/10 p-3.5 shadow-2xl space-y-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#1D1D1F]">
-                Yeni güncelleme mevcut (v{updateInfo.version})
-              </div>
-              <div className="text-[11px] text-[#6E6E73] mt-0.5">
-                Güncellemek için uygulamayı yeniden başlatın.
-              </div>
-            </div>
-            {!updating && (
-              <button
-                type="button"
-                onClick={() => setUpdateDismissed(true)}
-                className="p-0.5 text-[#86868B] hover:text-[#1D1D1F] rounded-full"
-                title="Bildirimi kapat"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-          <button
-            type="button"
-            disabled={updating}
-            onClick={async () => {
-              setUpdateDismissed(true);
-              setUpdating(true);
-              setUpdateProgress({ percent: 0, downloadedMB: 0, totalMB: 0 });
-              const r = await window.aysDesktop?.installUpdate(updateInfo.url);
-              if (r && !r.ok) {
-                setUpdating(false);
-                setUpdateProgress(null);
-                showToast(r.reason || 'Güncelleme başarısız');
-              }
-            }}
-            className="w-full rounded-full bg-[#1D1D1F] hover:bg-[#333336] disabled:opacity-70 text-white py-2 text-xs font-medium transition tabular-nums inline-flex items-center justify-center gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Güncelle ve Yeniden Başlat
-          </button>
-        </div>
-      )}
-
       {/* Sabit Zarif AysDesk / AYS Yazılım İmzası */}
       <footer className="px-5 py-2.5 shrink-0 border-t border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-[#16161B]/85 flex items-center justify-between text-[11px] text-[#86868B]">
         <span>{hostname}</span>
@@ -3324,8 +3240,71 @@ function MainDesktopApp() {
               </div>
             )}
 
+            {/* Güncelleme Kontrolü */}
+            <div className="rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.05] p-3.5 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-semibold">Uygulama Güncellemeleri</div>
+                  <div className="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
+                    {updateInfo
+                      ? `Yeni sürüm hazır: v${updateInfo.version}`
+                      : updateCheckMsg || `Mevcut sürüm: v${appVersion || '2.2.20'}`}
+                  </div>
+                </div>
+                {updateInfo ? (
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={async () => {
+                      setUpdating(true);
+                      setUpdateProgress({ percent: 0, downloadedMB: 0, totalMB: 0 });
+                      const r = await window.aysDesktop?.installUpdate(updateInfo.url);
+                      if (r && !r.ok) {
+                        setUpdating(false);
+                        setUpdateProgress(null);
+                        showToast(r.reason || 'Güncelleme başarısız');
+                      }
+                    }}
+                    style={{ backgroundColor: branding.accentColor }}
+                    className="shrink-0 rounded-full text-white px-3.5 py-1.5 text-[11px] font-semibold disabled:opacity-60 inline-flex items-center gap-1.5 tabular-nums"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {updating
+                      ? updateProgress
+                        ? `%${updateProgress.percent}`
+                        : 'İndiriliyor...'
+                      : 'Şimdi Güncelle'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={checkingUpdate}
+                    onClick={async () => {
+                      setCheckingUpdate(true);
+                      setUpdateCheckMsg('');
+                      try {
+                        const u = await window.aysDesktop?.checkUpdate();
+                        if (u?.hasUpdate && u.latestVersion && u.downloadUrl) {
+                          setUpdateInfo({ version: u.latestVersion, url: u.downloadUrl });
+                        } else {
+                          setUpdateCheckMsg('Uygulama güncel.');
+                        }
+                      } catch {
+                        setUpdateCheckMsg('Kontrol edilemedi.');
+                      } finally {
+                        setCheckingUpdate(false);
+                      }
+                    }}
+                    className="shrink-0 rounded-full bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60"
+                  >
+                    {checkingUpdate ? 'Kontrol ediliyor...' : 'Güncellemeleri Kontrol Et'}
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-[#8E8E93]">v{appVersion || '2.2.5'}</span>
+              <span className="text-[11px] text-[#8E8E93]">v{appVersion || '2.2.20'}</span>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
@@ -3580,6 +3559,69 @@ function MainDesktopApp() {
                         </div>
                       ))}
                     </div>
+                  )}
+                </div>
+
+                {/* Uygulama Güncellemeleri */}
+                <div className="rounded-2xl bg-[#F5F5F7] p-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#1D1D1F]">
+                      Uygulama Güncellemeleri
+                    </div>
+                    <div className="text-[11px] text-[#6E6E73] truncate">
+                      {updateInfo
+                        ? `Yeni sürüm hazır: v${updateInfo.version}`
+                        : updateCheckMsg || (appVersion ? `Mevcut: v${appVersion}` : 'Güncel')}
+                    </div>
+                  </div>
+                  {updateInfo ? (
+                    <button
+                      type="button"
+                      disabled={updating}
+                      onClick={async () => {
+                        setUpdating(true);
+                        setUpdateProgress({ percent: 0, downloadedMB: 0, totalMB: 0 });
+                        const r = await window.aysDesktop?.installUpdate(updateInfo.url);
+                        if (r && !r.ok) {
+                          setUpdating(false);
+                          setUpdateProgress(null);
+                          showToast(r.reason || 'Güncelleme başarısız');
+                        }
+                      }}
+                      style={{ backgroundColor: branding.accentColor }}
+                      className="shrink-0 rounded-full text-white px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60 inline-flex items-center gap-1 tabular-nums"
+                    >
+                      <Download className="w-3 h-3" />
+                      {updating
+                        ? updateProgress
+                          ? `%${updateProgress.percent}`
+                          : 'İndiriliyor...'
+                        : 'Şimdi Güncelle'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={checkingUpdate}
+                      onClick={async () => {
+                        setCheckingUpdate(true);
+                        setUpdateCheckMsg('');
+                        try {
+                          const u = await window.aysDesktop?.checkUpdate();
+                          if (u?.hasUpdate && u.latestVersion && u.downloadUrl) {
+                            setUpdateInfo({ version: u.latestVersion, url: u.downloadUrl });
+                          } else {
+                            setUpdateCheckMsg('Uygulama güncel.');
+                          }
+                        } catch {
+                          setUpdateCheckMsg('Kontrol edilemedi.');
+                        } finally {
+                          setCheckingUpdate(false);
+                        }
+                      }}
+                      className="shrink-0 rounded-full bg-white border border-black/10 px-3 py-1.5 text-[11px] font-semibold text-[#1D1D1F] disabled:opacity-60"
+                    >
+                      {checkingUpdate ? 'Kontrol...' : 'Kontrol Et'}
+                    </button>
                   )}
                 </div>
               </div>
