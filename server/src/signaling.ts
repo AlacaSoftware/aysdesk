@@ -10,10 +10,19 @@ import type {
 } from '@aysdesk/shared';
 import type { ServerIdentity } from './keys.js';
 import {
+  canUserAccessDevice,
+  ensureOtherUnknownFolder,
+  findOrganizationDeviceByAysDeskId,
   getActiveProUserFromToken,
+  getHostOrgConsent,
   listDeviceConnectionHistory,
+  listHostOrgConsents,
+  listOrganizationFolders,
   recordConnectionLog,
   sanitizeConnectionEntryForPeer,
+  syncPasswordToConsentedOrgs,
+  upsertHostOrgConsent,
+  upsertOrganizationDevice,
 } from './proStore.js';
 import { isIpAllowed, isPrivateLanIp, normalizeIp, type SecuritySettings } from './security.js';
 
@@ -485,6 +494,28 @@ export class AysSignalingServer {
       return;
     }
 
+    if (msg.type === 'get-host-consents') {
+      this.send(ws, {
+        type: 'host-consents',
+        consents: listHostOrgConsents(senderId),
+      });
+      return;
+    }
+
+    if (msg.type === 'update-host-consent') {
+      upsertHostOrgConsent({
+        aysDeskId: senderId,
+        organizationId: msg.organizationId,
+        allowConnect: Boolean(msg.allowConnect),
+        allowPasswordSync: Boolean(msg.allowPasswordSync),
+      });
+      this.send(ws, {
+        type: 'host-consents',
+        consents: listHostOrgConsents(senderId),
+      });
+      return;
+    }
+
     if (msg.type === 'get-connection-history') {
       this.send(ws, {
         type: 'connection-history',
@@ -556,12 +587,29 @@ export class AysSignalingServer {
       if (msg.proToken) {
         const resolved = getActiveProUserFromToken(msg.proToken);
         if (resolved) {
+          // Alt kullanıcı (agent) ise organizasyonda kayıtlı cihazlara klasör/cihaz yetkisi olmadan bağlanamaz
+          const existingDev = findOrganizationDeviceByAysDeskId(resolved.organization.id, targetId);
+          if (existingDev && resolved.user.role === 'agent') {
+            const orgFolders = listOrganizationFolders(resolved.organization.id);
+            if (!canUserAccessDevice(resolved.user, existingDev, orgFolders)) {
+              this.send(ws, {
+                type: 'error',
+                code: 'ACCESS_DENIED',
+                message: 'Bu cihaza veya müşteri klasörüne erişim yetkiniz bulunmuyor.',
+              });
+              return;
+            }
+          }
           proOrgId = resolved.organization.id;
           proOrgName = resolved.organization.name;
           proUserId = resolved.user.id;
           proUserName = resolved.user.fullName;
           proUserEmail = resolved.user.email;
-          if (resolved.user.role === 'owner' || resolved.user.role === 'admin') {
+          const consent = getHostOrgConsent(targetId, resolved.organization.id);
+          if (
+            (resolved.user.role === 'owner' || resolved.user.role === 'admin') &&
+            (!consent || consent.allowPasswordSync)
+          ) {
             adminProOrgId = resolved.organization.id;
           }
         }
@@ -615,15 +663,27 @@ export class AysSignalingServer {
         requesterIp: ip,
         passwordValid,
         verifiedProAdmin: Boolean(adminProOrgId),
+        proOrgId,
+        proOrgName,
+        proUserName,
       });
       return;
     }
 
     if (msg.type === 'sync-host-password') {
-      const session = this.sessions.get(msg.sessionId);
-      if (!session || !session.accepted || session.calleeId !== senderId || !session.adminProOrgId) return;
-      if (msg.password && msg.password.trim()) {
-        this.onSyncHostPassword?.(session.adminProOrgId, senderId, msg.password.trim(), msg.machineAlias);
+      const cleanPass = (msg.password || '').trim();
+      if (!cleanPass) return;
+      if (msg.sessionId) {
+        const session = this.sessions.get(msg.sessionId);
+        if (!session || !session.accepted || session.calleeId !== senderId) return;
+        const consent = session.proOrgId ? getHostOrgConsent(senderId, session.proOrgId) : null;
+        if (session.adminProOrgId && (!consent || consent.allowPasswordSync)) {
+          this.onSyncHostPassword?.(session.adminProOrgId, senderId, cleanPass, msg.machineAlias);
+        }
+      }
+      const updatedOrgIds = syncPasswordToConsentedOrgs(senderId, cleanPass, msg.machineAlias);
+      for (const orgId of updatedOrgIds) {
+        this.broadcastProWorkspaceChanged(orgId, 'password-sync');
       }
       return;
     }
@@ -710,6 +770,34 @@ export class AysSignalingServer {
         session.acceptedAt = new Date().toISOString();
         session.permissions = msg.permissions;
         session.authenticatedByPassword = Boolean(msg.authenticatedByPassword || session.passwordVerified);
+
+        const consentOrgId = msg.grantOrgId || session.proOrgId;
+        if (consentOrgId && (typeof msg.grantConnect === 'boolean' || typeof msg.grantPasswordSync === 'boolean')) {
+          const allowConnect = msg.grantConnect !== false;
+          const allowPasswordSync = Boolean(msg.grantPasswordSync);
+          upsertHostOrgConsent({
+            aysDeskId: senderId,
+            organizationId: consentOrgId,
+            allowConnect,
+            allowPasswordSync,
+          });
+          if (allowConnect) {
+            const existingDev = findOrganizationDeviceByAysDeskId(consentOrgId, senderId);
+            if (!existingDev) {
+              const otherFolder = ensureOtherUnknownFolder(consentOrgId);
+              const hostPeer = this.peers.get(senderId);
+              upsertOrganizationDevice({
+                organizationId: consentOrgId,
+                folderId: otherFolder.id,
+                aysDeskId: senderId,
+                machineAlias: hostPeer?.info.displayName || senderId,
+                machineName: hostPeer?.info.displayName,
+              });
+              this.broadcastProWorkspaceChanged(consentOrgId, 'consent-enroll');
+            }
+          }
+        }
+
         this.addAuditLog({
           event: 'SESSION_ACCEPTED',
           sourceId: senderId,

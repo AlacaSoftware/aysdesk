@@ -577,6 +577,7 @@ test('AysSignalingServer: Pro ve son kullanıcı bağlantı geçmişini authMeth
     fullName: 'Mehmet Destek',
     password: 'StrongTestPassword!9',
     role: 'agent',
+    allowedFolderIds: [folder.id],
   });
   const agentToken = signProToken(agent);
 
@@ -861,4 +862,165 @@ test('GET /api/pro/logs RBAC: yalnızca admin/owner erişebilir, agent 403 alır
     srv.closeAllConnections?.();
     await new Promise<void>((resolve) => srv.close(() => resolve()));
   }
+});
+
+test('proStore: dışarıdan firma kaydı izolasyonu ve default-deny klasör/cihaz ACL kuralları', async () => {
+  const {
+    registerProOrganization,
+    ensureFolder,
+    upsertOrganizationDevice,
+    createOrganizationUser,
+    updateOrganizationUser,
+    filterWorkspaceForUser,
+    listOrganizationFolders,
+    listOrganizationDevices,
+    canUserAccessDevice,
+  } = await import('../server/src/proStore.js');
+
+  const uniq = Date.now();
+  const orgA = registerProOrganization({
+    organizationName: `Firma A ${uniq}`,
+    fullName: 'Patron A',
+    email: `patrona-${uniq}@example.com`,
+    password: 'Password123!',
+  });
+  const orgB = registerProOrganization({
+    organizationName: `Firma B ${uniq}`,
+    fullName: 'Patron B',
+    email: `patronb-${uniq}@example.com`,
+    password: 'Password123!',
+  });
+  assert.notEqual(orgA.organization.id, orgB.organization.id);
+
+  // Firma A'da 2 müşteri klasörü ve cihazlar oluştur
+  const fFull = ensureFolder({ organizationId: orgA.organization.id, name: 'Tam Yetkili Müşteri' });
+  const fPartial = ensureFolder({ organizationId: orgA.organization.id, name: 'Kısmi Müşteri' });
+  const devFull1 = upsertOrganizationDevice({
+    organizationId: orgA.organization.id,
+    folderId: fFull.id,
+    aysDeskId: '711000001',
+    machineAlias: 'Kasa 1',
+  });
+  const devPartial1 = upsertOrganizationDevice({
+    organizationId: orgA.organization.id,
+    folderId: fPartial.id,
+    aysDeskId: '711000002',
+    machineAlias: 'Muhasebe 1',
+  });
+
+  // Yeni agent default-deny: hiçbir klasör/cihaz göremez
+  const agent = createOrganizationUser({
+    organizationId: orgA.organization.id,
+    email: `agenta-${uniq}@example.com`,
+    fullName: 'Destek A',
+    password: 'Password123!',
+    role: 'agent',
+  });
+
+  let foldersA = listOrganizationFolders(orgA.organization.id);
+  let devicesA = listOrganizationDevices(orgA.organization.id);
+  let filtered = filterWorkspaceForUser(agent, foldersA, devicesA);
+  assert.equal(filtered.devices.length, 0);
+
+  // fFull'a klasör yetkisi, devPartial1'e ise tekil cihaz yetkisi ver
+  const updatedAgent = updateOrganizationUser(orgA.organization.id, agent.id, {
+    allowedFolderIds: [fFull.id],
+    allowedDeviceIds: [devPartial1.id],
+  })!;
+  // Sonradan her iki klasöre de yeni cihaz eklensin
+  const devFull2 = upsertOrganizationDevice({
+    organizationId: orgA.organization.id,
+    folderId: fFull.id,
+    aysDeskId: '711000003',
+    machineAlias: 'Kasa 2 (Yeni)',
+  });
+  const devPartial2 = upsertOrganizationDevice({
+    organizationId: orgA.organization.id,
+    folderId: fPartial.id,
+    aysDeskId: '711000004',
+    machineAlias: 'Muhasebe 2 (Yeni - Yetkisiz)',
+  });
+
+  foldersA = listOrganizationFolders(orgA.organization.id);
+  devicesA = listOrganizationDevices(orgA.organization.id);
+  filtered = filterWorkspaceForUser(updatedAgent, foldersA, devicesA);
+  const visibleIds = filtered.devices.map((d) => d.id);
+
+  assert.ok(visibleIds.includes(devFull1.id));
+  assert.ok(visibleIds.includes(devFull2.id), 'Klasör yetkisi olan klasöre sonradan eklenen cihaz görünmeli');
+  assert.ok(visibleIds.includes(devPartial1.id));
+  assert.ok(!visibleIds.includes(devPartial2.id), 'Tekil cihaz yetkili klasöre yeni eklenen cihaz görünmemeli');
+  assert.equal(canUserAccessDevice(updatedAgent, devPartial2, foldersA), false);
+
+  // Firma B Firma A cihazlarını asla görmemeli
+  const devicesB = listOrganizationDevices(orgB.organization.id);
+  assert.equal(devicesB.length, 0);
+});
+
+test('proStore: çoklu firma izni (HostOrgConsent) ve seçici şifre senkronizasyonu', async () => {
+  const {
+    registerProOrganization,
+    ensureOtherUnknownFolder,
+    upsertOrganizationDevice,
+    upsertHostOrgConsent,
+    listHostOrgConsents,
+    syncPasswordToConsentedOrgs,
+    findOrganizationDeviceByAysDeskId,
+    decryptSecret,
+  } = await import('../server/src/proStore.js');
+
+  const uniq = Date.now() + 1;
+  const org1 = registerProOrganization({
+    organizationName: `Destek 1 ${uniq}`,
+    fullName: 'Owner 1',
+    email: `o1-${uniq}@example.com`,
+    password: 'Password123!',
+  });
+  const org2 = registerProOrganization({
+    organizationName: `Destek 2 ${uniq}`,
+    fullName: 'Owner 2',
+    email: `o2-${uniq}@example.com`,
+    password: 'Password123!',
+  });
+
+  const hostId = String(100000000 + (uniq % 899999999));
+  const f1 = ensureOtherUnknownFolder(org1.organization.id);
+  const f2 = ensureOtherUnknownFolder(org2.organization.id);
+  upsertOrganizationDevice({
+    organizationId: org1.organization.id,
+    folderId: f1.id,
+    aysDeskId: hostId,
+    machineAlias: 'PC-1',
+  });
+  upsertOrganizationDevice({
+    organizationId: org2.organization.id,
+    folderId: f2.id,
+    aysDeskId: hostId,
+    machineAlias: 'PC-1',
+  });
+
+  // Kullanıcı org1'e şifre eşitleme izni versin, org2'ye vermesin
+  upsertHostOrgConsent({
+    aysDeskId: hostId,
+    organizationId: org1.organization.id,
+    allowConnect: true,
+    allowPasswordSync: true,
+  });
+  upsertHostOrgConsent({
+    aysDeskId: hostId,
+    organizationId: org2.organization.id,
+    allowConnect: true,
+    allowPasswordSync: false,
+  });
+
+  const consents = listHostOrgConsents(hostId);
+  assert.equal(consents.length, 2);
+
+  const synced = syncPasswordToConsentedOrgs(hostId, 'YeniSifre2026!');
+  assert.deepEqual(synced, [org1.organization.id]);
+
+  const dev1 = findOrganizationDeviceByAysDeskId(org1.organization.id, hostId)!;
+  const dev2 = findOrganizationDeviceByAysDeskId(org2.organization.id, hostId)!;
+  assert.equal(decryptSecret(dev1.encryptedPassword), 'YeniSifre2026!');
+  assert.equal(dev2.encryptedPassword, undefined);
 });

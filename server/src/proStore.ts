@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ConnectionAuthMethod, ConnectionHistoryEntry } from '@aysdesk/shared';
+import type {
+  ConnectionAuthMethod,
+  ConnectionHistoryEntry,
+  HostOrgConsent,
+} from '@aysdesk/shared';
 
 export type ProUserRole = 'owner' | 'admin' | 'agent';
 
@@ -24,6 +28,8 @@ export interface ProUser {
   passwordHash: string;
   isActive: boolean;
   tokenVersion: number;
+  allowedFolderIds?: string[];
+  allowedDeviceIds?: string[];
   createdAt: string;
   lastLoginAt?: string;
 }
@@ -78,6 +84,7 @@ interface ProDatabase {
   devices: ProDevice[];
   enrollLinks: ProEnrollLink[];
   connectionLogs: ConnectionHistoryEntry[];
+  hostConsents: HostOrgConsent[];
 }
 
 export interface ProTokenPayload {
@@ -239,6 +246,7 @@ function loadDb(): ProDatabase {
         devices: Array.isArray(parsed.devices) ? parsed.devices : [],
         enrollLinks: Array.isArray(parsed.enrollLinks) ? parsed.enrollLinks : [],
         connectionLogs: Array.isArray(parsed.connectionLogs) ? parsed.connectionLogs : [],
+        hostConsents: Array.isArray(parsed.hostConsents) ? parsed.hostConsents : [],
       };
       return dbCache;
     } catch {
@@ -252,6 +260,7 @@ function loadDb(): ProDatabase {
     devices: [],
     enrollLinks: [],
     connectionLogs: [],
+    hostConsents: [],
   };
   return dbCache;
 }
@@ -372,6 +381,68 @@ export function isProSetupPending(): boolean {
   return true;
 }
 
+export function registerProOrganization(input: {
+  organizationName: string;
+  fullName: string;
+  email: string;
+  password: string;
+}): { user: ProUser; organization: ProOrganization } {
+  const db = loadDb();
+  const email = input.email.trim().toLowerCase();
+  const orgName = input.organizationName.trim();
+  const fullName = input.fullName.trim() || email;
+  if (!orgName || orgName.length < 2) {
+    throw new Error('Firma adı en az 2 karakter olmalıdır.');
+  }
+  if (!email || !email.includes('@')) {
+    throw new Error('Geçerli bir e-posta adresi girin.');
+  }
+  if (!input.password || input.password.length < 6) {
+    throw new Error('Şifre en az 6 karakter olmalıdır.');
+  }
+  if (db.users.some((u) => u.email === email)) {
+    throw new Error('Bu e-posta adresi zaten kayıtlı.');
+  }
+
+  const org: ProOrganization = {
+    id: crypto.randomUUID(),
+    name: orgName,
+    slug: `${slugify(orgName)}-${crypto.randomBytes(2).toString('hex')}`,
+    apiKey: `ays_${crypto.randomBytes(24).toString('hex')}`,
+    webhookUrl: '',
+    webhookSecret: crypto.randomBytes(24).toString('hex'),
+    createdAt: new Date().toISOString(),
+  };
+
+  const owner: ProUser = {
+    id: crypto.randomUUID(),
+    organizationId: org.id,
+    email,
+    fullName,
+    role: 'owner',
+    passwordHash: hashPassword(input.password),
+    isActive: true,
+    tokenVersion: 1,
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date().toISOString(),
+  };
+
+  const defaultFolder: ProFolder = {
+    id: crypto.randomUUID(),
+    organizationId: org.id,
+    parentId: null,
+    name: 'Genel',
+    createdAt: new Date().toISOString(),
+  };
+
+  db.organizations.push(org);
+  db.users.push(owner);
+  db.folders.push(defaultFolder);
+  db.setupCompleted = true;
+  saveDb();
+  return { user: owner, organization: org };
+}
+
 export function completeInitialProSetup(input: {
   organizationName: string;
   fullName: string;
@@ -478,6 +549,8 @@ export function createOrganizationUser(input: {
   fullName: string;
   password: string;
   role: ProUserRole;
+  allowedFolderIds?: string[];
+  allowedDeviceIds?: string[];
 }): ProUser {
   const db = loadDb();
   const email = input.email.trim().toLowerCase();
@@ -493,6 +566,8 @@ export function createOrganizationUser(input: {
     passwordHash: hashPassword(input.password),
     isActive: true,
     tokenVersion: 1,
+    allowedFolderIds: Array.isArray(input.allowedFolderIds) ? Array.from(new Set(input.allowedFolderIds)) : [],
+    allowedDeviceIds: Array.isArray(input.allowedDeviceIds) ? Array.from(new Set(input.allowedDeviceIds)) : [],
     createdAt: new Date().toISOString(),
   };
   db.users.push(user);
@@ -503,7 +578,14 @@ export function createOrganizationUser(input: {
 export function updateOrganizationUser(
   orgId: string,
   userId: string,
-  patch: { fullName?: string; role?: ProUserRole; isActive?: boolean; password?: string },
+  patch: {
+    fullName?: string;
+    role?: ProUserRole;
+    isActive?: boolean;
+    password?: string;
+    allowedFolderIds?: string[];
+    allowedDeviceIds?: string[];
+  },
 ): ProUser | null {
   const db = loadDb();
   const user = db.users.find((u) => u.id === userId && u.organizationId === orgId);
@@ -522,8 +604,76 @@ export function updateOrganizationUser(
     user.passwordHash = hashPassword(patch.password);
     user.tokenVersion += 1;
   }
+  if (Array.isArray(patch.allowedFolderIds) && user.role === 'agent') {
+    user.allowedFolderIds = Array.from(new Set(patch.allowedFolderIds));
+  }
+  if (Array.isArray(patch.allowedDeviceIds) && user.role === 'agent') {
+    user.allowedDeviceIds = Array.from(new Set(patch.allowedDeviceIds));
+  }
   saveDb();
   return user;
+}
+
+export function canUserAccessDevice(
+  user: ProUser,
+  device: Pick<ProDevice, 'id' | 'folderId'>,
+  orgFolders: ProFolder[],
+): boolean {
+  if (user.role === 'owner' || user.role === 'admin') return true;
+  const devSet = new Set(user.allowedDeviceIds || []);
+  if (devSet.has(device.id)) return true;
+
+  const folderSet = new Set(user.allowedFolderIds || []);
+  if (folderSet.size === 0) return false;
+
+  const folderMap = new Map(orgFolders.map((f) => [f.id, f]));
+  let cursorId: string | null | undefined = device.folderId;
+  const visited = new Set<string>();
+  while (cursorId && !visited.has(cursorId)) {
+    if (folderSet.has(cursorId)) return true;
+    visited.add(cursorId);
+    cursorId = folderMap.get(cursorId)?.parentId || null;
+  }
+  return false;
+}
+
+export function filterWorkspaceForUser(
+  user: ProUser,
+  folders: ProFolder[],
+  devices: ProDevice[],
+): { folders: ProFolder[]; devices: ProDevice[] } {
+  if (user.role === 'owner' || user.role === 'admin') {
+    return { folders, devices };
+  }
+  const visibleDevices = devices.filter((d) => canUserAccessDevice(user, d, folders));
+  const folderMap = new Map(folders.map((f) => [f.id, f]));
+  const visibleFolderIds = new Set<string>(user.allowedFolderIds || []);
+
+  // İzinli cihazların üst klasör zincirini de görünür tut (ağaç yapısının bozulmaması için)
+  for (const d of visibleDevices) {
+    let cid: string | null | undefined = d.folderId;
+    const seen = new Set<string>();
+    while (cid && !seen.has(cid)) {
+      visibleFolderIds.add(cid);
+      seen.add(cid);
+      cid = folderMap.get(cid)?.parentId || null;
+    }
+  }
+  // İzinli üst klasörlerin alt klasörlerini de göster
+  let added = true;
+  while (added) {
+    added = false;
+    for (const f of folders) {
+      if (f.parentId && visibleFolderIds.has(f.parentId) && !visibleFolderIds.has(f.id)) {
+        visibleFolderIds.add(f.id);
+        added = true;
+      }
+    }
+  }
+  return {
+    folders: folders.filter((f) => visibleFolderIds.has(f.id)),
+    devices: visibleDevices,
+  };
 }
 
 export function deleteOrganizationUser(orgId: string, userId: string): boolean {
@@ -923,4 +1073,139 @@ export function listDeviceConnectionHistory(aysDeskId: string, limit = 100): Con
     .connectionLogs.filter((l) => l.targetAysId === clean || (!l.proUserId && l.callerAysId === clean))
     .slice(0, max)
     .map(sanitizeConnectionEntryForPeer);
+}
+
+export function ensureOtherUnknownFolder(orgId: string): ProFolder {
+  return ensureFolder({
+    organizationId: orgId,
+    name: 'Diğer / Bilinmeyen',
+  });
+}
+
+export function upsertHostOrgConsent(input: {
+  aysDeskId: string;
+  organizationId: string;
+  allowConnect: boolean;
+  allowPasswordSync: boolean;
+}): HostOrgConsent | null {
+  const db = loadDb();
+  const cleanId = normalizeAysId(input.aysDeskId);
+  if (cleanId.length !== 9) return null;
+  const org = db.organizations.find((o) => o.id === input.organizationId);
+  if (!org) return null;
+
+  const now = new Date().toISOString();
+  let existing = db.hostConsents.find(
+    (c) => c.aysDeskId === cleanId && c.organizationId === org.id,
+  );
+  if (existing) {
+    existing.organizationName = org.name;
+    existing.allowConnect = input.allowConnect;
+    existing.allowPasswordSync = input.allowPasswordSync;
+    existing.updatedAt = now;
+  } else {
+    existing = {
+      aysDeskId: cleanId,
+      organizationId: org.id,
+      organizationName: org.name,
+      allowConnect: input.allowConnect,
+      allowPasswordSync: input.allowPasswordSync,
+      updatedAt: now,
+    };
+    db.hostConsents.push(existing);
+  }
+  saveDb();
+  return existing;
+}
+
+export function listHostOrgConsents(aysDeskId: string): HostOrgConsent[] {
+  const db = loadDb();
+  const cleanId = normalizeAysId(aysDeskId);
+  if (cleanId.length !== 9) return [];
+
+  const map = new Map<string, HostOrgConsent>();
+  // Cihazın kayıtlı olduğu organizasyonlar için varsayılan satır oluştur (Henüz explicit kayıt yoksa allowConnect=true, allowPasswordSync=true)
+  for (const dev of db.devices) {
+    if (dev.aysDeskId !== cleanId) continue;
+    const org = db.organizations.find((o) => o.id === dev.organizationId);
+    if (!org) continue;
+    if (!map.has(org.id)) {
+      map.set(org.id, {
+        aysDeskId: cleanId,
+        organizationId: org.id,
+        organizationName: org.name,
+        allowConnect: true,
+        allowPasswordSync: Boolean(dev.encryptedPassword),
+        updatedAt: dev.updatedAt || dev.createdAt,
+      });
+    }
+  }
+  for (const c of db.hostConsents) {
+    if (c.aysDeskId !== cleanId) continue;
+    const org = db.organizations.find((o) => o.id === c.organizationId);
+    map.set(c.organizationId, {
+      ...c,
+      organizationName: org?.name || c.organizationName,
+    });
+  }
+  return Array.from(map.values()).sort((a, b) =>
+    a.organizationName.localeCompare(b.organizationName, 'tr'),
+  );
+}
+
+export function getHostOrgConsent(aysDeskId: string, orgId: string): HostOrgConsent | null {
+  const cleanId = normalizeAysId(aysDeskId);
+  if (cleanId.length !== 9) return null;
+  const db = loadDb();
+  const explicit = db.hostConsents.find(
+    (c) => c.aysDeskId === cleanId && c.organizationId === orgId,
+  );
+  if (explicit) return explicit;
+  const dev = db.devices.find(
+    (d) => d.organizationId === orgId && d.aysDeskId === cleanId,
+  );
+  if (!dev) return null;
+  const org = db.organizations.find((o) => o.id === orgId);
+  return {
+    aysDeskId: cleanId,
+    organizationId: orgId,
+    organizationName: org?.name || 'Pro Firma',
+    allowConnect: true,
+    allowPasswordSync: true,
+    updatedAt: dev.updatedAt,
+  };
+}
+
+export function syncPasswordToConsentedOrgs(
+  aysDeskId: string,
+  password: string,
+  machineAlias?: string,
+): string[] {
+  const cleanId = normalizeAysId(aysDeskId);
+  const cleanPass = (password || '').trim();
+  if (cleanId.length !== 9 || !cleanPass) return [];
+
+  const db = loadDb();
+  const consents = listHostOrgConsents(cleanId);
+  const updatedOrgIds: string[] = [];
+  const enc = encryptSecret(cleanPass);
+  const now = new Date().toISOString();
+
+  for (const c of consents) {
+    if (!c.allowPasswordSync) continue;
+    const devs = db.devices.filter(
+      (d) => d.organizationId === c.organizationId && d.aysDeskId === cleanId,
+    );
+    if (devs.length === 0) continue;
+    for (const d of devs) {
+      d.encryptedPassword = enc;
+      if (machineAlias && machineAlias.trim()) {
+        d.machineAlias = machineAlias.trim();
+      }
+      d.updatedAt = now;
+    }
+    updatedOrgIds.push(c.organizationId);
+  }
+  if (updatedOrgIds.length > 0) saveDb();
+  return updatedOrgIds;
 }

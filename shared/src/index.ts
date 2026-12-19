@@ -27,6 +27,15 @@ export interface SessionPermissions {
   privacyScreen: boolean;
 }
 
+export interface HostOrgConsent {
+  aysDeskId: string;
+  organizationId: string;
+  organizationName: string;
+  allowConnect: boolean;
+  allowPasswordSync: boolean;
+  updatedAt: string;
+}
+
 export interface ScreenInfo {
   id: string;
   name: string;
@@ -161,6 +170,9 @@ export type SignalMessage =
       requesterIp: string;
       passwordValid: boolean;
       verifiedProAdmin?: boolean;
+      proOrgId?: string;
+      proOrgName?: string;
+      proUserName?: string;
     }
   | {
       type: 'submit-password';
@@ -191,6 +203,9 @@ export type SignalMessage =
       reason?: string;
       permissions?: SessionPermissions;
       authenticatedByPassword?: boolean;
+      grantOrgId?: string;
+      grantConnect?: boolean;
+      grantPasswordSync?: boolean;
     }
   | {
       type: 'webrtc-offer';
@@ -262,6 +277,14 @@ export type SignalMessage =
   | { type: 'connection-history'; entries: ConnectionHistoryEntry[] }
   | { type: 'session-history-entry'; entry: ConnectionHistoryEntry }
   | { type: 'sync-host-password'; sessionId: string; password: string; machineAlias?: string }
+  | { type: 'get-host-consents' }
+  | { type: 'host-consents'; consents: HostOrgConsent[] }
+  | {
+      type: 'update-host-consent';
+      organizationId: string;
+      allowConnect: boolean;
+      allowPasswordSync: boolean;
+    }
   | { type: 'update-available'; version: string; downloadUrl: string }
   | { type: 'ping' }
   | { type: 'pong' };

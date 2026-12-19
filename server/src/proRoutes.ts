@@ -11,6 +11,7 @@ import {
   deleteProEnrollLink,
   ensureBootstrapOrganization,
   ensureFolder,
+  filterWorkspaceForUser,
   findOrganizationByApiKey,
   findOrganizationDeviceByAysDeskId,
   findOrganizationEnrollLinkByCode,
@@ -25,6 +26,7 @@ import {
   listOrganizationUsers,
   markProEnrollLinkUsed,
   normalizeAysId,
+  registerProOrganization,
   signProToken,
   updateOrganizationDevice,
   updateOrganizationIntegration,
@@ -104,6 +106,8 @@ function sanitizeUser(u: ProUser) {
     fullName: u.fullName,
     role: u.role,
     isActive: u.isActive,
+    allowedFolderIds: u.allowedFolderIds || [],
+    allowedDeviceIds: u.allowedDeviceIds || [],
     createdAt: u.createdAt,
     lastLoginAt: u.lastLoginAt || null,
   };
@@ -247,6 +251,58 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     });
   });
 
+  const registerBuckets = new Map<string, { count: number; resetAt: number }>();
+  const checkRegisterRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const b = registerBuckets.get(ip);
+    if (!b || now > b.resetAt) {
+      registerBuckets.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return true;
+    }
+    if (b.count >= 15) return false;
+    b.count += 1;
+    return true;
+  };
+
+  app.post('/api/pro/auth/register', (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!checkRegisterRateLimit(ip)) {
+      res.status(429).json({ error: 'Çok fazla kayıt denemesi. Lütfen birkaç dakika sonra tekrar deneyin.' });
+      return;
+    }
+    const body = req.body as {
+      organizationName?: string;
+      fullName?: string;
+      email?: string;
+      password?: string;
+    };
+    if (!body?.organizationName?.trim() || !body?.email?.trim() || !body?.password) {
+      res.status(400).json({ error: 'Firma adı, e-posta ve şifre zorunludur.' });
+      return;
+    }
+    try {
+      const created = registerProOrganization({
+        organizationName: body.organizationName,
+        fullName: body.fullName || body.email,
+        email: body.email,
+        password: body.password,
+      });
+      const token = signProToken(created.user);
+      res.status(201).json({
+        token,
+        user: sanitizeUser(created.user),
+        organization: {
+          id: created.organization.id,
+          name: created.organization.name,
+          slug: created.organization.slug,
+        },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Kayıt oluşturulamadı.';
+      res.status(msg.includes('zaten kayıtlı') ? 409 : 400).json({ error: msg });
+    }
+  });
+
   app.get('/api/pro/me', requireProAuth, (req: AuthedProRequest, res) => {
     res.json({
       user: sanitizeUser(req.proUser!),
@@ -283,8 +339,9 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     const orgId = req.proOrg!.id;
     const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
     const onlineSet = deps.getOnlinePeerIds();
-    const folders = listOrganizationFolders(orgId);
-    const devices = listOrganizationDevices(orgId);
+    const allFolders = listOrganizationFolders(orgId);
+    const allDevices = listOrganizationDevices(orgId);
+    const { folders, devices } = filterWorkspaceForUser(req.proUser!, allFolders, allDevices);
     const origin = deps.getPublicOrigin(req);
 
     const devicesByFolder = new Map<string, typeof devices>();
@@ -549,6 +606,8 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       fullName?: string;
       password?: string;
       role?: ProUserRole;
+      allowedFolderIds?: string[];
+      allowedDeviceIds?: string[];
     };
     if (!body?.email?.trim() || !body?.password || body.password.length < 6) {
       res.status(400).json({ error: 'Geçerli e-posta ve en az 6 karakterli şifre zorunludur.' });
@@ -561,6 +620,8 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
         fullName: body.fullName || body.email,
         password: body.password,
         role: body.role || 'agent',
+        allowedFolderIds: body.allowedFolderIds,
+        allowedDeviceIds: body.allowedDeviceIds,
       });
       res.json({ user: sanitizeUser(created) });
     } catch (err) {
@@ -574,12 +635,15 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       role?: ProUserRole;
       isActive?: boolean;
       password?: string;
+      allowedFolderIds?: string[];
+      allowedDeviceIds?: string[];
     };
     const updated = updateOrganizationUser(req.proOrg!.id, String(req.params.id || ''), body || {});
     if (!updated) {
       res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
       return;
     }
+    pushOrgEvent(req.proOrg!.id, 'workspace-changed', { reason: 'user-acl' });
     res.json({ user: sanitizeUser(updated) });
   });
 

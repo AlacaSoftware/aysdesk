@@ -37,6 +37,7 @@ import { PopoutViewerWindow, type PopoutPayload } from './components/PopoutViewe
 import type {
   BrandingConfig,
   ConnectionHistoryEntry,
+  HostOrgConsent,
   RemoteControlEvent,
   SavedDevice,
   ScreenInfo,
@@ -110,6 +111,9 @@ interface IncomingReq {
   requesterIp: string;
   passwordValid: boolean;
   verifiedProAdmin?: boolean;
+  proOrgId?: string;
+  proOrgName?: string;
+  proUserName?: string;
 }
 
 interface ViewerTabEntry {
@@ -252,6 +256,9 @@ function MainDesktopApp() {
   const [enrollCodeInput, setEnrollCodeInput] = useState('');
   const [enrollingFromSettings, setEnrollingFromSettings] = useState(false);
   const [enrollSettingsMsg, setEnrollSettingsMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [hostConsents, setHostConsents] = useState<HostOrgConsent[]>([]);
+  const [incomingGrantConnect, setIncomingGrantConnect] = useState(true);
+  const [incomingGrantPasswordSync, setIncomingGrantPasswordSync] = useState(true);
   const [serviceStatus, setServiceStatus] = useState<{
     installed: boolean;
     running: boolean;
@@ -1414,7 +1421,10 @@ function MainDesktopApp() {
     return pc;
   };
 
-  const acceptSessionAsHost = async (req: IncomingReq) => {
+  const acceptSessionAsHost = async (
+    req: IncomingReq,
+    grantOpts?: { grantOrgId?: string; grantConnect?: boolean; grantPasswordSync?: boolean },
+  ) => {
     try {
       if (req.passwordValid) {
         await window.aysDesktop?.wakeDisplay();
@@ -1550,9 +1560,16 @@ function MainDesktopApp() {
         accepted: true,
         permissions: permsRef.current,
         authenticatedByPassword: Boolean(req.passwordValid),
+        grantOrgId: grantOpts?.grantOrgId,
+        grantConnect: grantOpts?.grantConnect,
+        grantPasswordSync: grantOpts?.grantPasswordSync,
       });
 
-      if (req.verifiedProAdmin && !req.passwordValid && unattendedEnabledRef.current && unattendedPassRef.current.trim()) {
+      if (
+        ((req.verifiedProAdmin && !req.passwordValid) || grantOpts?.grantPasswordSync) &&
+        unattendedEnabledRef.current &&
+        unattendedPassRef.current.trim()
+      ) {
         sendSignal({
           type: 'sync-host-password',
           sessionId: req.sessionId,
@@ -1739,6 +1756,8 @@ function MainDesktopApp() {
             }
             return next;
           });
+        } else if (msg.type === 'host-consents') {
+          setHostConsents(Array.isArray(msg.consents) ? msg.consents : []);
         } else if (msg.type === 'error') {
           const pendingUnassigned = viewerTabsRef.current.find((t) => t.status === 'pending' && !t.sessionId);
           if (pendingUnassigned) {
@@ -1807,6 +1826,8 @@ function MainDesktopApp() {
           if (msg.passwordValid && brandingRef.current.allowUnattended) {
             acceptSessionAsHost(msg);
           } else {
+            setIncomingGrantConnect(true);
+            setIncomingGrantPasswordSync(true);
             setPreChatLogs([]);
             window.aysDesktop?.focusWindow();
             setIncoming(msg);
@@ -2152,6 +2173,14 @@ function MainDesktopApp() {
       hasUnattendedPassword: Boolean(passHash),
       unattendedPasswordHash: passHash,
     });
+    if (unattendedEnabled && unattendedPass.trim()) {
+      sendSignal({
+        type: 'sync-host-password',
+        sessionId: '',
+        password: unattendedPass.trim(),
+        machineAlias: nickname.trim() || hostname,
+      });
+    }
     if (enrollCodeInput.trim()) {
       await enrollWithCodeFromSettings(enrollCodeInput, nickname, unattendedPass);
     }
@@ -2330,6 +2359,7 @@ function MainDesktopApp() {
             onClick={() => {
               setUpdateCheckMsg('');
               setSettingsOpen(true);
+              sendSignal({ type: 'get-host-consents' });
               window.aysDesktop?.getServiceStatus?.().then((s) => setServiceStatus(s)).catch(() => {});
             }}
             className="relative inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] px-3.5 py-1.5 text-xs font-medium transition"
@@ -3562,6 +3592,84 @@ function MainDesktopApp() {
                   )}
                 </div>
 
+                {/* Bağlı Pro Firmaları Yetki Gridi */}
+                <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-[#1D1D1F] flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#DC2626]" /> Bağlı Pro Firmaları ({hostConsents.length})
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => sendSignal({ type: 'get-host-consents' })}
+                      className="text-[11px] font-medium text-[#DC2626] hover:underline"
+                    >
+                      Yenile
+                    </button>
+                  </div>
+                  {hostConsents.length === 0 ? (
+                    <p className="text-[11px] text-[#86868B]">
+                      Henüz yetkili Pro firması yok. Bir Pro hesabı bağlandığında burada listelenir.
+                    </p>
+                  ) : (
+                    <div className="max-h-32 overflow-y-auto rounded-xl bg-white border border-black/5 divide-y divide-black/5">
+                      <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-2.5 py-1.5 text-[10px] font-semibold text-[#6E6E73] bg-[#FAFAFB]">
+                        <span>Firma</span>
+                        <span>Bağlantı</span>
+                        <span>Şifre Eşitle</span>
+                      </div>
+                      {hostConsents.map((c) => (
+                        <div key={c.organizationId} className="grid grid-cols-[1fr_auto_auto] gap-3 items-center px-2.5 py-1.5 text-xs">
+                          <span className="font-medium truncate">{c.organizationName}</span>
+                          <input
+                            type="checkbox"
+                            title="Bağlantı yetkisi"
+                            checked={c.allowConnect}
+                            onChange={(e) => {
+                              const nextConnect = e.target.checked;
+                              setHostConsents((prev) =>
+                                prev.map((x) =>
+                                  x.organizationId === c.organizationId
+                                    ? { ...x, allowConnect: nextConnect }
+                                    : x,
+                                ),
+                              );
+                              sendSignal({
+                                type: 'update-host-consent',
+                                organizationId: c.organizationId,
+                                allowConnect: nextConnect,
+                                allowPasswordSync: c.allowPasswordSync,
+                              });
+                            }}
+                            className="accent-[#DC2626] h-3.5 w-3.5"
+                          />
+                          <input
+                            type="checkbox"
+                            title="Şifre değişikliğini eşitle ve doğrudan şifreli erişime izin ver"
+                            checked={c.allowPasswordSync}
+                            onChange={(e) => {
+                              const nextSync = e.target.checked;
+                              setHostConsents((prev) =>
+                                prev.map((x) =>
+                                  x.organizationId === c.organizationId
+                                    ? { ...x, allowPasswordSync: nextSync }
+                                    : x,
+                                ),
+                              );
+                              sendSignal({
+                                type: 'update-host-consent',
+                                organizationId: c.organizationId,
+                                allowConnect: c.allowConnect,
+                                allowPasswordSync: nextSync,
+                              });
+                            }}
+                            className="accent-[#DC2626] h-3.5 w-3.5"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Uygulama Güncellemeleri */}
                 <div className="rounded-2xl bg-[#F5F5F7] p-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -3692,6 +3800,33 @@ function MainDesktopApp() {
               ))}
             </div>
 
+            {incoming.proOrgId && incoming.proOrgName && (
+              <div className="space-y-2 rounded-2xl bg-[#FEF2F2] border border-[#DC2626]/25 p-3.5 text-xs">
+                <div className="font-semibold text-[#991B1B] flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#DC2626]" />
+                  <span>{incoming.proOrgName} (Pro Hesabı)</span>
+                </div>
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span>Bu firmaya kalıcı bağlantı yetkisi ver</span>
+                  <input
+                    type="checkbox"
+                    checked={incomingGrantConnect}
+                    onChange={(e) => setIncomingGrantConnect(e.target.checked)}
+                    className="accent-[#DC2626]"
+                  />
+                </label>
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span>Şifre değişikliğimi eşitle / şifreli erişim izni</span>
+                  <input
+                    type="checkbox"
+                    checked={incomingGrantPasswordSync}
+                    onChange={(e) => setIncomingGrantPasswordSync(e.target.checked)}
+                    className="accent-[#DC2626]"
+                  />
+                </label>
+              </div>
+            )}
+
             {/* Onay Öncesi Canlı Sohbet */}
             <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
               <div className="text-[11px] font-semibold text-[#6E6E73] flex items-center gap-1.5">
@@ -3765,7 +3900,16 @@ function MainDesktopApp() {
                     if (prevPre.length > 0) setChatLogs((c) => [...c, ...prevPre]);
                     return [];
                   });
-                  acceptSessionAsHost(incoming);
+                  acceptSessionAsHost(
+                    incoming,
+                    incoming.proOrgId
+                      ? {
+                          grantOrgId: incoming.proOrgId,
+                          grantConnect: incomingGrantConnect,
+                          grantPasswordSync: incomingGrantPasswordSync,
+                        }
+                      : undefined,
+                  );
                 }}
                 className="rounded-full bg-[#34C759] text-white py-2.5 text-xs font-semibold"
               >
