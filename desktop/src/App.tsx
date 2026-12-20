@@ -2387,24 +2387,34 @@ function MainDesktopApp() {
         className="px-4 h-12 shrink-0 bg-white/80 dark:bg-[#16161B]/90 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.08] items-center justify-between"
       >
         <div className="flex items-center gap-3">
-          {proMode ? (
-            <div className="h-8 w-8 rounded-xl bg-[#141524] border border-white/15 flex items-center justify-center p-1.5 shadow-sm">
-              <img src="./alaca-logo.svg" alt="AYS Yazılım" className="h-full w-full object-contain brightness-0 invert" />
-            </div>
-          ) : branding.logoDataUrl ? (
-            <img src={branding.logoDataUrl} alt="logo" className="h-9 w-9 rounded-xl object-contain" />
-          ) : (
-            <div className="h-9 w-9 rounded-xl bg-white dark:bg-white/[0.08] border border-black/10 dark:border-white/15 flex items-center justify-center p-1.5 shadow-sm">
-              <img src="./alaca-logo.svg" alt="AYS Yazılım" className="alaca-logo-adaptive h-full w-full object-contain" />
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setUpdateCheckMsg('');
+              setSettingsOpen(true);
+              sendSignal({ type: 'get-host-consents' });
+              window.aysDesktop?.getServiceStatus?.().then((s) => setServiceStatus(s)).catch(() => {});
+            }}
+            className="relative inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] px-3.5 py-1.5 text-xs font-medium transition"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            Ayarlar
+            {updateInfo && (
+              <span
+                title={`Yeni sürüm mevcut: v${updateInfo.version}`}
+                className="h-2 w-2 rounded-full bg-[#DC2626]"
+              />
+            )}
+          </button>
           <div>
             <div className="text-[15px] font-semibold tracking-tight leading-none">
               {proMode ? 'AysDesk Professional' : branding.appName}
             </div>
-            <div className="text-[11px] text-[#86868B] mt-0.5">
-              {proMode && proUserBanner ? proUserBanner.orgName || branding.companyName : branding.companyName}
-            </div>
+            {proMode && proUserBanner?.orgName && (
+              <div className="text-[11px] text-[#86868B] mt-0.5">
+                {proUserBanner.orgName}
+              </div>
+            )}
           </div>
         </div>
 
@@ -2431,24 +2441,6 @@ function MainDesktopApp() {
               <Sun className="w-3.5 h-3.5 text-[#FFD60A]" />
             ) : (
               <Moon className="w-3.5 h-3.5 text-[#5856D6]" />
-            )}
-          </button>
-          <button
-            onClick={() => {
-              setUpdateCheckMsg('');
-              setSettingsOpen(true);
-              sendSignal({ type: 'get-host-consents' });
-              window.aysDesktop?.getServiceStatus?.().then((s) => setServiceStatus(s)).catch(() => {});
-            }}
-            className="relative inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] px-3.5 py-1.5 text-xs font-medium transition"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            Ayarlar
-            {updateInfo && (
-              <span
-                title={`Yeni sürüm mevcut: v${updateInfo.version}`}
-                className="h-2 w-2 rounded-full bg-[#DC2626]"
-              />
             )}
           </button>
         </div>

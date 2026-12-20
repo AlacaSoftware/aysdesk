@@ -34,10 +34,10 @@ if (fs.existsSync(icoPath)) {
       const vi = viList[0];
       const targetLang = vi.getAllLanguagesForStringValues()[0] || { lang: 1033, codepage: 1200 };
       vi.setStringValues(targetLang, {
-        FileDescription: 'AysDesk — Powered by AysDesk · Alaca Yazılım',
+        FileDescription: 'AysDesk — Powered by AysDesk · AYS Yazılım',
         ProductName: 'AysDesk',
-        CompanyName: 'Alaca Yazılım',
-        LegalCopyright: 'Copyright © 2026 Alaca Yazılım',
+        CompanyName: 'AYS Yazılım',
+        LegalCopyright: 'Copyright © 2026 AYS Yazılım',
         OriginalFilename: 'AysDesk.exe',
         InternalName: 'AysDesk',
       });
@@ -54,12 +54,12 @@ if (fs.existsSync(icoPath)) {
 fs.mkdirSync(destDir, { recursive: true });
 fs.writeFileSync(dest, exeBuf);
 
-// Alaca Yazılım Authenticode dijital imzalama
+// AYS Yazılım Authenticode dijital imzalama
 try {
   const psSign = `
-    $cert = Get-ChildItem Cert:\\CurrentUser\\My -CodeSigningCert | Where-Object { $_.Subject -like '*Alaca Yazilim*' } | Select-Object -First 1
+    $cert = Get-ChildItem Cert:\\CurrentUser\\My -CodeSigningCert | Where-Object { $_.Subject -like '*AYS Yazilim*' } | Select-Object -First 1
     if (-not $cert) {
-      $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Alaca Yazilim, O=Alaca Yazilim, C=TR' -FriendlyName 'Alaca Yazilim Code Signing' -CertStoreLocation Cert:\\CurrentUser\\My -NotAfter (Get-Date).AddYears(5)
+      $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=AYS Yazilim, O=AYS Yazilim, C=TR' -FriendlyName 'AYS Yazilim Code Signing' -CertStoreLocation Cert:\\CurrentUser\\My -NotAfter (Get-Date).AddYears(5)
     }
     Export-Certificate -Cert $cert -FilePath 'C:\\AysDesk\\desktop\\build\\AlacaYazilim.cer' -Force | Out-Null
     $sig = Set-AuthenticodeSignature -FilePath '${dest.replace(/'/g, "''")}' -Certificate $cert -HashAlgorithm SHA256

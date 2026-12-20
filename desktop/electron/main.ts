@@ -383,7 +383,7 @@ function togglePrivacyWindows(enabled: boolean) {
     excludeWindowFromCapture(win.getNativeWindowHandle());
     win.loadURL(
       `data:text/html;charset=utf-8,${encodeURIComponent(
-        `<html><body style="margin:0;background:#000;color:#48484a;font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;user-select:none"><div style="text-align:center"><div style="font-size:15px;font-weight:500">Gizlilik Modu Aktif</div><div style="font-size:11px;margin-top:6px;opacity:.6">Powered by AysDesk · Alaca Yazılım</div></div></body></html>`,
+        `<html><body style="margin:0;background:#000;color:#48484a;font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;user-select:none"><div style="text-align:center"><div style="font-size:15px;font-weight:500">Gizlilik Modu Aktif</div><div style="font-size:11px;margin-top:6px;opacity:.6">Powered by AysDesk · AYS Yazılım</div></div></body></html>`,
       )}`,
     );
     privacyWindows.push(win);

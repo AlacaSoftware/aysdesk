@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "AysDesk — Powered by AysDesk · Alaca Yazılım",
+        "title": "AysDesk — Powered by AysDesk · AYS Yazılım",
         "width": 980,
         "height": 680,
         "minWidth": 720,
@@ -32,8 +32,8 @@
   "bundle": {
     "active": true,
     "targets": [],
-    "publisher": "Alaca Yazılım",
-    "copyright": "Copyright © Alaca Yazılım",
+    "publisher": "AYS Yazılım",
+    "copyright": "Copyright © AYS Yazılım",
     "shortDescription": "AysDesk Uzak Masaüstü",
     "icon": [
       "icons/icon.ico"

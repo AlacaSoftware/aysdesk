@@ -35,10 +35,10 @@ exports.default = async function afterPack(context) {
       const vi = viList[0];
       const targetLang = vi.getAllLanguagesForStringValues()[0] || { lang: 1033, codepage: 1200 };
       vi.setStringValues(targetLang, {
-        FileDescription: 'AysDesk — Uzak Masaüstü (Alaca Yazılım)',
+        FileDescription: 'AysDesk — Uzak Masaüstü (AYS Yazılım)',
         ProductName: 'AysDesk',
-        CompanyName: 'Alaca Yazılım',
-        LegalCopyright: 'Copyright © 2026 Alaca Yazılım',
+        CompanyName: 'AYS Yazılım',
+        LegalCopyright: 'Copyright © 2026 AYS Yazılım',
         OriginalFilename: 'AysDesk.exe',
         InternalName: 'AysDesk',
       });
@@ -47,7 +47,7 @@ exports.default = async function afterPack(context) {
 
     res.outputResource(exe);
     fs.writeFileSync(innerExe, Buffer.from(exe.generate()));
-    console.log('  • afterPack: İç AysDesk.exe ikonu ve PE metaverisi Alaca Yazılım olarak güncellendi.');
+    console.log('  • afterPack: İç AysDesk.exe ikonu ve PE metaverisi AYS Yazılım olarak güncellendi.');
   } catch (err) {
     console.warn('  • afterPack PE yama uyarısı:', err.message || err);
   }
