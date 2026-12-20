@@ -994,14 +994,6 @@ export const ViewerSessionView: React.FC<Props> = ({
             />
           </label>
           <button
-            type="button"
-            onClick={() => sendControl({ type: 'shortcut', name: 'ctrl-alt-del' })}
-            title="Windows kilit / oturum ekranı (Ctrl+Alt+Del)"
-            className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1 text-xs"
-          >
-            <KeyRound className="w-3.5 h-3.5" /> Ctrl+Alt+Del
-          </button>
-          <button
             disabled={!canUsePrivacy}
             onClick={() => {
               if (!canUsePrivacy) return;
@@ -1121,6 +1113,11 @@ export const ViewerSessionView: React.FC<Props> = ({
             }}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && document.fullscreenElement) return;
+              if (e.ctrlKey && e.altKey && (e.key === 'End' || e.key === 'Delete')) {
+                e.preventDefault();
+                sendControl({ type: 'shortcut', name: 'ctrl-alt-del' });
+                return;
+              }
               e.preventDefault();
               sendControl({
                 type: 'key-down',
@@ -1184,6 +1181,11 @@ export const ViewerSessionView: React.FC<Props> = ({
             }}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && document.fullscreenElement) return;
+              if (e.ctrlKey && e.altKey && (e.key === 'End' || e.key === 'Delete')) {
+                e.preventDefault();
+                sendControl({ type: 'shortcut', name: 'ctrl-alt-del' });
+                return;
+              }
               e.preventDefault();
               sendControl({
                 type: 'key-down',
