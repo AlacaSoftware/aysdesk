@@ -255,6 +255,9 @@ function MainDesktopApp() {
   } | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'profile' | 'security' | 'integration' | 'updates'>('profile');
+  const [blockedModalOpen, setBlockedModalOpen] = useState(false);
+  const [consentsModalOpen, setConsentsModalOpen] = useState(false);
   const [editServerUrl, setEditServerUrl] = useState('');
   const [editPublicKey, setEditPublicKey] = useState('');
   const [enrollCodeInput, setEnrollCodeInput] = useState('');
@@ -3323,16 +3326,17 @@ function MainDesktopApp() {
         </span>
       </footer>
 
-      {/* Ayarlar Modalı */}
+      {/* Ayarlar Sol Offcanvas Çekmecesi */}
       {settingsOpen && proMode && (
-        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-[24px] bg-white dark:bg-[#1C1C24] p-6 shadow-2xl space-y-4 border border-black/10 dark:border-white/10">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold">AysDesk Professional Profili</h3>
-              <button type="button" onClick={() => setSettingsOpen(false)}>
+        <div className="fixed inset-0 z-50 flex">
+          <div className="w-[360px] max-w-[92vw] h-full bg-white dark:bg-[#1C1C24] border-r border-black/10 dark:border-white/10 shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-black/10 dark:border-white/10">
+              <h3 className="text-base font-semibold">AysDesk Professional</h3>
+              <button type="button" onClick={() => setSettingsOpen(false)} className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10">
                 <X className="w-4 h-4 text-[#86868B]" />
               </button>
             </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
 
             {proUserBanner ? (
               <div className="rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.05] p-4 space-y-2.5 text-xs">
@@ -3431,7 +3435,8 @@ function MainDesktopApp() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
+            </div>
+            <div className="flex items-center justify-between px-5 py-3 border-t border-black/10 dark:border-white/10">
               <span className="text-[11px] text-[#8E8E93]">v{appVersion || '2.2.20'}</span>
               <button
                 type="button"
@@ -3442,398 +3447,357 @@ function MainDesktopApp() {
               </button>
             </div>
           </div>
+          <div className="flex-1 bg-black/30 backdrop-blur-xs" onClick={() => setSettingsOpen(false)} />
         </div>
       )}
 
       {settingsOpen && !proMode && (
-        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex">
           <form
             onSubmit={saveSettings}
-            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[24px] bg-white p-5 shadow-2xl space-y-3"
+            className="w-[460px] max-w-[94vw] h-full bg-white dark:bg-[#1C1C22] border-r border-black/10 dark:border-white/10 shadow-2xl flex flex-col"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold">Profil, Güvenlik & Ayarlar</h3>
-              <button type="button" onClick={() => setSettingsOpen(false)}>
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-black/10 dark:border-white/10 shrink-0">
+              <div className="flex items-center gap-2">
+                <Settings className="w-4 h-4 text-[#DC2626]" />
+                <h3 className="text-sm font-semibold">Ayarlar</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+              >
                 <X className="w-4 h-4 text-[#86868B]" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-              {/* Sol Sütun: Profil + Şifre (+ Özel Sunucu) */}
-              <div className="space-y-3">
-                {/* Profil Resmi & Takma Ad */}
-                <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <label className="relative cursor-pointer group shrink-0">
-                      {avatarDataUrl ? (
-                        <img src={avatarDataUrl} alt="Profil" className="h-11 w-11 rounded-full object-cover border border-black/10" />
-                      ) : (
-                        <div className="h-11 w-11 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#86868B]">
-                          <User className="w-5 h-5" />
+            <div className="flex-1 min-h-0 flex">
+              {/* Sol Menü */}
+              <nav className="w-36 shrink-0 border-r border-black/10 dark:border-white/10 p-2 space-y-1 bg-[#FAFAFB] dark:bg-[#16161B]">
+                {[
+                  { id: 'profile' as const, label: 'Profil', icon: User },
+                  { id: 'security' as const, label: 'Güvenlik & Yetki', icon: ShieldCheck },
+                  { id: 'integration' as const, label: 'Entegrasyon', icon: KeyRound },
+                  { id: 'updates' as const, label: 'Güncellemeler', icon: Download },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = settingsTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSettingsTab(item.id)}
+                      className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-left transition ${
+                        active
+                          ? 'bg-[#DC2626]/10 text-[#DC2626]'
+                          : 'text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/5 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* Sağ İçerik Alanı */}
+              <div className="flex-1 min-w-0 overflow-y-auto p-4 space-y-3">
+                {settingsTab === 'profile' && (
+                  <>
+                    <div className="rounded-2xl bg-[#F5F5F7] p-3.5 space-y-2.5">
+                      <div className="flex items-center gap-3">
+                        <label className="relative cursor-pointer group shrink-0">
+                          {avatarDataUrl ? (
+                            <img src={avatarDataUrl} alt="Profil" className="h-12 w-12 rounded-full object-cover border border-black/10" />
+                          ) : (
+                            <div className="h-12 w-12 rounded-full bg-white border border-black/10 flex items-center justify-center text-[#86868B]">
+                              <User className="w-5 h-5" />
+                            </div>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (f) {
+                                try {
+                                  const data = await resizeAvatarFile(f);
+                                  setAvatarDataUrl(data);
+                                } catch {
+                                  showToast('Profil resmi yüklenemedi.');
+                                }
+                              }
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        <div className="flex-1 min-w-0">
+                          <label className="block text-[11px] font-medium text-[#6E6E73] mb-1">
+                            Takma Ad (Bağlantılarda Görünür)
+                          </label>
+                          <input
+                            value={nickname}
+                            onChange={(e) => setNickname(e.target.value)}
+                            placeholder={hostname}
+                            maxLength={32}
+                            className="w-full apple-input bg-white px-3 py-1.5 text-xs"
+                          />
                         </div>
+                      </div>
+                      {avatarDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setAvatarDataUrl('')}
+                          className="text-[11px] text-[#FF3B30] hover:underline"
+                        >
+                          Profil resmini kaldır
+                        </button>
                       )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) {
-                            try {
-                              const data = await resizeAvatarFile(f);
-                              setAvatarDataUrl(data);
-                            } catch {
-                              showToast('Profil resmi yüklenemedi.');
-                            }
-                          }
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
-                    <div className="flex-1 min-w-0">
-                      <label className="block text-[11px] font-medium text-[#6E6E73] mb-1">
-                        Takma Ad (Bağlantılarda Görünür)
+                    </div>
+
+                    {branding.isCustomClient && (
+                      <div className="rounded-2xl bg-[#F5F5F7] p-3.5 space-y-2">
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="text-[11px] font-medium text-[#6E6E73]">Sunucu Adresi</label>
+                            {branding.lockServerConfig && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#FF9500]">
+                                <Lock className="w-3 h-3" /> Kilitli
+                              </span>
+                            )}
+                          </div>
+                          <input
+                            disabled={branding.lockServerConfig}
+                            value={editServerUrl}
+                            onChange={(e) => setEditServerUrl(e.target.value)}
+                            placeholder="ws://192.168.1.10:8787"
+                            className="w-full apple-input bg-white px-3 py-1.5 text-xs font-mono disabled:opacity-60"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#6E6E73] mb-1">
+                            Sunucu Public Key
+                          </label>
+                          <input
+                            disabled={branding.lockServerConfig}
+                            value={editPublicKey}
+                            onChange={(e) => setEditPublicKey(e.target.value)}
+                            placeholder="AYSDESK-PUB-..."
+                            className="w-full apple-input bg-white px-3 py-1.5 text-xs font-mono disabled:opacity-60"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {settingsTab === 'security' && (
+                  <>
+                    <div className="rounded-2xl bg-[#F5F5F7] p-3.5 space-y-2">
+                      <label className="flex items-center justify-between text-xs font-medium cursor-pointer">
+                        <span>Şifre ile girişe izin ver</span>
+                        <input
+                          type="checkbox"
+                          checked={unattendedEnabled}
+                          onChange={(e) => setUnattendedEnabled(e.target.checked)}
+                          className="accent-[#DC2626] h-4 w-4"
+                        />
                       </label>
                       <input
-                        value={nickname}
-                        onChange={(e) => setNickname(e.target.value)}
-                        placeholder={hostname}
-                        maxLength={32}
+                        type="password"
+                        value={unattendedPass}
+                        onChange={(e) => setUnattendedPass(e.target.value)}
+                        placeholder="Gözetimsiz erişim şifresi"
                         className="w-full apple-input bg-white px-3 py-1.5 text-xs"
                       />
+                      {!unattendedEnabled && unattendedPass && (
+                        <p className="text-[10px] text-[#86868B]">
+                          Şifre ile giriş kapalı — mevcut şifreniz korunur ancak kimse şifreyle bağlanamaz.
+                        </p>
+                      )}
                     </div>
-                  </div>
-                  {avatarDataUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setAvatarDataUrl('')}
-                      className="text-[11px] text-[#FF3B30] hover:underline"
-                    >
-                      Profil resmini kaldır
-                    </button>
-                  )}
-                </div>
 
-                {/* Gözetimsiz Şifre + Aç/Kapa Anahtarı */}
-                <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
-                  <label className="flex items-center justify-between text-xs font-medium cursor-pointer">
-                    <span>Şifre ile girişe izin ver</span>
-                    <input
-                      type="checkbox"
-                      checked={unattendedEnabled}
-                      onChange={(e) => setUnattendedEnabled(e.target.checked)}
-                      className="accent-[#DC2626] h-4 w-4"
-                    />
-                  </label>
-                  <input
-                    type="password"
-                    value={unattendedPass}
-                    onChange={(e) => setUnattendedPass(e.target.value)}
-                    placeholder="Gözetimsiz erişim şifresi"
-                    className="w-full apple-input bg-white px-3 py-1.5 text-xs"
-                  />
-                  {!unattendedEnabled && unattendedPass && (
-                    <p className="text-[10px] text-[#86868B]">
-                      Şifre ile giriş kapalı — mevcut şifreniz korunur ancak kimse şifreyle bağlanamaz.
-                    </p>
-                  )}
-                </div>
+                    <div className="rounded-2xl bg-[#F5F5F7] p-3.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#1D1D1F] flex items-center gap-1.5">
+                          <Ban className="w-3.5 h-3.5 text-[#FF3B30]" /> Engellenen Cihazlar
+                        </div>
+                        <div className="text-[11px] text-[#6E6E73]">
+                          {blockedIds.length} engelli cihaz
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setBlockedModalOpen(true)}
+                        className="shrink-0 rounded-full bg-white border border-black/10 px-3 py-1.5 text-[11px] font-semibold text-[#1D1D1F]"
+                      >
+                        Yönet
+                      </button>
+                    </div>
 
-                {branding.isCustomClient && (
-                  <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-[11px] font-medium text-[#6E6E73]">Sunucu Adresi</label>
-                        {branding.lockServerConfig && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#FF9500]">
-                            <Lock className="w-3 h-3" /> Kilitli
+                    <div className="rounded-2xl bg-[#F5F5F7] p-3.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#1D1D1F] flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#DC2626]" /> Kurumsal Erişim Yetkileri
+                        </div>
+                        <div className="text-[11px] text-[#6E6E73]">
+                          {hostConsents.length} yetkili destek firması
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sendSignal({ type: 'get-host-consents' });
+                          setConsentsModalOpen(true);
+                        }}
+                        className="shrink-0 rounded-full bg-white border border-black/10 px-3 py-1.5 text-[11px] font-semibold text-[#1D1D1F]"
+                      >
+                        Yetkileri Yönet
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {settingsTab === 'integration' && (
+                  <>
+                    <div className="rounded-2xl bg-[#F5F5F7] p-3.5 space-y-2">
+                      <label className="block text-xs font-semibold text-[#1D1D1F]">
+                        Entegrasyon / Kurulum Kodu
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          value={enrollCodeInput}
+                          onChange={(e) => setEnrollCodeInput(e.target.value.toUpperCase())}
+                          placeholder="Örn: 2NDYFMQC"
+                          maxLength={24}
+                          className="flex-1 apple-input bg-white px-3 py-1.5 text-xs font-mono uppercase"
+                        />
+                        <button
+                          type="button"
+                          disabled={enrollingFromSettings || !enrollCodeInput.trim()}
+                          onClick={() => enrollWithCodeFromSettings(enrollCodeInput)}
+                          className="rounded-full bg-[#1D1D1F] hover:bg-[#333336] disabled:opacity-45 text-white px-3 py-1.5 text-[11px] font-medium shrink-0"
+                        >
+                          {enrollingFromSettings ? 'Bağlanıyor...' : 'Kodu Bağla'}
+                        </button>
+                      </div>
+                      {enrollSettingsMsg && (
+                        <p className={`text-[11px] font-medium ${enrollSettingsMsg.ok ? 'text-[#34C759]' : 'text-[#D70015]'}`}>
+                          {enrollSettingsMsg.text}
+                        </p>
+                      )}
+                    </div>
+
+                    {window.aysDesktop?.getServiceStatus && (
+                      <div className="rounded-2xl bg-[#F5F5F7] p-3.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[#1D1D1F]">
+                            Kilit Ekranı Servisi
+                          </div>
+                          <div className="text-[11px] text-[#6E6E73]">
+                            {serviceStatus?.running
+                              ? 'Aktif — Ekran kilitliyken ve Ctrl+Alt+Del ile çalışır.'
+                              : 'Kilit ekranında kontrol için tek seferlik kurulum gerekir.'}
+                          </div>
+                        </div>
+                        {serviceStatus?.running ? (
+                          <span className="shrink-0 rounded-full bg-[#34C759]/15 text-[#1F8A3A] px-2.5 py-1 text-[11px] font-semibold">
+                            Aktif
                           </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={installingService}
+                            onClick={async () => {
+                              setInstallingService(true);
+                              try {
+                                const s = await window.aysDesktop?.installSystemService?.();
+                                if (s) setServiceStatus(s);
+                                showToast(s?.running ? 'Sistem servisi başlatıldı.' : 'Servis başlatılamadı.');
+                              } catch (err) {
+                                showToast(err instanceof Error ? err.message : 'Servis kurulumu başarısız');
+                              } finally {
+                                setInstallingService(false);
+                              }
+                            }}
+                            className="shrink-0 rounded-full bg-[#DC2626] text-white px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                          >
+                            {installingService ? 'Kuruluyor...' : 'Servisi Kur'}
+                          </button>
                         )}
                       </div>
-                      <input
-                        disabled={branding.lockServerConfig}
-                        value={editServerUrl}
-                        onChange={(e) => setEditServerUrl(e.target.value)}
-                        placeholder="ws://192.168.1.10:8787"
-                        className="w-full apple-input bg-white px-3 py-1.5 text-xs font-mono disabled:opacity-60"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#6E6E73] mb-1">
-                        Sunucu Public Key
-                      </label>
-                      <input
-                        disabled={branding.lockServerConfig}
-                        value={editPublicKey}
-                        onChange={(e) => setEditPublicKey(e.target.value)}
-                        placeholder="AYSDESK-PUB-..."
-                        className="w-full apple-input bg-white px-3 py-1.5 text-xs font-mono disabled:opacity-60"
-                      />
-                    </div>
-                  </div>
+                    )}
+                  </>
                 )}
-              </div>
 
-              {/* Sağ Sütun: Entegrasyon + Servis + Engellenen Cihazlar */}
-              <div className="space-y-3">
-                {/* Entegrasyon Kodu */}
-                <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
-                  <label className="block text-xs font-semibold text-[#1D1D1F]">
-                    Entegrasyon / Kurulum Kodu
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      value={enrollCodeInput}
-                      onChange={(e) => setEnrollCodeInput(e.target.value.toUpperCase())}
-                      placeholder="Örn: 2NDYFMQC"
-                      maxLength={24}
-                      className="flex-1 apple-input bg-white px-3 py-1.5 text-xs font-mono uppercase"
-                    />
-                    <button
-                      type="button"
-                      disabled={enrollingFromSettings || !enrollCodeInput.trim()}
-                      onClick={() => enrollWithCodeFromSettings(enrollCodeInput)}
-                      className="rounded-full bg-[#1D1D1F] hover:bg-[#333336] disabled:opacity-45 text-white px-3 py-1.5 text-[11px] font-medium shrink-0"
-                    >
-                      {enrollingFromSettings ? 'Bağlanıyor...' : 'Kodu Bağla'}
-                    </button>
-                  </div>
-                  {enrollSettingsMsg && (
-                    <p className={`text-[11px] font-medium ${enrollSettingsMsg.ok ? 'text-[#34C759]' : 'text-[#D70015]'}`}>
-                      {enrollSettingsMsg.text}
-                    </p>
-                  )}
-                </div>
-
-                {/* Kilit Ekranı & UAC Sistem Servisi */}
-                {window.aysDesktop?.getServiceStatus && (
-                  <div className="rounded-2xl bg-[#F5F5F7] p-3 flex items-center justify-between gap-2">
+                {settingsTab === 'updates' && (
+                  <div className="rounded-2xl bg-[#F5F5F7] p-3.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-[#1D1D1F]">
-                        Kilit Ekranı Servisi
+                        Uygulama Güncellemeleri
                       </div>
-                      <div className="text-[11px] text-[#6E6E73]">
-                        {serviceStatus?.running
-                          ? 'Aktif — Ekran kilitliyken ve Ctrl+Alt+Del ile çalışır.'
-                          : 'Kilit ekranında kontrol için tek seferlik kurulum gerekir.'}
+                      <div className="text-[11px] text-[#6E6E73] truncate">
+                        {updateInfo
+                          ? `Yeni sürüm hazır: v${updateInfo.version}`
+                          : updateCheckMsg || (appVersion ? `Mevcut: v${appVersion}` : 'Güncel')}
                       </div>
                     </div>
-                    {serviceStatus?.running ? (
-                      <span className="shrink-0 rounded-full bg-[#34C759]/15 text-[#1F8A3A] px-2.5 py-1 text-[11px] font-semibold">
-                        Aktif
-                      </span>
+                    {updateInfo ? (
+                      <button
+                        type="button"
+                        disabled={updating}
+                        onClick={async () => {
+                          setUpdating(true);
+                          setUpdateProgress({ percent: 0, downloadedMB: 0, totalMB: 0 });
+                          const r = await window.aysDesktop?.installUpdate(updateInfo.url);
+                          if (r && !r.ok) {
+                            setUpdating(false);
+                            setUpdateProgress(null);
+                            showToast(r.reason || 'Güncelleme başarısız');
+                          }
+                        }}
+                        style={{ backgroundColor: branding.accentColor }}
+                        className="shrink-0 rounded-full text-white px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60 inline-flex items-center gap-1 tabular-nums"
+                      >
+                        <Download className="w-3 h-3" />
+                        {updating
+                          ? updateProgress
+                            ? `%${updateProgress.percent}`
+                            : 'İndiriliyor...'
+                          : 'Şimdi Güncelle'}
+                      </button>
                     ) : (
                       <button
                         type="button"
-                        disabled={installingService}
+                        disabled={checkingUpdate}
                         onClick={async () => {
-                          setInstallingService(true);
+                          setCheckingUpdate(true);
+                          setUpdateCheckMsg('');
                           try {
-                            const s = await window.aysDesktop?.installSystemService?.();
-                            if (s) setServiceStatus(s);
-                            showToast(s?.running ? 'Sistem servisi başlatıldı.' : 'Servis başlatılamadı.');
-                          } catch (err) {
-                            showToast(err instanceof Error ? err.message : 'Servis kurulumu başarısız');
+                            const u = await window.aysDesktop?.checkUpdate();
+                            if (u?.hasUpdate && u.latestVersion && u.downloadUrl) {
+                              setUpdateInfo({ version: u.latestVersion, url: u.downloadUrl });
+                            } else {
+                              setUpdateCheckMsg('Uygulama güncel.');
+                            }
+                          } catch {
+                            setUpdateCheckMsg('Kontrol edilemedi.');
                           } finally {
-                            setInstallingService(false);
+                            setCheckingUpdate(false);
                           }
                         }}
-                        className="shrink-0 rounded-full bg-[#DC2626] text-white px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                        className="shrink-0 rounded-full bg-white border border-black/10 px-3 py-1.5 text-[11px] font-semibold text-[#1D1D1F] disabled:opacity-60"
                       >
-                        {installingService ? 'Kuruluyor...' : 'Servisi Kur'}
+                        {checkingUpdate ? 'Kontrol...' : 'Kontrol Et'}
                       </button>
                     )}
                   </div>
                 )}
-
-                {/* Engellenen Cihazlar */}
-                <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
-                  <div className="text-xs font-semibold text-[#1D1D1F] flex items-center gap-1.5">
-                    <Ban className="w-3.5 h-3.5 text-[#FF3B30]" /> Engellenen Cihazlar ({blockedIds.length})
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      value={newBlockId}
-                      onChange={(e) => setNewBlockId(formatAysId(e.target.value))}
-                      placeholder="9 haneli kod ekle..."
-                      maxLength={11}
-                      className="flex-1 apple-input bg-white px-3 py-1.5 text-xs font-mono tabular-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const clean = newBlockId.replace(/\D/g, '');
-                        if (clean.length !== 9) return;
-                        if (!blockedIds.includes(clean)) setBlockedIds((prev) => [clean, ...prev]);
-                        setNewBlockId('');
-                      }}
-                      className="rounded-full bg-[#FF3B30] text-white px-3 py-1.5 text-[11px] font-medium"
-                    >
-                      Engelle
-                    </button>
-                  </div>
-                  {blockedIds.length > 0 && (
-                    <div className="max-h-20 overflow-y-auto space-y-1">
-                      {blockedIds.map((bid) => (
-                        <div key={bid} className="flex items-center justify-between rounded-xl bg-white px-3 py-1 text-xs">
-                          <span className="font-mono tabular-nums">{formatAysId(bid)}</span>
-                          <button
-                            type="button"
-                            onClick={() => setBlockedIds((prev) => prev.filter((x) => x !== bid))}
-                            className="text-[11px] text-[#DC2626] hover:underline"
-                          >
-                            Kaldır
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Bağlı Pro Firmaları Yetki Gridi */}
-                <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs font-semibold text-[#1D1D1F] flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#DC2626]" /> Bağlı Pro Firmaları ({hostConsents.length})
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => sendSignal({ type: 'get-host-consents' })}
-                      className="text-[11px] font-medium text-[#DC2626] hover:underline"
-                    >
-                      Yenile
-                    </button>
-                  </div>
-                  {hostConsents.length === 0 ? (
-                    <p className="text-[11px] text-[#86868B]">
-                      Henüz yetkili Pro firması yok. Bir Pro hesabı bağlandığında burada listelenir.
-                    </p>
-                  ) : (
-                    <div className="max-h-32 overflow-y-auto rounded-xl bg-white border border-black/5 divide-y divide-black/5">
-                      <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-2.5 py-1.5 text-[10px] font-semibold text-[#6E6E73] bg-[#FAFAFB]">
-                        <span>Firma</span>
-                        <span>Bağlantı</span>
-                        <span>Şifre Eşitle</span>
-                      </div>
-                      {hostConsents.map((c) => (
-                        <div key={c.organizationId} className="grid grid-cols-[1fr_auto_auto] gap-3 items-center px-2.5 py-1.5 text-xs">
-                          <span className="font-medium truncate">{c.organizationName}</span>
-                          <input
-                            type="checkbox"
-                            title="Bağlantı yetkisi"
-                            checked={c.allowConnect}
-                            onChange={(e) => {
-                              const nextConnect = e.target.checked;
-                              setHostConsents((prev) =>
-                                prev.map((x) =>
-                                  x.organizationId === c.organizationId
-                                    ? { ...x, allowConnect: nextConnect }
-                                    : x,
-                                ),
-                              );
-                              sendSignal({
-                                type: 'update-host-consent',
-                                organizationId: c.organizationId,
-                                allowConnect: nextConnect,
-                                allowPasswordSync: c.allowPasswordSync,
-                              });
-                            }}
-                            className="accent-[#DC2626] h-3.5 w-3.5"
-                          />
-                          <input
-                            type="checkbox"
-                            title="Şifre değişikliğini eşitle ve doğrudan şifreli erişime izin ver"
-                            checked={c.allowPasswordSync}
-                            onChange={(e) => {
-                              const nextSync = e.target.checked;
-                              setHostConsents((prev) =>
-                                prev.map((x) =>
-                                  x.organizationId === c.organizationId
-                                    ? { ...x, allowPasswordSync: nextSync }
-                                    : x,
-                                ),
-                              );
-                              sendSignal({
-                                type: 'update-host-consent',
-                                organizationId: c.organizationId,
-                                allowConnect: c.allowConnect,
-                                allowPasswordSync: nextSync,
-                              });
-                            }}
-                            className="accent-[#DC2626] h-3.5 w-3.5"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Uygulama Güncellemeleri */}
-                <div className="rounded-2xl bg-[#F5F5F7] p-3 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-[#1D1D1F]">
-                      Uygulama Güncellemeleri
-                    </div>
-                    <div className="text-[11px] text-[#6E6E73] truncate">
-                      {updateInfo
-                        ? `Yeni sürüm hazır: v${updateInfo.version}`
-                        : updateCheckMsg || (appVersion ? `Mevcut: v${appVersion}` : 'Güncel')}
-                    </div>
-                  </div>
-                  {updateInfo ? (
-                    <button
-                      type="button"
-                      disabled={updating}
-                      onClick={async () => {
-                        setUpdating(true);
-                        setUpdateProgress({ percent: 0, downloadedMB: 0, totalMB: 0 });
-                        const r = await window.aysDesktop?.installUpdate(updateInfo.url);
-                        if (r && !r.ok) {
-                          setUpdating(false);
-                          setUpdateProgress(null);
-                          showToast(r.reason || 'Güncelleme başarısız');
-                        }
-                      }}
-                      style={{ backgroundColor: branding.accentColor }}
-                      className="shrink-0 rounded-full text-white px-3 py-1.5 text-[11px] font-semibold disabled:opacity-60 inline-flex items-center gap-1 tabular-nums"
-                    >
-                      <Download className="w-3 h-3" />
-                      {updating
-                        ? updateProgress
-                          ? `%${updateProgress.percent}`
-                          : 'İndiriliyor...'
-                        : 'Şimdi Güncelle'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={checkingUpdate}
-                      onClick={async () => {
-                        setCheckingUpdate(true);
-                        setUpdateCheckMsg('');
-                        try {
-                          const u = await window.aysDesktop?.checkUpdate();
-                          if (u?.hasUpdate && u.latestVersion && u.downloadUrl) {
-                            setUpdateInfo({ version: u.latestVersion, url: u.downloadUrl });
-                          } else {
-                            setUpdateCheckMsg('Uygulama güncel.');
-                          }
-                        } catch {
-                          setUpdateCheckMsg('Kontrol edilemedi.');
-                        } finally {
-                          setCheckingUpdate(false);
-                        }
-                      }}
-                      className="shrink-0 rounded-full bg-white border border-black/10 px-3 py-1.5 text-[11px] font-semibold text-[#1D1D1F] disabled:opacity-60"
-                    >
-                      {checkingUpdate ? 'Kontrol...' : 'Kontrol Et'}
-                    </button>
-                  )}
-                </div>
               </div>
             </div>
 
-            <div className="pt-1 flex items-center justify-between gap-2">
+            <div className="px-5 py-3 border-t border-black/10 dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
               <span className="text-[11px] text-[#86868B] font-mono tabular-nums">
                 {appVersion ? `v${appVersion}` : ''}
               </span>
@@ -3841,20 +3805,163 @@ function MainDesktopApp() {
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(false)}
-                  className="rounded-full bg-[#F5F5F7] px-4 py-2 text-xs font-medium"
+                  className="rounded-full bg-[#F5F5F7] px-4 py-1.5 text-xs font-medium"
                 >
                   Vazgeç
                 </button>
                 <button
                   type="submit"
                   style={{ backgroundColor: branding.accentColor }}
-                  className="rounded-full text-white px-5 py-2 text-xs font-medium"
+                  className="rounded-full text-white px-5 py-1.5 text-xs font-medium"
                 >
                   Kaydet
                 </button>
               </div>
             </div>
           </form>
+          <div className="flex-1 bg-black/30 backdrop-blur-xs" onClick={() => setSettingsOpen(false)} />
+        </div>
+      )}
+
+      {/* Engellenen Cihazlar Modalı */}
+      {blockedModalOpen && (
+        <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-[22px] bg-white dark:bg-[#1C1C22] p-5 shadow-2xl space-y-3 border border-black/10 dark:border-white/10">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <Ban className="w-4 h-4 text-[#FF3B30]" /> Engellenen Cihazlar ({blockedIds.length})
+              </h3>
+              <button type="button" onClick={() => setBlockedModalOpen(false)}>
+                <X className="w-4 h-4 text-[#86868B]" />
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                value={newBlockId}
+                onChange={(e) => setNewBlockId(formatAysId(e.target.value))}
+                placeholder="9 haneli kod ekle..."
+                maxLength={11}
+                className="flex-1 apple-input px-3 py-1.5 text-xs font-mono tabular-nums"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const clean = newBlockId.replace(/\D/g, '');
+                  if (clean.length !== 9) return;
+                  if (!blockedIds.includes(clean)) setBlockedIds((prev) => [clean, ...prev]);
+                  setNewBlockId('');
+                }}
+                className="rounded-full bg-[#FF3B30] text-white px-3.5 py-1.5 text-xs font-medium"
+              >
+                Engelle
+              </button>
+            </div>
+            {blockedIds.length === 0 ? (
+              <p className="text-xs text-[#86868B] py-4 text-center">Engellenen cihaz yok.</p>
+            ) : (
+              <div className="max-h-56 overflow-y-auto rounded-xl border border-black/10 dark:border-white/10 divide-y divide-black/5 dark:divide-white/10">
+                {blockedIds.map((bid) => (
+                  <div key={bid} className="flex items-center justify-between px-3 py-2 text-xs">
+                    <span className="font-mono tabular-nums">{formatAysId(bid)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setBlockedIds((prev) => prev.filter((x) => x !== bid))}
+                      className="text-xs text-[#DC2626] hover:underline"
+                    >
+                      Kaldır
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Kurumsal Erişim Yetkileri Modalı */}
+      {consentsModalOpen && (
+        <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-[22px] bg-white dark:bg-[#1C1C22] p-5 shadow-2xl space-y-3 border border-black/10 dark:border-white/10">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#DC2626]" /> Kurumsal Erişim Yetkileri
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => sendSignal({ type: 'get-host-consents' })}
+                  className="text-xs font-medium text-[#DC2626] hover:underline"
+                >
+                  Yenile
+                </button>
+                <button type="button" onClick={() => setConsentsModalOpen(false)}>
+                  <X className="w-4 h-4 text-[#86868B]" />
+                </button>
+              </div>
+            </div>
+            {hostConsents.length === 0 ? (
+              <p className="text-xs text-[#86868B] py-4 text-center">
+                Henüz yetkili destek firması yok. Bir destek firması bağlandığında ve izin verdiğinizde burada listelenir.
+              </p>
+            ) : (
+              <div className="max-h-64 overflow-y-auto rounded-xl border border-black/10 dark:border-white/10 divide-y divide-black/5 dark:divide-white/10">
+                <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2 text-[11px] font-semibold text-[#6E6E73] bg-[#FAFAFB] dark:bg-white/5">
+                  <span>Destek Firması</span>
+                  <span>Bağlantı İzni</span>
+                  <span>Şifre Eşitleme</span>
+                </div>
+                {hostConsents.map((c) => (
+                  <div key={c.organizationId} className="grid grid-cols-[1fr_auto_auto] gap-4 items-center px-3 py-2 text-xs">
+                    <span className="font-medium truncate">{c.organizationName}</span>
+                    <input
+                      type="checkbox"
+                      title="Bağlantı yetkisi"
+                      checked={c.allowConnect}
+                      onChange={(e) => {
+                        const nextConnect = e.target.checked;
+                        setHostConsents((prev) =>
+                          prev.map((x) =>
+                            x.organizationId === c.organizationId
+                              ? { ...x, allowConnect: nextConnect }
+                              : x,
+                          ),
+                        );
+                        sendSignal({
+                          type: 'update-host-consent',
+                          organizationId: c.organizationId,
+                          allowConnect: nextConnect,
+                          allowPasswordSync: c.allowPasswordSync,
+                        });
+                      }}
+                      className="accent-[#DC2626] h-4 w-4 mx-auto"
+                    />
+                    <input
+                      type="checkbox"
+                      title="Şifre değişikliğini eşitle ve doğrudan şifreli erişime izin ver"
+                      checked={c.allowPasswordSync}
+                      onChange={(e) => {
+                        const nextSync = e.target.checked;
+                        setHostConsents((prev) =>
+                          prev.map((x) =>
+                            x.organizationId === c.organizationId
+                              ? { ...x, allowPasswordSync: nextSync }
+                              : x,
+                          ),
+                        );
+                        sendSignal({
+                          type: 'update-host-consent',
+                          organizationId: c.organizationId,
+                          allowConnect: c.allowConnect,
+                          allowPasswordSync: nextSync,
+                        });
+                      }}
+                      className="accent-[#DC2626] h-4 w-4 mx-auto"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -2289,7 +2289,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                                     </div>
                                   )}
                                 </td>
-                                <td style={{ verticalAlign: 'middle', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+                                <td style={{ verticalAlign: 'middle', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                                   {formatCode(d.aysDeskId)}
                                 </td>
                                 <td style={{ verticalAlign: 'middle', textAlign: 'right' }}>
