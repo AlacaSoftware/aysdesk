@@ -16,8 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: 'npm'
       - uses: dtolnay/rust-toolchain@stable
-      - run: npm install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - run: npm ci --no-audit --no-fund
       - name: Sync release version from Git tag
         shell: pwsh
         run: |
@@ -32,7 +36,8 @@ jobs:
           $cargo = Get-Content $cargoPath -Raw
           $cargo = $cargo -replace '(?m)^version\s*=\s*"[^"]+"', "version = `"$ver`""
           Set-Content $cargoPath $cargo -Encoding UTF8
-      - run: npm run build:all
+      - run: npm run build:server
+      - run: npm --workspace=desktop exec -- tsc --noEmit
       - run: npm run build:template-tauri
       - run: npm --workspace=server run build:exe
       - name: Authenticode Sign (when SIGN_PFX_BASE64 secret is configured)

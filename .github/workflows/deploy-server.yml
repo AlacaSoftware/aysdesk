@@ -23,9 +23,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build server Docker image on runner
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build server Docker image on runner (with GHA cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.server
+          load: true
+          tags: aysdesk-server:deploy
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Export Docker image archive
         run: |
-          docker build -f deploy/Dockerfile.server -t aysdesk-server:deploy .
           docker save aysdesk-server:deploy | gzip > /tmp/aysdesk-server.tar.gz
           ls -lh /tmp/aysdesk-server.tar.gz
 
