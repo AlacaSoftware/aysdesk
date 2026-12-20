@@ -2,8 +2,8 @@
   "name": "@aysdesk/desktop",
   "version": "2.2.20",
   "private": true,
-  "description": "AysDesk Remote Desktop Client by Alaca Yazilim",
-  "author": "Alaca Yazilim",
+  "description": "AysDesk Remote Desktop Client by AYS Yazilim",
+  "author": "AYS Yazilim",
   "main": "dist-electron/main.cjs",
   "scripts": {
     "dev": "vite",

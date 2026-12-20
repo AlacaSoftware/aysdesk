@@ -69,7 +69,7 @@ impl Default for BrandingConfig {
     fn default() -> Self {
         Self {
             app_name: "AysDesk".into(),
-            company_name: "Alaca Yazılım".into(),
+            company_name: "AYS Yazılım".into(),
             tagline: "Hızlı, güvenli ve açık kaynaklı uzak masaüstü.".into(),
             accent_color: "#0071E3".into(),
             logo_data_url: None,
@@ -82,7 +82,7 @@ impl Default for BrandingConfig {
             default_permissions: SessionPermissions::default(),
             ip_whitelist: Vec::new(),
             lan_only_mode: false,
-            powered_by_text: "Powered by AysDesk · Alaca Yazılım".into(),
+            powered_by_text: "Powered by AysDesk · AYS Yazılım".into(),
         }
     }
 }

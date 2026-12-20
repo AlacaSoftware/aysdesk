@@ -1,7 +1,7 @@
 # AysDesk
 
 > **Açık kaynak, markalanabilir (white-label), kendi sunucunuza kurulabilir (self-hostable) uzaktan masaüstü ve AysDesk Professional yönetim platformu.**  
-> *Powered by AysDesk · Alaca Yazılım*
+> *Powered by AysDesk · AYS Yazılım*
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/AlacaSoftware/aysdesk)](https://github.com/AlacaSoftware/aysdesk/releases)
@@ -75,4 +75,4 @@ aysdesk/
 
 ## Lisans
 
-Bu proje **GNU AGPLv3** ile lisanslanmıştır. Açık kaynak kullanımında **`Powered by AysDesk · Alaca Yazılım`** ibaresi korunur.
+Bu proje **GNU AGPLv3** ile lisanslanmıştır. Açık kaynak kullanımında **`Powered by AysDesk · AYS Yazılım`** ibaresi korunur.

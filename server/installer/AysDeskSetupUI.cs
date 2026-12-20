@@ -146,7 +146,7 @@ namespace AysDeskSetupUI
             });
             Controls.Add(new Label
             {
-                Text = "by Alaca Yazılım · v" + AppVersion,
+                Text = "by AYS Yazılım · v" + AppVersion,
                 Font = new Font("Segoe UI", 8.5f),
                 ForeColor = Color.FromArgb(142, 142, 147),
                 BackColor = Color.Transparent,
@@ -166,7 +166,7 @@ namespace AysDeskSetupUI
             // Alt imza
             Controls.Add(new Label
             {
-                Text = "Powered by AysDesk · Alaca Yazılım",
+                Text = "Powered by AysDesk · AYS Yazılım",
                 Font = new Font("Segoe UI", 8f),
                 ForeColor = Color.FromArgb(110, 110, 115),
                 BackColor = Color.Transparent,
@@ -456,8 +456,8 @@ namespace AysDeskSetupUI
                         RunCmd("sc", "delete " + ServiceName);
                         System.Threading.Thread.Sleep(500);
                         string bin = Path.Combine(installDir, "AysDeskServiceHost.exe");
-                        RunCmd("sc", "create " + ServiceName + " binPath= \"\\\"" + bin + "\\\"\" start= auto DisplayName= \"AysDesk Server (Alaca Yazilim)\"");
-                        RunCmd("sc", "description " + ServiceName + " \"AysDesk acik kaynak uzak masaustu sunucusu (Alaca Yazilim).\"");
+                        RunCmd("sc", "create " + ServiceName + " binPath= \"\\\"" + bin + "\\\"\" start= auto DisplayName= \"AysDesk Server (AYS Yazilim)\"");
+                        RunCmd("sc", "description " + ServiceName + " \"AysDesk acik kaynak uzak masaustu sunucusu (AYS Yazilim).\"");
                         RunCmd("sc", "start " + ServiceName);
                     }
                     else
@@ -554,9 +554,9 @@ namespace AysDeskSetupUI
             using (var k = Registry.LocalMachine.CreateSubKey(UninstKey))
             {
                 if (k == null) return;
-                k.SetValue("DisplayName", "AysDesk Server (Alaca Yazılım)");
+                k.SetValue("DisplayName", "AysDesk Server (AYS Yazılım)");
                 k.SetValue("DisplayVersion", AppVersion);
-                k.SetValue("Publisher", "Alaca Yazılım");
+                k.SetValue("Publisher", "AYS Yazılım");
                 k.SetValue("DisplayIcon", Path.Combine(installDir, "icon.ico"));
                 k.SetValue("InstallLocation", installDir);
                 k.SetValue("UninstallString", "\"" + Path.Combine(installDir, "AysDeskSetupUI.exe") + "\"");
