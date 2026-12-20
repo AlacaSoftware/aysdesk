@@ -709,15 +709,19 @@ function MainDesktopApp() {
 
   useEffect(() => {
     const syncShortcut = () => {
-      window.aysDesktop?.setViewerShortcutCapture(isViewingActiveTab && document.hasFocus());
+      window.aysDesktop?.setViewerShortcutCapture(
+        isViewingActiveTab && document.hasFocus() && Boolean(document.fullscreenElement),
+      );
     };
     syncShortcut();
     window.addEventListener('focus', syncShortcut);
     window.addEventListener('blur', syncShortcut);
+    document.addEventListener('fullscreenchange', syncShortcut);
     if (!isViewingActiveTab || !window.aysDesktop?.onViewerShortcut) {
       return () => {
         window.removeEventListener('focus', syncShortcut);
         window.removeEventListener('blur', syncShortcut);
+        document.removeEventListener('fullscreenchange', syncShortcut);
       };
     }
     const unlisten = window.aysDesktop.onViewerShortcut((name) => {
@@ -730,6 +734,7 @@ function MainDesktopApp() {
     return () => {
       window.removeEventListener('focus', syncShortcut);
       window.removeEventListener('blur', syncShortcut);
+      document.removeEventListener('fullscreenchange', syncShortcut);
       unlisten?.();
     };
   }, [isViewingActiveTab, activeTabId]);
@@ -3428,37 +3433,6 @@ function MainDesktopApp() {
             </div>
 
             </div>
-            {proUserBanner && (
-              <div className="px-4 py-3 border-t border-black/10 dark:border-white/10 grid grid-cols-3 gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent('ays:pro-refresh'))}
-                  className="rounded-xl bg-[#F5F5F7] dark:bg-white/10 hover:bg-[#E8E8ED] px-2.5 py-2 text-xs font-medium text-[#1D1D1F] dark:text-white"
-                >
-                  Yenile
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEasyMode((v) => !v);
-                    setSettingsOpen(false);
-                  }}
-                  className="rounded-xl bg-[#F5F5F7] dark:bg-white/10 hover:bg-[#E8E8ED] px-2.5 py-2 text-xs font-medium text-[#1D1D1F] dark:text-white"
-                >
-                  {easyMode ? 'Tam Panel' : 'Kolay Mod'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.dispatchEvent(new CustomEvent('ays:pro-logout'));
-                    setSettingsOpen(false);
-                  }}
-                  className="rounded-xl bg-[#FEF2F2] dark:bg-[#DC2626]/20 hover:bg-[#FEE2E2] px-2.5 py-2 text-xs font-semibold text-[#DC2626]"
-                >
-                  Çıkış
-                </button>
-              </div>
-            )}
             <div className="flex items-center justify-between px-5 py-3 border-t border-black/10 dark:border-white/10">
               <span className="text-[11px] text-[#8E8E93]">v{appVersion || '2.2.20'}</span>
               <button
