@@ -1106,3 +1106,51 @@ test('AysSignalingServer: reverse-request ve reverse-response iki normal kullan�
     await new Promise<void>((r) => srv.close(() => r()));
   }
 });
+
+test('proStore: telefon/KVKK kaydı ve aynı e-postanın yalnızca tek bir organizasyonda kullanılabilmesi', async () => {
+  const { registerProOrganization, createOrganizationUser } = await import('../server/src/proStore.js');
+  const uniq = Date.now() + 7;
+  const email = `tekil-${uniq}@org.local`;
+
+  const orgA = registerProOrganization({
+    organizationName: `Org A ${uniq}`,
+    fullName: 'Yetkili A',
+    phone: '05551234567',
+    email,
+    password: 'Password123!',
+    acceptedTerms: true,
+  });
+  assert.equal(orgA.organization.phone, '05551234567');
+  assert.ok(orgA.organization.acceptedTermsAt);
+
+  // Aynı e-postayla ikinci organizasyon açılamamalı
+  assert.throws(() => {
+    registerProOrganization({
+      organizationName: `Org B ${uniq}`,
+      fullName: 'Yetkili B',
+      phone: '05559876543',
+      email,
+      password: 'Password123!',
+      acceptedTerms: true,
+    });
+  }, /tek bir organizasyonda/);
+
+  // Başka organizasyonun altında da aynı e-postayla alt kullanıcı oluşturulamamalı
+  const orgC = registerProOrganization({
+    organizationName: `Org C ${uniq}`,
+    fullName: 'Yetkili C',
+    phone: '05551112233',
+    email: `orgc-${uniq}@org.local`,
+    password: 'Password123!',
+    acceptedTerms: true,
+  });
+  assert.throws(() => {
+    createOrganizationUser({
+      organizationId: orgC.organization.id,
+      email,
+      fullName: 'Kopya Kullanıcı',
+      password: 'Password123!',
+      role: 'agent',
+    });
+  }, /tek bir organizasyonda/);
+});

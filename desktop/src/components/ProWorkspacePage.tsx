@@ -196,9 +196,15 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     .replace(/\/+$/, '');
   const [session, setSession] = useState<ProSession | null>(() => loadProSession());
   const [email, setEmail] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [regOrgName, setRegOrgName] = useState('');
   const [regFullName, setRegFullName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regPasswordConfirm, setRegPasswordConfirm] = useState('');
+  const [regAcceptedTerms, setRegAcceptedTerms] = useState(false);
+  const [regError, setRegError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -520,9 +526,26 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoginError(null);
-    if (!regOrgName.trim() || !email.trim() || !password || password.length < 6) {
-      setLoginError('Firma adı, e-posta ve en az 6 karakterli şifre zorunludur.');
+    setRegError(null);
+    const phoneDigits = regPhone.replace(/\D/g, '');
+    if (!regOrgName.trim() || !regFullName.trim() || !regEmail.trim() || !regPassword) {
+      setRegError('Organizasyon adı, ad soyad, e-posta ve şifre zorunludur.');
+      return;
+    }
+    if (phoneDigits.length < 10) {
+      setRegError('Geçerli bir telefon numarası girin (en az 10 hane).');
+      return;
+    }
+    if (regPassword.length < 6) {
+      setRegError('Şifre en az 6 karakter olmalıdır.');
+      return;
+    }
+    if (regPassword !== regPasswordConfirm) {
+      setRegError('Şifre ve şifre tekrarı birbiriyle eşleşmiyor.');
+      return;
+    }
+    if (!regAcceptedTerms) {
+      setRegError('KVKK Aydınlatma Metni ve Uygulama Kullanım Yükümlülüklerini okuyup onaylamalısınız.');
       return;
     }
     setLoginLoading(true);
@@ -532,14 +555,17 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           organizationName: regOrgName.trim(),
-          fullName: regFullName.trim() || email.trim(),
-          email: email.trim(),
-          password,
+          fullName: regFullName.trim(),
+          phone: regPhone.trim(),
+          email: regEmail.trim(),
+          password: regPassword,
+          passwordConfirm: regPasswordConfirm,
+          acceptedTerms: regAcceptedTerms,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as Partial<ProSession> & { error?: string };
       if (!res.ok || !data.token || !data.user || !data.organization) {
-        setLoginError(data.error || 'Firma hesabı oluşturulamadı.');
+        setRegError(data.error || 'Organizasyon oluşturulamadı.');
         return;
       }
       const next: ProSession = {
@@ -549,11 +575,16 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       };
       saveProSession(next);
       setSession(next);
-      setPassword('');
+      setRegisterModalOpen(false);
       setRegOrgName('');
       setRegFullName('');
+      setRegPhone('');
+      setRegEmail('');
+      setRegPassword('');
+      setRegPasswordConfirm('');
+      setRegAcceptedTerms(false);
     } catch {
-      setLoginError('AysDesk Professional sunucusuna ulaşılamadı.');
+      setRegError('AysDesk Professional sunucusuna ulaşılamadı.');
     } finally {
       setLoginLoading(false);
     }
@@ -987,12 +1018,27 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   );
 
   // =========================================================================
-  // GİRİŞ EKRANI (Düz kurumsal form, tek vurgu --accent)
+  // GİRİŞ EKRANI (Düz kurumsal form, sağ üstte Yeni Organizasyon Oluştur)
   // =========================================================================
   if (!session) {
     return (
-      <div style={{ width: '100%', maxWidth: '440px', margin: '0 auto', padding: 'var(--space-48) var(--container-pad)' }}>
-        <form onSubmit={authMode === 'login' ? handleLogin : handleRegister} className="ds-card" style={{ gap: 'var(--space-16)' }}>
+      <div style={{ width: '100%', maxWidth: '640px', margin: '0 auto', padding: 'var(--space-24) var(--container-pad)' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
+          <button
+            type="button"
+            onClick={() => {
+              setRegError(null);
+              setRegisterModalOpen(true);
+            }}
+            className="ds-btn ds-btn-secondary"
+            style={{ height: '38px', fontSize: '13px' }}
+          >
+            <UserPlus size={15} />
+            <span>Yeni Organizasyon Oluştur</span>
+          </button>
+        </div>
+
+        <form onSubmit={handleLogin} className="ds-card" style={{ maxWidth: '440px', margin: '0 auto', gap: 'var(--space-16)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <img
               src={isDesktopPro ? './icon-pro.png' : '/pro-icon.png?v=3'}
@@ -1003,92 +1049,14 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             />
             <div>
               <h1 className="ds-h3">AysDesk Professional</h1>
-              <p className="ds-muted">
-                {authMode === 'login' ? 'Destek ekibi hesap girişi' : 'Yeni firma hesabı oluştur'}
-              </p>
+              <p className="ds-muted">Destek ekibi hesap girişi</p>
             </div>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '6px',
-              padding: '4px',
-              borderRadius: '10px',
-              backgroundColor: 'var(--bg-alt)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('login');
-                setLoginError(null);
-              }}
-              className="ds-btn"
-              style={{
-                height: '34px',
-                fontSize: '13px',
-                backgroundColor: authMode === 'login' ? 'var(--bg)' : 'transparent',
-                color: authMode === 'login' ? 'var(--text)' : 'var(--text-muted)',
-                border: authMode === 'login' ? '1px solid var(--border)' : '1px solid transparent',
-              }}
-            >
-              Oturum Aç
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('register');
-                setLoginError(null);
-              }}
-              className="ds-btn"
-              style={{
-                height: '34px',
-                fontSize: '13px',
-                backgroundColor: authMode === 'register' ? 'var(--bg)' : 'transparent',
-                color: authMode === 'register' ? 'var(--text)' : 'var(--text-muted)',
-                border: authMode === 'register' ? '1px solid var(--border)' : '1px solid transparent',
-              }}
-            >
-              Yeni Firma Oluştur
-            </button>
           </div>
 
           {loginError && (
             <p role="alert" className="ds-field-error">
               {loginError}
             </p>
-          )}
-
-          {authMode === 'register' && (
-            <>
-              <div className="ds-field">
-                <label htmlFor="pro-org-name" className="ds-label">Firma Adı</label>
-                <input
-                  id="pro-org-name"
-                  type="text"
-                  required
-                  value={regOrgName}
-                  onChange={(e) => setRegOrgName(e.target.value)}
-                  placeholder="Örn. ABC Bilişim Ltd."
-                  className="ds-input"
-                />
-              </div>
-              <div className="ds-field">
-                <label htmlFor="pro-full-name" className="ds-label">Yetkili Adı Soyadı</label>
-                <input
-                  id="pro-full-name"
-                  type="text"
-                  required
-                  value={regFullName}
-                  onChange={(e) => setRegFullName(e.target.value)}
-                  placeholder="Ad Soyad"
-                  className="ds-input"
-                />
-              </div>
-            </>
           )}
 
           <div className="ds-field">
@@ -1099,7 +1067,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="kullanici@ornekfirma.com"
+              placeholder="kullanici@ornekorganizasyon.com"
               className="ds-input"
             />
           </div>
@@ -1110,7 +1078,6 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               id="pro-pass"
               type="password"
               required
-              minLength={authMode === 'register' ? 6 : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -1124,13 +1091,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             className="ds-btn ds-btn-primary"
             style={{ width: '100%' }}
           >
-            {loginLoading
-              ? authMode === 'login'
-                ? 'Giriş yapılıyor...'
-                : 'Firma oluşturuluyor...'
-              : authMode === 'login'
-                ? 'Oturum aç'
-                : 'Firma Hesabı Oluştur'}
+            {loginLoading ? 'Giriş yapılıyor...' : 'Oturum aç'}
           </button>
 
           {!isDesktopPro && (
@@ -1162,6 +1123,168 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             </div>
           )}
         </form>
+
+        {registerModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <form
+              onSubmit={handleRegister}
+              className="ds-card w-full max-w-lg max-h-[90vh] flex flex-col gap-3.5"
+              style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+            >
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+                <div>
+                  <h2 className="ds-h3">Yeni Organizasyon Oluştur</h2>
+                  <p className="ds-muted text-xs mt-0.5">
+                    Her e-posta adresi yalnızca tek bir organizasyona üye olabilir.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Kapat"
+                  onClick={() => setRegisterModalOpen(false)}
+                  className="ds-icon-btn"
+                  style={{ width: '34px', height: '34px', border: 0 }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
+                {regError && (
+                  <p role="alert" className="ds-field-error">
+                    {regError}
+                  </p>
+                )}
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="ds-field">
+                    <label htmlFor="reg-org-name" className="ds-label">Organizasyon Adı</label>
+                    <input
+                      id="reg-org-name"
+                      type="text"
+                      required
+                      value={regOrgName}
+                      onChange={(e) => setRegOrgName(e.target.value)}
+                      placeholder="Örn. ABC Bilişim Ltd."
+                      className="ds-input"
+                    />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="reg-full-name" className="ds-label">Yetkili Adı Soyadı</label>
+                    <input
+                      id="reg-full-name"
+                      type="text"
+                      required
+                      value={regFullName}
+                      onChange={(e) => setRegFullName(e.target.value)}
+                      placeholder="Ad Soyad"
+                      className="ds-input"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="ds-field">
+                    <label htmlFor="reg-phone" className="ds-label">Telefon Numarası</label>
+                    <input
+                      id="reg-phone"
+                      type="tel"
+                      required
+                      value={regPhone}
+                      onChange={(e) => setRegPhone(e.target.value)}
+                      placeholder="05XX XXX XX XX"
+                      className="ds-input"
+                    />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="reg-email" className="ds-label">E-posta</label>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      required
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="yetkili@organizasyon.com"
+                      className="ds-input"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="ds-field">
+                    <label htmlFor="reg-pass" className="ds-label">Şifre (en az 6)</label>
+                    <input
+                      id="reg-pass"
+                      type="password"
+                      required
+                      minLength={6}
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="ds-input"
+                    />
+                  </div>
+                  <div className="ds-field">
+                    <label htmlFor="reg-pass2" className="ds-label">Şifre Tekrarı</label>
+                    <input
+                      id="reg-pass2"
+                      type="password"
+                      required
+                      minLength={6}
+                      value={regPasswordConfirm}
+                      onChange={(e) => setRegPasswordConfirm(e.target.value)}
+                      placeholder="••••••••"
+                      className="ds-input"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className="rounded-[8px] border border-[var(--border)] p-3 text-xs space-y-1.5 max-h-36 overflow-y-auto"
+                  style={{ backgroundColor: 'var(--bg-alt)', color: 'var(--text-muted)', lineHeight: 1.5 }}
+                >
+                  <div className="font-semibold" style={{ color: 'var(--text)' }}>
+                    KVKK Aydınlatma Metni ve Uygulama Kullanım Yükümlülükleri
+                  </div>
+                  <p>
+                    1. 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında ad-soyad, telefon, e-posta ve bağlantı oturum kayıtlarınız yalnızca uzak destek hizmetinin yürütülmesi ve güvenliğinin sağlanması amacıyla işlenir.
+                  </p>
+                  <p>
+                    2. AysDesk Professional üzerinden gerçekleştirilecek tüm uzak masaüstü bağlantıları yalnızca ilgili cihaz sahibinin açık rızası veya kurumsal yetkilendirmesi dahilinde yapılabilir. İzinsiz erişim ve üçüncü kişilere şifre paylaşımı kesinlikle yasaktır.
+                  </p>
+                  <p>
+                    3. Organizasyon yöneticisi, alt kullanıcıların erişim yetkilerinden, şifre güvenliğinden ve doğabilecek hukuki/idari yükümlülüklerden sorumludur.
+                  </p>
+                </div>
+
+                <label className="flex items-start gap-2.5 text-xs cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={regAcceptedTerms}
+                    onChange={(e) => setRegAcceptedTerms(e.target.checked)}
+                    style={{ width: '16px', height: '16px', marginTop: '2px', accentColor: 'var(--accent)', flexShrink: 0 }}
+                  />
+                  <span>
+                    KVKK Aydınlatma Metni ve Uygulama Kullanım Yükümlülüklerini okudum, anladım ve onaylıyorum.
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                <button
+                  type="button"
+                  onClick={() => setRegisterModalOpen(false)}
+                  className="ds-btn ds-btn-secondary"
+                >
+                  Vazgeç
+                </button>
+                <button type="submit" disabled={loginLoading} className="ds-btn ds-btn-primary">
+                  {loginLoading ? 'Oluşturuluyor...' : 'Organizasyon Oluştur'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
     );
   }

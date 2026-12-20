@@ -13,6 +13,8 @@ export interface ProOrganization {
   id: string;
   name: string;
   slug: string;
+  phone?: string;
+  acceptedTermsAt?: string;
   apiKey: string;
   webhookUrl: string;
   webhookSecret: string;
@@ -24,6 +26,7 @@ export interface ProUser {
   organizationId: string;
   email: string;
   fullName: string;
+  phone?: string;
   role: ProUserRole;
   passwordHash: string;
   isActive: boolean;
@@ -384,15 +387,18 @@ export function isProSetupPending(): boolean {
 export function registerProOrganization(input: {
   organizationName: string;
   fullName: string;
+  phone?: string;
   email: string;
   password: string;
+  acceptedTerms?: boolean;
 }): { user: ProUser; organization: ProOrganization } {
   const db = loadDb();
   const email = input.email.trim().toLowerCase();
   const orgName = input.organizationName.trim();
   const fullName = input.fullName.trim() || email;
+  const phone = (input.phone || '').trim();
   if (!orgName || orgName.length < 2) {
-    throw new Error('Firma adı en az 2 karakter olmalıdır.');
+    throw new Error('Organizasyon adı en az 2 karakter olmalıdır.');
   }
   if (!email || !email.includes('@')) {
     throw new Error('Geçerli bir e-posta adresi girin.');
@@ -401,17 +407,20 @@ export function registerProOrganization(input: {
     throw new Error('Şifre en az 6 karakter olmalıdır.');
   }
   if (db.users.some((u) => u.email === email)) {
-    throw new Error('Bu e-posta adresi zaten kayıtlı.');
+    throw new Error('Bu e-posta adresi zaten bir organizasyona kayıtlıdır. Bir e-posta yalnızca tek bir organizasyonda kullanılabilir.');
   }
 
+  const nowIso = new Date().toISOString();
   const org: ProOrganization = {
     id: crypto.randomUUID(),
     name: orgName,
     slug: `${slugify(orgName)}-${crypto.randomBytes(2).toString('hex')}`,
+    phone: phone || undefined,
+    acceptedTermsAt: input.acceptedTerms ? nowIso : undefined,
     apiKey: `ays_${crypto.randomBytes(24).toString('hex')}`,
     webhookUrl: '',
     webhookSecret: crypto.randomBytes(24).toString('hex'),
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
   };
 
   const owner: ProUser = {
@@ -419,12 +428,13 @@ export function registerProOrganization(input: {
     organizationId: org.id,
     email,
     fullName,
+    phone: phone || undefined,
     role: 'owner',
     passwordHash: hashPassword(input.password),
     isActive: true,
     tokenVersion: 1,
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date().toISOString(),
+    createdAt: nowIso,
+    lastLoginAt: nowIso,
   };
 
   const defaultFolder: ProFolder = {
@@ -555,7 +565,7 @@ export function createOrganizationUser(input: {
   const db = loadDb();
   const email = input.email.trim().toLowerCase();
   if (db.users.some((u) => u.email === email)) {
-    throw new Error('Bu e-posta adresi zaten kayıtlı.');
+    throw new Error('Bu e-posta adresi zaten bir organizasyona kayıtlıdır. Bir e-posta yalnızca tek bir organizasyonda kullanılabilir.');
   }
   const user: ProUser = {
     id: crypto.randomUUID(),

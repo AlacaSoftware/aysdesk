@@ -273,19 +273,37 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     const body = req.body as {
       organizationName?: string;
       fullName?: string;
+      phone?: string;
       email?: string;
       password?: string;
+      passwordConfirm?: string;
+      acceptedTerms?: boolean;
     };
-    if (!body?.organizationName?.trim() || !body?.email?.trim() || !body?.password) {
-      res.status(400).json({ error: 'Firma adı, e-posta ve şifre zorunludur.' });
+    if (!body?.organizationName?.trim() || !body?.fullName?.trim() || !body?.email?.trim() || !body?.password) {
+      res.status(400).json({ error: 'Organizasyon adı, ad soyad, e-posta ve şifre zorunludur.' });
+      return;
+    }
+    const phoneDigits = (body.phone || '').replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      res.status(400).json({ error: 'Geçerli bir telefon numarası girin (en az 10 hane).' });
+      return;
+    }
+    if (typeof body.passwordConfirm === 'string' && body.password !== body.passwordConfirm) {
+      res.status(400).json({ error: 'Şifre ve şifre tekrarı birbiriyle eşleşmiyor.' });
+      return;
+    }
+    if (body.acceptedTerms !== true) {
+      res.status(400).json({ error: 'KVKK Aydınlatma Metni ve Uygulama Kullanım Yükümlülükleri onaylanmalıdır.' });
       return;
     }
     try {
       const created = registerProOrganization({
         organizationName: body.organizationName,
-        fullName: body.fullName || body.email,
+        fullName: body.fullName,
+        phone: body.phone,
         email: body.email,
         password: body.password,
+        acceptedTerms: true,
       });
       const token = signProToken(created.user);
       res.status(201).json({
