@@ -473,15 +473,15 @@ function MainDesktopApp() {
   }, [proMode]);
 
   useEffect(() => {
-    if (!proMode || isPopout) return;
+    if (!proMode) return;
     const shouldBeEasy = easyMode && activeTabId === 'home' && Boolean(proUserBanner);
     window.aysDesktop?.setWindowMode?.(shouldBeEasy ? 'easy' : 'full').catch(() => {});
-  }, [proMode, isPopout, easyMode, activeTabId, proUserBanner]);
+  }, [proMode, easyMode, activeTabId, proUserBanner]);
 
   useEffect(() => {
-    if (!proMode || isPopout) return;
+    if (!proMode) return;
     window.aysDesktop?.setAlwaysOnTop?.(proPinned).catch(() => {});
-  }, [proMode, isPopout, proPinned]);
+  }, [proMode, proPinned]);
 
   useEffect(() => {
     const onUnload = () => {
@@ -1961,7 +1961,7 @@ function MainDesktopApp() {
               vh.closeForReverse();
             }
           }
-          if (myIdRef.current === msg.newCallerId) {
+          if (currentSocketId === msg.newCallerId) {
             const tabId = `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
             const newTab: ViewerTabEntry = {
               tabId,
@@ -1975,7 +1975,7 @@ function MainDesktopApp() {
             setViewerTabs((prev) => [...prev, newTab]);
             setActiveTabId(tabId);
             showToast(`Bağlantı tersine çevrildi: ${newTab.label}`);
-          } else if (myIdRef.current === msg.newCalleeId) {
+          } else if (currentSocketId === msg.newCalleeId) {
             setActiveTabId('home');
             void acceptSessionAsHost(
               {
