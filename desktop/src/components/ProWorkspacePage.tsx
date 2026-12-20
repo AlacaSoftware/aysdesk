@@ -266,6 +266,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     allowedFolderIds: string[];
     allowedDeviceIds: string[];
   } | null>(null);
+  const [aclExpandedFolders, setAclExpandedFolders] = useState<Record<string, boolean>>({});
+  const [createUserModalOpen, setCreateUserModalOpen] = useState(false);
   const [savingAcl, setSavingAcl] = useState(false);
 
   // Entegrasyon
@@ -390,13 +392,28 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         void loadWorkspace(session, true);
         if (isAdmin) void loadLogs(session);
       };
+      const onRefreshReq = () => {
+        void loadWorkspace(session, false);
+        if (isAdmin) {
+          void loadTeam(session);
+          void loadLogs(session);
+        }
+      };
+      const onLogoutReq = () => {
+        saveProSession(null);
+        setSession(null);
+      };
       window.addEventListener('ays:pro-peer-status', onPeerStatus);
       window.addEventListener('ays:pro-workspace-changed', onWorkspaceChanged);
       window.addEventListener('ays:pro-ws-sync', onWsSync);
+      window.addEventListener('ays:pro-refresh', onRefreshReq);
+      window.addEventListener('ays:pro-logout', onLogoutReq);
       return () => {
         window.removeEventListener('ays:pro-peer-status', onPeerStatus);
         window.removeEventListener('ays:pro-workspace-changed', onWorkspaceChanged);
         window.removeEventListener('ays:pro-ws-sync', onWsSync);
+        window.removeEventListener('ays:pro-refresh', onRefreshReq);
+        window.removeEventListener('ays:pro-logout', onLogoutReq);
       };
     }
 
@@ -776,6 +793,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     setNewUserEmail('');
     setNewUserName('');
     setNewUserPass('');
+    setCreateUserModalOpen(false);
     await loadTeam(session);
     notify('Destek personeli hesabı oluşturuldu.');
   };
@@ -1364,7 +1382,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
           </div>
         )}
 
-        {!isMobileDrawer && sidebarCollapsed ? (
+        {!isDesktopPro && (!isMobileDrawer && sidebarCollapsed ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <button
               type="button"
@@ -1378,7 +1396,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <RefreshCw size={15} className={`shrink-0 ${loadingWs ? 'animate-spin' : ''}`} />
             </button>
 
-            {!isDesktopPro && hasTemplateExe !== false && (
+            {hasTemplateExe !== false && (
               <a
                 href={`${api}/api/download/pro`}
                 download="AysDeskPro.exe"
@@ -1389,20 +1407,6 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               >
                 <Download size={15} className="shrink-0" />
               </a>
-            )}
-
-            {isDesktopPro && onToggleEasyMode && (
-              <button
-                type="button"
-                onClick={onToggleEasyMode}
-                aria-label="Kolay Mod"
-                className="ds-btn ds-btn-secondary"
-                style={{ height: '38px', minWidth: 0, padding: '0 10px', fontSize: '14px' }}
-                title="Sağ kenar kolay bağlantı moduna geç"
-              >
-                <Minimize2 size={15} className="shrink-0" />
-                <span>Kolay Mod</span>
-              </button>
             )}
 
             <button
@@ -1428,7 +1432,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: !isDesktopPro && hasTemplateExe !== false ? '1fr 1fr' : '1fr',
+              gridTemplateColumns: hasTemplateExe !== false ? '1fr 1fr' : '1fr',
               gap: '6px',
             }}
           >
@@ -1444,7 +1448,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <span>Yenile</span>
             </button>
 
-            {!isDesktopPro && hasTemplateExe !== false && (
+            {hasTemplateExe !== false && (
               <a
                 href={`${api}/api/download/pro`}
                 download="AysDeskPro.exe"
@@ -1457,27 +1461,13 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               </a>
             )}
 
-            {isDesktopPro && onToggleEasyMode && (
-              <button
-                type="button"
-                onClick={onToggleEasyMode}
-                aria-label="Kolay Mod"
-                className="ds-btn ds-btn-secondary"
-                style={{ height: '38px', minWidth: 0, padding: '0 10px', fontSize: '14px' }}
-                title="Sağ kenar kolay bağlantı moduna geç"
-              >
-                <Minimize2 size={15} className="shrink-0" />
-                <span>Kolay Mod</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={handleLogout}
               aria-label="Çıkış"
               className="ds-btn ds-btn-secondary"
               style={{
-                gridColumn: !isDesktopPro && hasTemplateExe !== false ? '1 / -1' : undefined,
+                gridColumn: hasTemplateExe !== false ? '1 / -1' : undefined,
                 height: '38px',
                 minWidth: 0,
                 padding: '0 10px',
@@ -1490,7 +1480,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <span>Çıkış</span>
             </button>
           </div>
-        )}
+        ))}
 
         {!isDesktopPro && (isMobileDrawer || !sidebarCollapsed) && (
           <a
@@ -2624,57 +2614,27 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
       {/* 3. EKİP & HESAPLAR (Admin/Owner) */}
       {section === 'team' && isAdmin && (
-        <div className="space-y-5">
-          <h3 className="ds-h3">Kullanıcı hesapları</h3>
-
-          {teamError && (
-            <p role="alert" className="ds-field-error">
-              {teamError}
-            </p>
-          )}
-
-          <form onSubmit={handleCreateUser} className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
-            <input
-              required
-              value={newUserName}
-              onChange={(e) => setNewUserName(e.target.value)}
-              placeholder="Ad soyad"
-              className="ds-input"
-              style={{ height: '40px', fontSize: '14px' }}
-            />
-            <input
-              required
-              type="email"
-              value={newUserEmail}
-              onChange={(e) => setNewUserEmail(e.target.value)}
-              placeholder="E-posta"
-              className="ds-input"
-              style={{ height: '40px', fontSize: '14px' }}
-            />
-            <input
-              required
-              type="password"
-              minLength={6}
-              value={newUserPass}
-              onChange={(e) => setNewUserPass(e.target.value)}
-              placeholder="Şifre (en az 6)"
-              className="ds-input"
-              style={{ height: '40px', fontSize: '14px' }}
-            />
-            <select
-              value={newUserRole}
-              onChange={(e) => setNewUserRole(e.target.value as 'agent' | 'admin')}
-              className="ds-select"
-              style={{ height: '40px', fontSize: '14px' }}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="ds-h3">Kullanıcı hesapları ({users.length})</h3>
+              <p className="ds-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
+                Destek personellerini ve klasör/cihaz erişim yetkilerini yönetin.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setTeamError(null);
+                setCreateUserModalOpen(true);
+              }}
+              className="ds-btn ds-btn-primary"
+              style={{ height: '38px', fontSize: '14px' }}
             >
-              <option value="agent">Kullanıcı</option>
-              <option value="admin">Yönetici (Admin)</option>
-            </select>
-            <button type="submit" className="ds-btn ds-btn-primary" style={{ height: '40px', fontSize: '14px' }}>
               <UserPlus size={15} />
-              <span>Hesap oluştur</span>
+              <span>Yeni Kullanıcı Ekle</span>
             </button>
-          </form>
+          </div>
 
           <div className="ds-table-scroll">
             <table className="ds-table" style={{ fontSize: '14px' }}>
@@ -2751,13 +2711,14 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             {u.role === 'agent' && (
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                  setAclExpandedFolders({});
                                   setAclModalUser({
                                     user: u,
                                     allowedFolderIds: u.allowedFolderIds || [],
                                     allowedDeviceIds: u.allowedDeviceIds || [],
-                                  })
-                                }
+                                  });
+                                }}
                                 className="ds-btn ds-btn-secondary"
                                 style={{ height: '34px', padding: '0 10px', fontSize: '14px' }}
                               >
@@ -2905,19 +2866,107 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       )}
       </div>
 
-      {/* Alt Kullanıcı Klasör & Cihaz Erişim Yetkileri Modalı */}
-      {aclModalUser && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div
-            className="ds-card w-full max-w-lg max-h-[86vh] flex flex-col gap-3"
+      {/* Yeni Kullanıcı Oluşturma Modalı */}
+      {createUserModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateUser}
+            className="ds-card w-full max-w-md space-y-4"
             style={{ backgroundColor: 'var(--bg)' }}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+              <h3 className="ds-h3">Yeni Kullanıcı Oluştur</h3>
+              <button
+                type="button"
+                aria-label="Kapat"
+                onClick={() => setCreateUserModalOpen(false)}
+                className="ds-icon-btn"
+                style={{ width: '34px', height: '34px', border: 0 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {teamError && (
+              <p role="alert" className="ds-field-error">
+                {teamError}
+              </p>
+            )}
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium mb-1 ds-muted">Ad Soyad</label>
+                <input
+                  required
+                  value={newUserName}
+                  onChange={(e) => setNewUserName(e.target.value)}
+                  placeholder="Örn: Ahmet Yılmaz"
+                  className="ds-input"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1 ds-muted">E-posta</label>
+                <input
+                  required
+                  type="email"
+                  value={newUserEmail}
+                  onChange={(e) => setNewUserEmail(e.target.value)}
+                  placeholder="personel@firma.com"
+                  className="ds-input"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1 ds-muted">Şifre (en az 6 karakter)</label>
+                <input
+                  required
+                  type="password"
+                  minLength={6}
+                  value={newUserPass}
+                  onChange={(e) => setNewUserPass(e.target.value)}
+                  placeholder="••••••"
+                  className="ds-input"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1 ds-muted">Yetki Rolü</label>
+                <select
+                  value={newUserRole}
+                  onChange={(e) => setNewUserRole(e.target.value as 'agent' | 'admin')}
+                  className="ds-select"
+                >
+                  <option value="agent">Kullanıcı (Destek Personeli)</option>
+                  <option value="admin">Yönetici (Admin)</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
+              <button
+                type="button"
+                onClick={() => setCreateUserModalOpen(false)}
+                className="ds-btn ds-btn-secondary"
+              >
+                Vazgeç
+              </button>
+              <button type="submit" className="ds-btn ds-btn-primary">
+                <UserPlus size={15} />
+                <span>Hesap Oluştur</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Alt Kullanıcı Klasör & Cihaz Erişim Yetkileri Modalı */}
+      {aclModalUser && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div
+            className="ds-card w-full max-w-xl max-h-[85vh] flex flex-col gap-4"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div className="min-w-0">
                 <h3 className="ds-h3 truncate">Erişim Yetkileri: {aclModalUser.user.fullName}</h3>
-                <p className="ds-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
-                  Klasör seçerseniz o klasöre sonradan eklenen cihazlara da erişir. Sadece cihaz
-                  seçerseniz yeni eklenen cihazlara izin verilmez.
+                <p className="ds-muted" style={{ fontSize: '13px', marginTop: '4px', lineHeight: 1.4 }}>
+                  Klasörü seçerseniz o klasöre sonradan eklenen cihazlara da otomatik erişim verilir.
+                  Cihazları tek tek seçmek için klasör adına tıklayıp açabilirsiniz.
                 </p>
               </div>
               <button
@@ -2925,39 +2974,58 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 aria-label="Kapat"
                 onClick={() => setAclModalUser(null)}
                 className="ds-icon-btn shrink-0"
-                style={{ width: '36px', height: '36px', border: 0 }}
+                style={{ width: '34px', height: '34px', border: 0 }}
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
               {folders.length === 0 ? (
-                <div className="ds-muted p-3">Henüz klasör veya cihaz bulunmuyor.</div>
+                <div className="ds-muted p-6 text-center border border-dashed border-[var(--border)] rounded-[10px]">
+                  Henüz klasör veya cihaz bulunmuyor.
+                </div>
               ) : (
                 orderedFolderTree.map(({ folder: f, depth }) => {
                   const folderChecked = aclModalUser.allowedFolderIds.includes(f.id);
+                  const isOpen = Boolean(aclExpandedFolders[f.id]);
                   return (
                     <div
                       key={f.id}
                       style={{
                         marginLeft: `${depth * 14}px`,
-                        border: '1px solid var(--border)',
+                        border: `1px solid ${folderChecked ? 'var(--accent)' : 'var(--border)'}`,
                         borderRadius: '10px',
-                        padding: '10px 12px',
-                        backgroundColor: folderChecked ? '#FEF2F2' : 'var(--bg-alt)',
+                        backgroundColor: folderChecked ? 'var(--accent-soft)' : 'var(--bg-alt)',
                       }}
                     >
-                      <label className="flex items-center justify-between gap-2 cursor-pointer">
-                        <span className="flex items-center gap-2 font-semibold text-sm min-w-0">
+                      <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAclExpandedFolders((prev) => ({
+                              ...prev,
+                              [f.id]: !prev[f.id],
+                            }))
+                          }
+                          className="flex items-center gap-2.5 font-semibold text-sm min-w-0 flex-1 text-left"
+                        >
+                          {f.devices.length > 0 ? (
+                            isOpen ? (
+                              <ChevronDown size={15} className="shrink-0" />
+                            ) : (
+                              <ChevronRight size={15} className="shrink-0" />
+                            )
+                          ) : (
+                            <span style={{ width: '15px', flexShrink: 0 }} />
+                          )}
                           <Folder size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                           <span className="truncate">{f.name}</span>
-                          <span className="ds-muted text-xs font-normal shrink-0">
-                            (Tüm klasör · {f.devices.length})
-                          </span>
-                        </span>
+                          <span className="ds-badge shrink-0">{f.devices.length} cihaz</span>
+                        </button>
                         <input
                           type="checkbox"
+                          title="Tüm klasör ve gelecek cihazlar"
                           checked={folderChecked}
                           onChange={(e) => {
                             const checked = e.target.checked;
@@ -2969,19 +3037,19 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                               return { ...prev, allowedFolderIds: nextFolders };
                             });
                           }}
-                          style={{ width: '18px', height: '18px', accentColor: 'var(--accent)' }}
+                          style={{ width: '18px', height: '18px', accentColor: 'var(--accent)', cursor: 'pointer', flexShrink: 0 }}
                         />
-                      </label>
+                      </div>
 
-                      {f.devices.length > 0 && (
-                        <div className="mt-2 pl-5 space-y-1.5 border-l border-[var(--border)]">
+                      {isOpen && f.devices.length > 0 && (
+                        <div className="border-t border-[var(--border)] px-4 py-2.5 space-y-2" style={{ backgroundColor: 'var(--bg)' }}>
                           {f.devices.map((d) => {
                             const devChecked =
                               folderChecked || aclModalUser.allowedDeviceIds.includes(d.id);
                             return (
                               <label
                                 key={d.id}
-                                className="flex items-center justify-between gap-2 text-xs cursor-pointer"
+                                className="flex items-center justify-between gap-3 text-xs cursor-pointer py-0.5"
                               >
                                 <span className="truncate">
                                   {d.machineAlias}{' '}
@@ -3001,7 +3069,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                                       return { ...prev, allowedDeviceIds: nextDevs };
                                     });
                                   }}
-                                  style={{ width: '16px', height: '16px', accentColor: 'var(--accent)' }}
+                                  style={{ width: '16px', height: '16px', accentColor: 'var(--accent)', cursor: folderChecked ? 'not-allowed' : 'pointer', flexShrink: 0 }}
                                 />
                               </label>
                             );
@@ -3014,12 +3082,11 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
               <button
                 type="button"
                 onClick={() => setAclModalUser(null)}
                 className="ds-btn ds-btn-secondary"
-                style={{ height: '38px', fontSize: '14px' }}
               >
                 Vazgeç
               </button>
@@ -3028,7 +3095,6 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 disabled={savingAcl}
                 onClick={() => void handleSaveUserAcl()}
                 className="ds-btn ds-btn-primary"
-                style={{ height: '38px', fontSize: '14px' }}
               >
                 {savingAcl ? 'Kaydediliyor...' : 'Yetkileri Kaydet'}
               </button>
