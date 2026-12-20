@@ -3428,6 +3428,37 @@ function MainDesktopApp() {
             </div>
 
             </div>
+            {proUserBanner && (
+              <div className="px-4 py-3 border-t border-black/10 dark:border-white/10 grid grid-cols-3 gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('ays:pro-refresh'))}
+                  className="rounded-xl bg-[#F5F5F7] dark:bg-white/10 hover:bg-[#E8E8ED] px-2.5 py-2 text-xs font-medium text-[#1D1D1F] dark:text-white"
+                >
+                  Yenile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEasyMode((v) => !v);
+                    setSettingsOpen(false);
+                  }}
+                  className="rounded-xl bg-[#F5F5F7] dark:bg-white/10 hover:bg-[#E8E8ED] px-2.5 py-2 text-xs font-medium text-[#1D1D1F] dark:text-white"
+                >
+                  {easyMode ? 'Tam Panel' : 'Kolay Mod'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('ays:pro-logout'));
+                    setSettingsOpen(false);
+                  }}
+                  className="rounded-xl bg-[#FEF2F2] dark:bg-[#DC2626]/20 hover:bg-[#FEE2E2] px-2.5 py-2 text-xs font-semibold text-[#DC2626]"
+                >
+                  Çıkış
+                </button>
+              </div>
+            )}
             <div className="flex items-center justify-between px-5 py-3 border-t border-black/10 dark:border-white/10">
               <span className="text-[11px] text-[#8E8E93]">v{appVersion || '2.2.20'}</span>
               <button
@@ -4052,9 +4083,14 @@ function MainDesktopApp() {
             {incoming.proOrgId && incoming.proOrgName && (
               <div className="space-y-2 rounded-2xl bg-[#FEF2F2] border border-[#DC2626]/25 p-3.5 text-xs">
                 <div className="font-semibold text-[#991B1B] flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#DC2626]" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
                   <span>{incoming.proOrgName} (Pro Hesabı)</span>
                 </div>
+                {incoming.proUserName && (
+                  <div className="text-[11px] font-medium text-[#7F1D1D] pl-5">
+                    Bağlanan Uzman: {incoming.proUserName}
+                  </div>
+                )}
                 <label className="flex items-center justify-between gap-2 cursor-pointer">
                   <span>Bu firmaya kalıcı bağlantı yetkisi ver</span>
                   <input
