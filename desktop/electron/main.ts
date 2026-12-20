@@ -570,7 +570,7 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('ays:check-update', async () => {
     try {
-      const res = await fetch('https://api.github.com/repos/mertpolat24/aysdesk/releases/latest', {
+      const res = await fetch('https://api.github.com/repos/AlacaSoftware/aysdesk/releases/latest', {
         headers: { 'User-Agent': 'AysDesk-Updater' },
       });
       if (!res.ok) return { hasUpdate: false };

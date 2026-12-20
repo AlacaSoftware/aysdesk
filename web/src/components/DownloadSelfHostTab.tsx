@@ -34,7 +34,7 @@ export const DownloadSelfHostTab: React.FC<Props> = ({
   onGoCustomBuilder,
   onNavigate,
 }) => {
-  const githubUrl = serverStatus?.githubRepoUrl || 'https://github.com/mertpolat24/aysdesk';
+  const githubUrl = serverStatus?.githubRepoUrl || 'https://github.com/AlacaSoftware/aysdesk';
   const versionInfo = `v${serverStatus?.latestVersion || __APP_VERSION__}`;
   const serverExeUrl = `${githubUrl}/releases/latest/download/aysdesk-server.exe`;
   const dockerCmd = `git clone ${githubUrl}.git && cd aysdesk/deploy && docker compose up -d`;

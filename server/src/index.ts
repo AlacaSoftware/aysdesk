@@ -92,7 +92,7 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
     if (!force && now - cachedLatestFetchedAt < 2 * 60_000) return cachedLatestVersion;
     cachedLatestFetchedAt = now;
     try {
-      const r = await fetch('https://api.github.com/repos/mertpolat24/aysdesk/releases/latest', {
+      const r = await fetch('https://api.github.com/repos/AlacaSoftware/aysdesk/releases/latest', {
         headers: { 'User-Agent': 'AysDesk-Server' },
       });
       if (r.ok) {

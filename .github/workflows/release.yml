@@ -67,7 +67,7 @@ jobs:
             ### Kendi Sunucunu Kur (Self-Host)
             - **`aysdesk-server.exe`**: Windows sunucularda ek bağımlılık olmadan çalışan tek dosya AysDesk Server (`PORT=8787`, Yönetim Paneli `8788`).
 
-            Linux / Docker Compose kurulumu ve detaylı dokümantasyon için [`SELF_HOST.md`](https://github.com/mertpolat24/aysdesk/blob/main/SELF_HOST.md) dosyasına veya https://aysdesk.com/sunucu sayfasına göz atın.
+            Linux / Docker Compose kurulumu ve detaylı dokümantasyon için [`SELF_HOST.md`](https://github.com/AlacaSoftware/aysdesk/blob/main/SELF_HOST.md) dosyasına veya https://aysdesk.com/sunucu sayfasına göz atın.
           files: |
             server/templates/AysDesk.exe
             server/release/aysdesk-server.exe

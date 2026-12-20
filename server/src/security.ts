@@ -23,7 +23,7 @@ const DEFAULT_SETTINGS: SecuritySettings = {
   lanOnlyMode: process.env.AYSDESK_LAN_ONLY === 'true',
   publicServerUrl: process.env.AYSDESK_PUBLIC_SERVER_URL || '',
   githubRepoUrl:
-    process.env.AYSDESK_GITHUB_REPO || 'https://github.com/mertpolat24/aysdesk',
+    process.env.AYSDESK_GITHUB_REPO || 'https://github.com/AlacaSoftware/aysdesk',
   turnUrls: [
     'stun:stun.l.google.com:19302',
     'stun:stun1.l.google.com:19302',

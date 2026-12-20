@@ -33,7 +33,7 @@ export const DownloadsStorePage: React.FC<DownloadsStorePageProps> = ({
 }) => {
   const versionText = `v${latestVersion || __APP_VERSION__}`;
   const sizeText = formatMb(templateExeSizeBytes);
-  const repoUrl = githubRepoUrl || 'https://github.com/mertpolat24/aysdesk';
+  const repoUrl = githubRepoUrl || 'https://github.com/AlacaSoftware/aysdesk';
   const serverExeUrl = `${repoUrl}/releases/latest/download/aysdesk-server.exe`;
   const templateMissing = hasTemplateExe === false;
 

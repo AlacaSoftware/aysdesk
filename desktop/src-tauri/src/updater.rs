@@ -91,7 +91,7 @@ pub async fn check_update(current_version: &str) -> UpdateCheckResult {
         }
     };
     let resp = match client
-        .get("https://api.github.com/repos/mertpolat24/aysdesk/releases/latest")
+        .get("https://api.github.com/repos/AlacaSoftware/aysdesk/releases/latest")
         .send()
         .await
     {

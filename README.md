@@ -4,7 +4,7 @@
 > *Powered by AysDesk · Alaca Yazılım*
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/mertpolat24/aysdesk)](https://github.com/mertpolat24/aysdesk/releases)
+[![Release](https://img.shields.io/github/v/release/AlacaSoftware/aysdesk)](https://github.com/AlacaSoftware/aysdesk/releases)
 
 ---
 
@@ -24,7 +24,7 @@
 Detaylı rehber için **[SELF_HOST.md](SELF_HOST.md)** dosyasını veya `https://aysdesk.com/sunucu` sayfasını (PDF kılavuz dahil) inceleyin.
 
 ### 1. Windows Sunucu (`aysdesk-server.exe` — Tek Dosya)
-1. [GitHub Releases](https://github.com/mertpolat24/aysdesk/releases) sayfasından **`aysdesk-server.exe`** dosyasını indirin.
+1. [GitHub Releases](https://github.com/AlacaSoftware/aysdesk/releases) sayfasından **`aysdesk-server.exe`** dosyasını indirin.
 2. Sunucunuzda çalıştırın:
    ```powershell
    .\aysdesk-server.exe
@@ -35,7 +35,7 @@ Detaylı rehber için **[SELF_HOST.md](SELF_HOST.md)** dosyasını veya `https:/
 
 ### 2. Docker Compose (Linux / VPS)
 ```bash
-git clone https://github.com/mertpolat24/aysdesk.git
+git clone https://github.com/AlacaSoftware/aysdesk.git
 cd aysdesk/deploy
 docker compose up -d
 docker logs aysdesk-server
