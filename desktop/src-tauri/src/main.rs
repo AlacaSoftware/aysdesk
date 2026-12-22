@@ -198,6 +198,44 @@ fn build_pro_icon() -> Option<tauri::image::Image<'static>> {
         .map(|img| img.to_owned())
 }
 
+fn build_service_icon() -> Option<tauri::image::Image<'static>> {
+    let img = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")).ok()?;
+    let width = img.width();
+    let height = img.height();
+    let mut rgba = img.rgba().to_vec();
+    for px in rgba.chunks_exact_mut(4) {
+        let r = px[0] as f32;
+        let g = px[1] as f32;
+        let b = px[2] as f32;
+        let a = px[3];
+        if a < 10 {
+            continue;
+        }
+        // icon.png: kırmızı zemin üzerinde beyaz A -> beyaz zemin üzerinde kırmızı A'ya dönüştür
+        let whiteness = ((g + b) * 0.5 / 255.0).clamp(0.0, 1.0);
+        px[0] = (255.0 * (1.0 - whiteness) + 220.0 * whiteness).round() as u8;
+        px[1] = (255.0 * (1.0 - whiteness) + 38.0 * whiteness).round() as u8;
+        px[2] = (255.0 * (1.0 - whiteness) + 38.0 * whiteness).round() as u8;
+    }
+    Some(tauri::image::Image::new_owned(rgba, width, height))
+}
+
+#[cfg(windows)]
+fn apply_process_app_user_model_id() {
+    use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    let id_str = if is_service_installer_mode() {
+        "AlacaSoftware.AysDeskService\0"
+    } else if detect_pro_mode() {
+        "AlacaSoftware.AysDeskPro\0"
+    } else {
+        "AlacaSoftware.AysDesk\0"
+    };
+    let wide: Vec<u16> = id_str.encode_utf16().collect();
+    unsafe {
+        let _ = SetCurrentProcessExplicitAppUserModelID(wide.as_ptr());
+    }
+}
+
 #[cfg(windows)]
 fn register_uri_protocol() {
     use std::ptr::null_mut;
@@ -1120,6 +1158,9 @@ fn main() {
     }
 
     #[cfg(windows)]
+    apply_process_app_user_model_id();
+
+    #[cfg(windows)]
     if !ensure_single_instance() {
         return;
     }
@@ -1134,21 +1175,27 @@ fn main() {
             let service_installer_mode = is_service_installer_mode();
             let start_bg = service_host_mode || std::env::args().any(|a| a == "--background");
             let pro_mode = !service_host_mode && !service_installer_mode && detect_pro_mode();
-            let pro_icon = if pro_mode { build_pro_icon() } else { None };
+            let custom_icon = if service_installer_mode {
+                build_service_icon()
+            } else if pro_mode {
+                build_pro_icon()
+            } else {
+                None
+            };
             if let Some(w) = app.get_webview_window("main") {
                 #[cfg(windows)]
                 if let Ok(hwnd) = w.hwnd() {
                     win_input::set_main_app_hwnd(hwnd.0 as isize);
                 }
                 let title = if service_installer_mode {
-                    format!("AysDesk Servis Kurulumu — {}", branding.powered_by_text)
+                    "AysDesk Servis Yönetimi".to_string()
                 } else if pro_mode {
-                    format!("AysDesk Professional — {}", branding.powered_by_text)
+                    "AysDesk Pro".to_string()
                 } else {
                     format!("{} — {}", branding.app_name, branding.powered_by_text)
                 };
                 let _ = w.set_title(&title);
-                if let Some(ref ic) = pro_icon {
+                if let Some(ref ic) = custom_icon {
                     let _ = w.set_icon(ic.clone());
                 }
                 let _ = w.unmaximize();
@@ -1223,7 +1270,7 @@ fn main() {
                         }
                     }
                 });
-            if let Some(ic) = pro_icon {
+            if let Some(ic) = custom_icon {
                 tray_builder = tray_builder.icon(ic);
             } else if let Some(icon) = app.default_window_icon() {
                 tray_builder = tray_builder.icon(icon.clone());

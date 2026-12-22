@@ -2531,7 +2531,7 @@ function MainDesktopApp() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <img src="./icon.png" alt="AysDesk" className="w-8 h-8 rounded-lg object-contain" />
+              <img src="./icon-service.svg" alt="AysDesk Servis" className="w-9 h-9 rounded-lg object-contain" />
               <div>
                 <div className="text-sm font-semibold">AysDesk Servis Yönetimi</div>
                 <div className="text-[11px] text-[#6E6E73]">
@@ -2541,7 +2541,7 @@ function MainDesktopApp() {
             </div>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                isRunning
+                isInstalled && isRunning
                   ? 'bg-emerald-500/12 text-emerald-700'
                   : isInstalled
                     ? 'bg-amber-500/12 text-amber-700'
@@ -2550,10 +2550,10 @@ function MainDesktopApp() {
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isRunning ? 'bg-emerald-600' : isInstalled ? 'bg-amber-500' : 'bg-[#86868B]'
+                  isInstalled && isRunning ? 'bg-emerald-600' : isInstalled ? 'bg-amber-500' : 'bg-[#86868B]'
                 }`}
               />
-              {isRunning ? 'Servis Çalışıyor' : isInstalled ? 'Servis Durduruldu' : 'Kurulu Değil'}
+              {isInstalled && isRunning ? 'Servis Çalışıyor' : isInstalled ? 'Servis Durduruldu' : 'Kurulu Değil'}
             </span>
           </div>
 
@@ -2576,9 +2576,13 @@ function MainDesktopApp() {
                 </p>
               </div>
               {activeEnrollCode && (
-                <div className="rounded-xl bg-[#F5F5F7] px-3 py-2 text-xs flex items-center justify-between">
-                  <span className="text-[#6E6E73]">Kurulum Kodu</span>
-                  <span className="font-mono font-semibold">{activeEnrollCode}</span>
+                <div className="py-2 text-center border-y border-black/10 space-y-1">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6E6E73]">
+                    Kurulum Kodu
+                  </div>
+                  <div className="text-lg font-mono font-bold tracking-widest text-[#1D1D1F]">
+                    {activeEnrollCode}
+                  </div>
                 </div>
               )}
               <button
@@ -2620,20 +2624,28 @@ function MainDesktopApp() {
                 <div>
                   <div className="text-xs font-semibold">Erişim Şifresi</div>
                   <p className="text-[11px] text-[#6E6E73]">
-                    Değiştirdiğiniz şifre otomatik olarak linki veren organizasyona kaydedilir.
+                    Değiştirdiğiniz şifre otomatik olarak linki veren organizasyona kaydedilir (boş bırakılamaz).
                   </p>
                 </div>
+                {cfg?.unattendedPassword && (
+                  <div className="rounded-lg bg-[#F5F5F7] px-3 py-1.5 text-[11px] flex items-center justify-between">
+                    <span className="text-[#6E6E73]">Mevcut Şifre</span>
+                    <span className="font-mono font-semibold text-[#1D1D1F]">{cfg.unattendedPassword}</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <input
+                    required
+                    minLength={4}
                     type="text"
                     value={servicePassInput}
                     onChange={(e) => setServicePassInput(e.target.value)}
-                    placeholder="Yeni erişim şifresi"
+                    placeholder="Yeni erişim şifresi (en az 4 karakter)"
                     className="flex-1 apple-input px-3 py-2 text-xs"
                   />
                   <button
                     type="submit"
-                    disabled={serviceBusy}
+                    disabled={serviceBusy || servicePassInput.trim().length < 4}
                     style={{ backgroundColor: branding.accentColor }}
                     className="rounded-full text-white px-4 py-2 text-xs font-medium disabled:opacity-50 shrink-0"
                   >
@@ -2647,7 +2659,7 @@ function MainDesktopApp() {
                   type="button"
                   disabled={serviceBusy}
                   onClick={handleServiceInstallOrRepair}
-                  className="rounded-xl border border-black/10 bg-white hover:bg-[#F5F5F7] py-2.5 text-xs font-medium disabled:opacity-50"
+                  className="rounded-xl bg-[#1D1D1F] hover:bg-[#333336] text-white py-2.5 text-xs font-semibold shadow-sm disabled:opacity-50"
                 >
                   Servisi Onar
                 </button>
@@ -2655,7 +2667,7 @@ function MainDesktopApp() {
                   type="button"
                   disabled={serviceBusy}
                   onClick={handleServiceUninstall}
-                  className="rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 py-2.5 text-xs font-medium disabled:opacity-50"
+                  className="rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white py-2.5 text-xs font-semibold shadow-sm disabled:opacity-50"
                 >
                   Servisi Kaldır
                 </button>
@@ -2879,6 +2891,14 @@ function MainDesktopApp() {
           )
         ) : (
         <>
+        {(serviceInstallerInfo?.config?.enabled || serviceStatus?.installed) && (
+          <div className="shrink-0 flex items-center gap-2.5 rounded-2xl bg-amber-500/12 border border-amber-500/35 px-4 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-200">
+            <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600" />
+            <span>
+              Bu cihazda AysDesk Servisi kurulu ve arka planda çalışıyor. Servis şifresi ve kaldırma/onarım işlemleri için Servis Yönetimi aracını kullanın.
+            </span>
+          </div>
+        )}
         <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
           {/* Bu Cihazın Kodu */}
           <div className="apple-card p-4 flex flex-col justify-between">
