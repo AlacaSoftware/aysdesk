@@ -842,7 +842,7 @@ export function upsertOrganizationDevice(input: {
     if (input.updatePassword !== false && input.unattendedPassword !== undefined) {
       existing.encryptedPassword = encryptSecret(input.unattendedPassword);
     }
-    if (input.notes !== undefined) existing.notes = input.notes.trim() || undefined;
+    if (input.notes !== undefined) existing.notes = input.notes.trim().slice(0, 20) || undefined;
     if (input.enrolledAt) existing.lastEnrolledAt = input.enrolledAt;
     existing.updatedAt = now;
     saveDb();
@@ -859,7 +859,7 @@ export function upsertOrganizationDevice(input: {
     windowsUser: input.windowsUser?.trim() || undefined,
     appVersion: input.appVersion?.trim() || undefined,
     encryptedPassword: encryptSecret(input.unattendedPassword),
-    notes: input.notes?.trim() || undefined,
+    notes: input.notes?.trim().slice(0, 20) || undefined,
     lastEnrolledAt: input.enrolledAt,
     createdAt: now,
     updatedAt: now,
@@ -897,7 +897,7 @@ export function updateOrganizationDevice(
     device.machineAlias = patch.machineAlias.trim();
   }
   if (patch.notes !== undefined) {
-    device.notes = patch.notes.trim() || undefined;
+    device.notes = patch.notes.trim().slice(0, 20) || undefined;
   }
   if (patch.updatePassword) {
     device.encryptedPassword = encryptSecret(patch.unattendedPassword);
