@@ -8,6 +8,7 @@ import {
   deleteOrganizationDevice,
   deleteOrganizationFolder,
   deleteOrganizationUser,
+  deleteProAccount,
   deleteProEnrollLink,
   ensureBootstrapOrganization,
   ensureFolder,
@@ -351,6 +352,21 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     }
     const token = signProToken(updated);
     res.json({ ok: true, token });
+  });
+
+  app.delete('/api/pro/auth/account', requireProAuth, (req: AuthedProRequest, res) => {
+    const body = req.body as { password?: string };
+    if (!body?.password) {
+      res.status(400).json({ error: 'Hesap silme işlemini onaylamak için şifrenizi girin.' });
+      return;
+    }
+    try {
+      const result = deleteProAccount(req.proOrg!.id, req.proUser!.id, body.password);
+      res.json({ ok: true, deletedOrganization: result.deletedOrganization });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Hesap silinemedi.';
+      res.status(msg.includes('hatalı') ? 403 : 400).json({ error: msg });
+    }
   });
 
   app.get('/api/pro/workspace', requireProAuth, (req: AuthedProRequest, res) => {

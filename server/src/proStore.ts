@@ -695,6 +695,35 @@ export function deleteOrganizationUser(orgId: string, userId: string): boolean {
   return true;
 }
 
+export function deleteProAccount(
+  orgId: string,
+  userId: string,
+  password: string,
+): { deletedOrganization: boolean } {
+  const db = loadDb();
+  const user = db.users.find((u) => u.id === userId && u.organizationId === orgId);
+  if (!user) {
+    throw new Error('Kullanıcı bulunamadı.');
+  }
+  if (!password || !verifyPassword(password, user.passwordHash)) {
+    throw new Error('Şifre hatalı.');
+  }
+  if (user.role === 'owner') {
+    db.organizations = db.organizations.filter((o) => o.id !== orgId);
+    db.users = db.users.filter((u) => u.organizationId !== orgId);
+    db.folders = db.folders.filter((f) => f.organizationId !== orgId);
+    db.devices = db.devices.filter((d) => d.organizationId !== orgId);
+    db.enrollLinks = db.enrollLinks.filter((l) => l.organizationId !== orgId);
+    db.connectionLogs = db.connectionLogs.filter((c) => c.organizationId !== orgId);
+    db.hostConsents = db.hostConsents.filter((h) => h.organizationId !== orgId);
+    saveDb();
+    return { deletedOrganization: true };
+  }
+  db.users = db.users.filter((u) => u.id !== userId);
+  saveDb();
+  return { deletedOrganization: false };
+}
+
 export function ensureFolder(input: {
   organizationId: string;
   name: string;
