@@ -98,6 +98,50 @@ declare global {
       closeCurrentWindow?: () => Promise<void>;
       getServiceStatus?: () => Promise<{ installed: boolean; running: boolean; secureDesktop: boolean }>;
       installSystemService?: () => Promise<{ installed: boolean; running: boolean; secureDesktop: boolean }>;
+      getServiceInstallerInfo?: () => Promise<{
+        isServiceInstaller: boolean;
+        isServiceHost: boolean;
+        enrollCode: string | null;
+        serviceStatus: { installed: boolean; running: boolean; secureDesktop: boolean };
+        config: {
+          enabled: boolean;
+          enrollCode: string;
+          deviceId: string;
+          serverUrl: string;
+          customerName?: string | null;
+          machineAlias?: string | null;
+          unattendedPassword?: string | null;
+        } | null;
+        defaultDeviceId: string;
+      }>;
+      readServiceModeConfig?: () => Promise<{
+        enabled: boolean;
+        enrollCode: string;
+        deviceId: string;
+        serverUrl: string;
+        customerName?: string | null;
+        machineAlias?: string | null;
+        unattendedPassword?: string | null;
+      } | null>;
+      installOrRepairServiceMode?: (cfg: {
+        enabled: boolean;
+        enrollCode: string;
+        deviceId: string;
+        serverUrl: string;
+        customerName?: string | null;
+        machineAlias?: string | null;
+        unattendedPassword?: string | null;
+      }) => Promise<{ installed: boolean; running: boolean; secureDesktop: boolean }>;
+      updateServiceModePassword?: (password: string) => Promise<{
+        enabled: boolean;
+        enrollCode: string;
+        deviceId: string;
+        serverUrl: string;
+        customerName?: string | null;
+        machineAlias?: string | null;
+        unattendedPassword?: string | null;
+      }>;
+      uninstallServiceMode?: () => Promise<{ installed: boolean; running: boolean; secureDesktop: boolean }>;
       onConnectUri?: (cb: (uri: string) => void) => () => void;
       captureNativeStream?: () => Promise<MediaStream>;
       captureFrameBytes?: (quality?: number, maxWidth?: number, force?: boolean) => Promise<Uint8Array | null>;
@@ -229,6 +273,25 @@ function MainDesktopApp() {
   const [unattendedEnabled, setUnattendedEnabled] = useState(
     () => localStorage.getItem('aysdesk_unattended_enabled') !== 'false',
   );
+  const [serviceInstallerInfo, setServiceInstallerInfo] = useState<{
+    isServiceInstaller: boolean;
+    isServiceHost: boolean;
+    enrollCode: string | null;
+    serviceStatus: { installed: boolean; running: boolean; secureDesktop: boolean };
+    config: {
+      enabled: boolean;
+      enrollCode: string;
+      deviceId: string;
+      serverUrl: string;
+      customerName?: string | null;
+      machineAlias?: string | null;
+      unattendedPassword?: string | null;
+    } | null;
+    defaultDeviceId: string;
+  } | null>(null);
+  const [servicePassInput, setServicePassInput] = useState('');
+  const [serviceBusy, setServiceBusy] = useState(false);
+  const [serviceMsg, setServiceMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [blockedIds, setBlockedIds] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('aysdesk_blocked_ids') || '[]') as string[];
@@ -1008,6 +1071,24 @@ function MainDesktopApp() {
         setHostname(host);
         window.aysDesktop.getAppVersion?.().then((v) => v && setAppVersion(v)).catch(() => {});
         window.aysDesktop.getServiceStatus?.().then((s) => setServiceStatus(s)).catch(() => {});
+        try {
+          const sInfo = await window.aysDesktop.getServiceInstallerInfo?.();
+          if (sInfo) {
+            setServiceInstallerInfo(sInfo);
+            setServiceStatus(sInfo.serviceStatus);
+            if (sInfo.config?.unattendedPassword) {
+              setServicePassInput(sInfo.config.unattendedPassword);
+            }
+            if (sInfo.isServiceHost) {
+              const svcPass = sInfo.config?.unattendedPassword || '';
+              setUnattendedPass(svcPass);
+              setUnattendedEnabled(true);
+              if (sInfo.config?.machineAlias) setNickname(sInfo.config.machineAlias);
+            }
+          }
+        } catch {
+          // ignore
+        }
 
         // Açılışta tek sefer güncelleme kontrolü (yalnızca Ayarlar içinde gösterilir, arka planda otomatik zorlamaz)
         const runUpdateCheck = async () => {
@@ -2285,6 +2366,310 @@ function MainDesktopApp() {
     sendControl({ type: 'chat', sender: hostname, text: chatInput.trim(), timestamp });
     setChatInput('');
   };
+
+  // --service-host: kurulum/yönetim EXE'sinden yapılan şifre değişikliğini ve kaldırmayı canlı izle
+  useEffect(() => {
+    if (!serviceInstallerInfo?.isServiceHost) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const cfg = await window.aysDesktop?.readServiceModeConfig?.();
+        if (!cfg || !cfg.enabled) {
+          window.aysDesktop?.closeCurrentWindow?.();
+          return;
+        }
+        const nextPass = cfg.unattendedPassword || '';
+        if (nextPass !== unattendedPassRef.current) {
+          setUnattendedPass(nextPass);
+          setUnattendedEnabled(true);
+        }
+      } catch {
+        // ignore
+      }
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [serviceInstallerInfo?.isServiceHost]);
+
+  if (serviceInstallerInfo?.isServiceInstaller) {
+    const cfg = serviceInstallerInfo.config;
+    const isInstalled = Boolean(cfg?.enabled && serviceInstallerInfo.serviceStatus.installed);
+    const isRunning = serviceInstallerInfo.serviceStatus.running;
+    const displayId = cfg?.deviceId || myId || serviceInstallerInfo.defaultDeviceId;
+    const activeEnrollCode = (serviceInstallerInfo.enrollCode || cfg?.enrollCode || '').trim().toUpperCase();
+    const apiBase = (cfg?.serverUrl || branding.serverUrl || 'https://aysdesk.com')
+      .replace(/^wss:/i, 'https:')
+      .replace(/^ws:/i, 'http:')
+      .replace(/\/$/, '');
+
+    const refreshServiceState = async () => {
+      const next = await window.aysDesktop?.getServiceInstallerInfo?.();
+      if (next) {
+        setServiceInstallerInfo(next);
+        setServiceStatus(next.serviceStatus);
+      }
+    };
+
+    const handleServiceInstallOrRepair = async () => {
+      setServiceBusy(true);
+      setServiceMsg(null);
+      try {
+        let resolvedAlias = cfg?.machineAlias || hostname || 'Sunucu';
+        let resolvedCustomer = cfg?.customerName || '';
+        let resolvedPass = servicePassInput.trim() || cfg?.unattendedPassword || '';
+        if (activeEnrollCode) {
+          const winUser = (await window.aysDesktop?.getWindowsUsername?.().catch(() => '')) || '';
+          const appVer = (await window.aysDesktop?.getAppVersion?.().catch(() => '')) || appVersion || '';
+          const res = await fetch(`${apiBase}/api/public/enroll`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              enrollCode: activeEnrollCode,
+              aysDeskId: displayId,
+              machineName: hostname || '',
+              windowsUser: winUser,
+              appVersion: appVer,
+            }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as {
+              customerName?: string;
+              machineAlias?: string;
+              unattendedPassword?: string;
+            };
+            if (data.customerName) resolvedCustomer = data.customerName;
+            if (data.machineAlias) resolvedAlias = data.machineAlias;
+            if (!resolvedPass && data.unattendedPassword) resolvedPass = data.unattendedPassword;
+          }
+        }
+        const status = await window.aysDesktop?.installOrRepairServiceMode?.({
+          enabled: true,
+          enrollCode: activeEnrollCode,
+          deviceId: displayId,
+          serverUrl: branding.serverUrl || 'wss://aysdesk.com',
+          customerName: resolvedCustomer || null,
+          machineAlias: resolvedAlias || null,
+          unattendedPassword: resolvedPass || null,
+        });
+        if (resolvedPass) setServicePassInput(resolvedPass);
+        await refreshServiceState();
+        setServiceMsg({
+          ok: Boolean(status?.running),
+          text: status?.running
+            ? 'AysDesk servisi kuruldu ve arka planda başlatıldı.'
+            : 'Servis kuruldu ancak başlatma durumu doğrulanamadı.',
+        });
+      } catch (err) {
+        setServiceMsg({
+          ok: false,
+          text: err instanceof Error ? err.message : 'Servis kurulumu başarısız oldu.',
+        });
+      } finally {
+        setServiceBusy(false);
+      }
+    };
+
+    const handleServicePasswordSave = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!servicePassInput.trim() || servicePassInput.trim().length < 4) {
+        setServiceMsg({ ok: false, text: 'Şifre en az 4 karakter olmalıdır.' });
+        return;
+      }
+      setServiceBusy(true);
+      setServiceMsg(null);
+      try {
+        await window.aysDesktop?.updateServiceModePassword?.(servicePassInput.trim());
+        if (activeEnrollCode) {
+          const res = await fetch(`${apiBase}/api/public/service-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              enrollCode: activeEnrollCode,
+              aysDeskId: displayId,
+              unattendedPassword: servicePassInput.trim(),
+              machineAlias: cfg?.machineAlias || hostname || undefined,
+            }),
+          });
+          if (!res.ok) {
+            const errData = (await res.json().catch(() => ({}))) as { error?: string };
+            throw new Error(errData.error || 'Organizasyon şifresi güncellenemedi.');
+          }
+        }
+        await refreshServiceState();
+        setServiceMsg({
+          ok: true,
+          text: 'Şifre güncellendi ve organizasyona otomatik olarak tanımlandı.',
+        });
+      } catch (err) {
+        setServiceMsg({
+          ok: false,
+          text: err instanceof Error ? err.message : 'Şifre güncellenemedi.',
+        });
+      } finally {
+        setServiceBusy(false);
+      }
+    };
+
+    const handleServiceUninstall = async () => {
+      if (!window.confirm('AysDesk sistem servisini kaldırmak istediğinize emin misiniz?')) return;
+      setServiceBusy(true);
+      setServiceMsg(null);
+      try {
+        await window.aysDesktop?.uninstallServiceMode?.();
+        await refreshServiceState();
+        setServiceMsg({ ok: true, text: 'AysDesk servisi sistemden kaldırıldı.' });
+      } catch (err) {
+        setServiceMsg({
+          ok: false,
+          text: err instanceof Error ? err.message : 'Servis kaldırılamadı.',
+        });
+      } finally {
+        setServiceBusy(false);
+      }
+    };
+
+    return (
+      <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] p-5 flex flex-col justify-between">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <img src="./icon.png" alt="AysDesk" className="w-8 h-8 rounded-lg object-contain" />
+              <div>
+                <div className="text-sm font-semibold">AysDesk Servis Yönetimi</div>
+                <div className="text-[11px] text-[#6E6E73]">
+                  {cfg?.customerName || 'Windows Arka Plan Servisi'}
+                </div>
+              </div>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                isRunning
+                  ? 'bg-emerald-500/12 text-emerald-700'
+                  : isInstalled
+                    ? 'bg-amber-500/12 text-amber-700'
+                    : 'bg-black/5 text-[#6E6E73]'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isRunning ? 'bg-emerald-600' : isInstalled ? 'bg-amber-500' : 'bg-[#86868B]'
+                }`}
+              />
+              {isRunning ? 'Servis Çalışıyor' : isInstalled ? 'Servis Durduruldu' : 'Kurulu Değil'}
+            </span>
+          </div>
+
+          {serviceMsg && (
+            <div
+              className={`rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+                serviceMsg.ok ? 'bg-emerald-500/12 text-emerald-800' : 'bg-red-500/12 text-red-700'
+              }`}
+            >
+              {serviceMsg.text}
+            </div>
+          )}
+
+          {!isInstalled ? (
+            <div className="apple-card p-5 space-y-4">
+              <div>
+                <h2 className="text-base font-semibold">Sunucu / Servis Kurulumu</h2>
+                <p className="text-xs text-[#6E6E73] mt-1">
+                  AysDesk bu cihaza arka plan Windows servisi olarak kurulacak ve kurulum tamamlandığında otomatik olarak organizasyona bağlanacaktır.
+                </p>
+              </div>
+              {activeEnrollCode && (
+                <div className="rounded-xl bg-[#F5F5F7] px-3 py-2 text-xs flex items-center justify-between">
+                  <span className="text-[#6E6E73]">Kurulum Kodu</span>
+                  <span className="font-mono font-semibold">{activeEnrollCode}</span>
+                </div>
+              )}
+              <button
+                type="button"
+                disabled={serviceBusy}
+                onClick={handleServiceInstallOrRepair}
+                style={{ backgroundColor: branding.accentColor }}
+                className="w-full rounded-full text-white py-2.5 text-sm font-medium disabled:opacity-50"
+              >
+                {serviceBusy ? 'Servis Kuruluyor...' : 'Servisi Kur ve Başlat'}
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="apple-card p-4 space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                  Bu Cihazın AysDesk Kodu
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-2xl font-bold font-mono tracking-wider tabular-nums">
+                    {formatAysId(displayId)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(displayId).catch(() => {});
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 1800);
+                    }}
+                    className="rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? 'Kopyalandı' : 'Kopyala'}
+                  </button>
+                </div>
+              </div>
+
+              <form onSubmit={handleServicePasswordSave} className="apple-card p-4 space-y-3">
+                <div>
+                  <div className="text-xs font-semibold">Erişim Şifresi</div>
+                  <p className="text-[11px] text-[#6E6E73]">
+                    Değiştirdiğiniz şifre otomatik olarak linki veren organizasyona kaydedilir.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={servicePassInput}
+                    onChange={(e) => setServicePassInput(e.target.value)}
+                    placeholder="Yeni erişim şifresi"
+                    className="flex-1 apple-input px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={serviceBusy}
+                    style={{ backgroundColor: branding.accentColor }}
+                    className="rounded-full text-white px-4 py-2 text-xs font-medium disabled:opacity-50 shrink-0"
+                  >
+                    Şifreyi Kaydet
+                  </button>
+                </div>
+              </form>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={serviceBusy}
+                  onClick={handleServiceInstallOrRepair}
+                  className="rounded-xl border border-black/10 bg-white hover:bg-[#F5F5F7] py-2.5 text-xs font-medium disabled:opacity-50"
+                >
+                  Servisi Onar
+                </button>
+                <button
+                  type="button"
+                  disabled={serviceBusy}
+                  onClick={handleServiceUninstall}
+                  className="rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 py-2.5 text-xs font-medium disabled:opacity-50"
+                >
+                  Servisi Kaldır
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="text-[11px] text-center text-[#86868B] pt-3">
+          {branding.poweredByText}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen overflow-hidden flex flex-col bg-[#F5F5F7] dark:bg-[#0D0D10] text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors duration-150">

@@ -249,6 +249,60 @@ export function initTauriBridge(): void {
       tauri.core.invoke<{ installed: boolean; running: boolean; secureDesktop: boolean }>(
         'install_system_service',
       ),
+    getServiceInstallerInfo: () =>
+      tauri.core.invoke<{
+        isServiceInstaller: boolean;
+        isServiceHost: boolean;
+        enrollCode: string | null;
+        serviceStatus: { installed: boolean; running: boolean; secureDesktop: boolean };
+        config: {
+          enabled: boolean;
+          enrollCode: string;
+          deviceId: string;
+          serverUrl: string;
+          customerName?: string | null;
+          machineAlias?: string | null;
+          unattendedPassword?: string | null;
+        } | null;
+        defaultDeviceId: string;
+      }>('get_service_installer_info'),
+    readServiceModeConfig: () =>
+      tauri.core.invoke<{
+        enabled: boolean;
+        enrollCode: string;
+        deviceId: string;
+        serverUrl: string;
+        customerName?: string | null;
+        machineAlias?: string | null;
+        unattendedPassword?: string | null;
+      } | null>('read_service_mode_config_cmd'),
+    installOrRepairServiceMode: (cfg: {
+      enabled: boolean;
+      enrollCode: string;
+      deviceId: string;
+      serverUrl: string;
+      customerName?: string | null;
+      machineAlias?: string | null;
+      unattendedPassword?: string | null;
+    }) =>
+      tauri.core.invoke<{ installed: boolean; running: boolean; secureDesktop: boolean }>(
+        'install_or_repair_service_mode',
+        { cfg },
+      ),
+    updateServiceModePassword: (password: string) =>
+      tauri.core.invoke<{
+        enabled: boolean;
+        enrollCode: string;
+        deviceId: string;
+        serverUrl: string;
+        customerName?: string | null;
+        machineAlias?: string | null;
+        unattendedPassword?: string | null;
+      }>('update_service_mode_password', { password }),
+    uninstallServiceMode: () =>
+      tauri.core.invoke<{ installed: boolean; running: boolean; secureDesktop: boolean }>(
+        'uninstall_service_mode',
+      ),
     onConnectUri: (cb) => {
       let unlisten: (() => void) | null = null;
       let cancelled = false;

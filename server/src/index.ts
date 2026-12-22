@@ -284,6 +284,7 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
       code: item.code,
       customerName: item.customerName,
       machineAlias: item.machineAlias || null,
+      installType: item.installType || 'exe',
       expiresAt: item.expiresAt,
       latestVersion,
       hasTemplateExe: hasMasterTemplateExe(),
@@ -306,7 +307,10 @@ function startMainSignalingAndPortal(cfg: ServerRuntimeConfig) {
     res.setHeader("Content-Type", "application/octet-stream");
     res.setHeader("Content-Length", String(stat.size));
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Disposition", `attachment; filename="AysDesk-${item.code}.exe"`);
+    const downloadName = item.installType === 'service'
+      ? `AysDesk-SRV-${item.code}.exe`
+      : `AysDesk-${item.code}.exe`;
+    res.setHeader("Content-Disposition", `attachment; filename="${downloadName}"`);
     res.setHeader("Cache-Control", "no-cache");
     fs.createReadStream(templatePath).pipe(res);
   });

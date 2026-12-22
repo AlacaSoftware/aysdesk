@@ -2,6 +2,7 @@ import type { Express, NextFunction, Request, Response } from 'express';
 import type { ConnectionAuthMethod } from '@aysdesk/shared';
 import {
   authenticateProUser,
+  canUserAccessDevice,
   createOrganizationUser,
   createProEnrollLink,
   decryptSecret,
@@ -14,6 +15,7 @@ import {
   ensureFolder,
   filterWorkspaceForUser,
   findOrganizationByApiKey,
+  findEnrollLinkByCodeAnyTime,
   findOrganizationDeviceByAysDeskId,
   findOrganizationEnrollLinkByCode,
   findOrganizationIdsByAysDeskId,
@@ -109,6 +111,7 @@ function sanitizeUser(u: ProUser) {
     isActive: u.isActive,
     allowedFolderIds: u.allowedFolderIds || [],
     allowedDeviceIds: u.allowedDeviceIds || [],
+    canUseSavedPassword: u.role === 'owner' || u.role === 'admin' || Boolean(u.canUseSavedPassword),
     createdAt: u.createdAt,
     lastLoginAt: u.lastLoginAt || null,
   };
@@ -418,6 +421,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       folderId: l.folderId,
       customerName: l.customerName,
       machineAlias: l.machineAlias,
+      installType: l.installType || 'exe',
       downloadUrl: `${origin}/d/${l.code}`,
       expiresAt: l.expiresAt,
       usedAt: l.usedAt || null,
@@ -576,16 +580,46 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     res.json({ ok: true });
   });
 
+  app.post('/api/pro/devices/:id/saved-password', requireProAuth, (req: AuthedProRequest, res) => {
+    const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
+    if (!isAdmin && !req.proUser!.canUseSavedPassword) {
+      res.status(403).json({ error: 'Kayıtlı şifre ile doğrudan bağlanma yetkiniz bulunmuyor.' });
+      return;
+    }
+    const orgId = req.proOrg!.id;
+    const allFolders = listOrganizationFolders(orgId);
+    const allDevices = listOrganizationDevices(orgId);
+    const device = allDevices.find((d) => d.id === String(req.params.id || ''));
+    if (!device) {
+      res.status(404).json({ error: 'Cihaz bulunamadı.' });
+      return;
+    }
+    if (!canUserAccessDevice(req.proUser!, device, allFolders)) {
+      res.status(403).json({ error: 'Bu cihaza erişim yetkiniz bulunmuyor.' });
+      return;
+    }
+    res.json({
+      unattendedPassword: decryptSecret(device.encryptedPassword) || null,
+    });
+  });
+
   app.post('/api/pro/enroll-links', requireProAuth, (req: AuthedProRequest, res) => {
+    const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
     const body = req.body as {
       folderId?: string;
       customerName?: string;
       machineAlias?: string;
+      installType?: 'exe' | 'service';
       presetPassword?: string;
       expiresInHours?: number;
     };
     if (!body?.machineAlias?.trim()) {
       res.status(400).json({ error: 'Makine adı zorunludur.' });
+      return;
+    }
+    const installType = body.installType === 'service' ? 'service' : 'exe';
+    if (installType === 'service' && !isAdmin) {
+      res.status(403).json({ error: 'Servis kurulum linki oluşturma yetkisi yalnızca yöneticilere aittir.' });
       return;
     }
     const folders = listOrganizationFolders(req.proOrg!.id);
@@ -601,6 +635,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       folderId: folder.id,
       customerName: folder.name,
       machineAlias: body.machineAlias,
+      installType,
       presetPassword: body.presetPassword,
       callbackUrl: req.proOrg!.webhookUrl || undefined,
       callbackSecret: req.proOrg!.webhookSecret || undefined,
@@ -613,6 +648,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       folderId: link.folderId,
       customerName: link.customerName,
       machineAlias: link.machineAlias,
+      installType: link.installType || 'exe',
       downloadUrl: `${origin}/d/${link.code}`,
       expiresAt: link.expiresAt,
     });
@@ -642,6 +678,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       role?: ProUserRole;
       allowedFolderIds?: string[];
       allowedDeviceIds?: string[];
+      canUseSavedPassword?: boolean;
     };
     if (!body?.email?.trim() || !body?.password || body.password.length < 6) {
       res.status(400).json({ error: 'Geçerli e-posta ve en az 6 karakterli şifre zorunludur.' });
@@ -656,6 +693,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
         role: body.role || 'agent',
         allowedFolderIds: body.allowedFolderIds,
         allowedDeviceIds: body.allowedDeviceIds,
+        canUseSavedPassword: body.canUseSavedPassword,
       });
       res.json({ user: sanitizeUser(created) });
     } catch (err) {
@@ -671,6 +709,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       password?: string;
       allowedFolderIds?: string[];
       allowedDeviceIds?: string[];
+      canUseSavedPassword?: boolean;
     };
     const updated = updateOrganizationUser(req.proOrg!.id, String(req.params.id || ''), body || {});
     if (!updated) {
@@ -1058,7 +1097,63 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     });
   });
 
-  return {
+  // Servis olarak kurulan cihazların şifre değiştirdiğinde organizasyona her zaman otomatik set etmesi
+  app.post('/api/public/service-password', async (req, res) => {
+    const body = req.body as {
+      enrollCode?: string;
+      aysDeskId?: string;
+      unattendedPassword?: string;
+      machineAlias?: string;
+    };
+    const code = (body?.enrollCode || '').trim().toUpperCase();
+    const aysDeskId = normalizeAysId(body?.aysDeskId || '');
+    const nextPassword = (body?.unattendedPassword || '').trim();
+    if (!code || aysDeskId.length !== 9) {
+      res.status(400).json({ ok: false, error: 'Geçersiz enrollCode veya 9 haneli aysDeskId.' });
+      return;
+    }
+    const link = findEnrollLinkByCodeAnyTime(code);
+    if (!link) {
+      res.status(404).json({ ok: false, error: 'Bağlantı kodu bulunamadı.' });
+      return;
+    }
+    const existingDevice = findOrganizationDeviceByAysDeskId(link.organizationId, aysDeskId);
+    const matchesUsedLink = link.enrolledAysDeskId === aysDeskId;
+    if (!existingDevice && !matchesUsedLink) {
+      if (Date.parse(link.expiresAt) <= Date.now()) {
+        res.status(403).json({ ok: false, error: 'Bu cihaz bu kurulum linkiyle eşleşmiyor.' });
+        return;
+      }
+    }
+
+    const updated = existingDevice
+      ? updateOrganizationDevice(link.organizationId, existingDevice.id, {
+          unattendedPassword: nextPassword || undefined,
+          updatePassword: true,
+          machineAlias: body.machineAlias?.trim() || undefined,
+        })
+      : upsertOrganizationDevice({
+          organizationId: link.organizationId,
+          folderId: link.folderId,
+          aysDeskId,
+          machineAlias: body.machineAlias?.trim() || link.machineAlias || aysDeskId,
+          unattendedPassword: nextPassword || undefined,
+          updatePassword: true,
+        });
+
+    pushOrgEvent(link.organizationId, 'workspace-changed', { reason: 'device-password' });
+    if (nextPassword) {
+      await hub.syncHostPasswordToOrg(link.organizationId, aysDeskId, nextPassword, updated?.machineAlias);
+    }
+
+    res.json({
+      ok: true,
+      customerName: link.customerName,
+      machineAlias: updated?.machineAlias || link.machineAlias,
+    });
+  });
+
+  const hub: ProRealtimeHub = {
     notifyPeerStatus: (aysDeskId: string, online: boolean) => {
       const orgIds = findOrganizationIdsByAysDeskId(aysDeskId);
       if (orgIds.length === 0) return;
@@ -1114,4 +1209,5 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       pushOrgEvent(orgId, 'workspace-changed', { reason: 'connection-log' });
     },
   };
+  return hub;
 }

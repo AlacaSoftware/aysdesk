@@ -12,6 +12,52 @@ pub struct ServiceStatusInfo {
     pub secure_desktop: bool,
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceModeConfig {
+    pub enabled: bool,
+    pub enroll_code: String,
+    pub device_id: String,
+    pub server_url: String,
+    #[serde(default)]
+    pub customer_name: Option<String>,
+    #[serde(default)]
+    pub machine_alias: Option<String>,
+    #[serde(default)]
+    pub unattended_password: Option<String>,
+}
+
+pub fn service_mode_dir() -> std::path::PathBuf {
+    let base = std::env::var_os("ProgramData")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(r"C:\ProgramData"));
+    base.join("AysDesk")
+}
+
+pub fn service_mode_config_path() -> std::path::PathBuf {
+    service_mode_dir().join("service-mode.json")
+}
+
+pub fn pending_service_mode_config_path() -> std::path::PathBuf {
+    std::env::temp_dir().join("aysdesk-pending-service-mode.json")
+}
+
+pub fn read_service_mode_config() -> Option<ServiceModeConfig> {
+    let raw = std::fs::read_to_string(service_mode_config_path()).ok()?;
+    serde_json::from_str::<ServiceModeConfig>(&raw).ok()
+}
+
+pub fn write_service_mode_config(cfg: &ServiceModeConfig) -> Result<(), String> {
+    let dir = service_mode_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
+    std::fs::write(service_mode_config_path(), json).map_err(|e| e.to_string())
+}
+
+pub fn remove_service_mode_config() {
+    let _ = std::fs::remove_file(service_mode_config_path());
+}
+
 #[cfg(windows)]
 mod imp {
     use super::*;
@@ -546,9 +592,9 @@ mod imp {
         SetServiceStatus(sh, &status);
     }
 
-    fn spawn_agent_in_session(session_id: u32) -> Option<HANDLE> {
+    fn spawn_process_in_session(session_id: u32, extra_arg: &str) -> Option<HANDLE> {
         let exe = std::env::current_exe().ok()?;
-        let cmd_line = format!("\"{}\" --secure-agent", exe.display());
+        let cmd_line = format!("\"{}\" {}", exe.display(), extra_arg);
         let mut cmd_w = to_wide(&cmd_line);
         let desktop_w = to_wide("winsta0\\default");
 
@@ -623,6 +669,7 @@ mod imp {
         report_service_status(SERVICE_RUNNING, 0, 0);
 
         let mut agent_proc: Option<HANDLE> = None;
+        let mut host_proc: Option<HANDLE> = None;
         let mut active_sid: u32 = u32::MAX;
 
         while !SERVICE_STOPPING.load(Ordering::Relaxed) {
@@ -642,14 +689,45 @@ mod imp {
                     TerminateProcess(hp, 0);
                     CloseHandle(hp);
                 }
-                if let Some(hp) = spawn_agent_in_session(console_sid) {
+                if let Some(hp) = spawn_process_in_session(console_sid, "--secure-agent") {
                     agent_proc = Some(hp);
                     active_sid = console_sid;
                 }
             }
+
+            // Servis modu aktifse arka plan WebRTC/WebSocket hostunu da aktif oturumda canlı tut
+            let service_host_enabled = read_service_mode_config().map(|c| c.enabled).unwrap_or(false);
+            let mut host_alive = false;
+            if let Some(hp) = host_proc {
+                if WaitForSingleObject(hp, 0) != 0 {
+                    host_alive = true;
+                } else {
+                    CloseHandle(hp);
+                    host_proc = None;
+                }
+            }
+            if service_host_enabled {
+                if console_sid != 0xFFFF_FFFF && (!host_alive || active_sid != console_sid) {
+                    if let Some(hp) = host_proc.take() {
+                        TerminateProcess(hp, 0);
+                        CloseHandle(hp);
+                    }
+                    if let Some(hp) = spawn_process_in_session(console_sid, "--service-host") {
+                        host_proc = Some(hp);
+                    }
+                }
+            } else if let Some(hp) = host_proc.take() {
+                TerminateProcess(hp, 0);
+                CloseHandle(hp);
+            }
+
             std::thread::sleep(std::time::Duration::from_millis(600));
         }
 
+        if let Some(hp) = host_proc.take() {
+            TerminateProcess(hp, 0);
+            CloseHandle(hp);
+        }
         if let Some(hp) = agent_proc.take() {
             TerminateProcess(hp, 0);
             CloseHandle(hp);
@@ -907,6 +985,134 @@ mod imp {
         }
         Ok(get_service_status())
     }
+
+    pub fn install_service_mode_from_pending() -> Result<(), String> {
+        let pending = pending_service_mode_config_path();
+        if let Ok(raw) = std::fs::read_to_string(&pending) {
+            if let Ok(cfg) = serde_json::from_str::<ServiceModeConfig>(&raw) {
+                write_service_mode_config(&cfg)?;
+            }
+            let _ = std::fs::remove_file(&pending);
+        }
+        install_service_direct()
+    }
+
+    pub fn install_service_mode_elevated(cfg: ServiceModeConfig) -> Result<ServiceStatusInfo, String> {
+        if write_service_mode_config(&cfg).is_ok() && install_service_direct().is_ok() {
+            return Ok(get_service_status());
+        }
+        let pending = pending_service_mode_config_path();
+        let json = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
+        std::fs::write(&pending, json).map_err(|e| e.to_string())?;
+
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let verb = to_wide("runas");
+        let file = to_wide(&exe.to_string_lossy());
+        let args = to_wide("--install-service-mode");
+        let res = unsafe {
+            ShellExecuteW(
+                null_mut(),
+                verb.as_ptr(),
+                file.as_ptr(),
+                args.as_ptr(),
+                null(),
+                0,
+            )
+        };
+        if (res as isize) <= 32 {
+            return Err("Yönetici onayı iptal edildi veya başlatılamadı.".into());
+        }
+        for _ in 0..35 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let s = get_service_status();
+            if s.running && read_service_mode_config().map(|c| c.enabled).unwrap_or(false) {
+                return Ok(s);
+            }
+        }
+        Ok(get_service_status())
+    }
+
+    pub fn uninstall_service_mode_direct() {
+        remove_service_mode_config();
+        uninstall_service_direct();
+    }
+
+    pub fn uninstall_service_mode_elevated() -> Result<ServiceStatusInfo, String> {
+        remove_service_mode_config();
+        let can_direct = unsafe {
+            let scm = OpenSCManagerW(null(), null(), SC_MANAGER_ALL_ACCESS);
+            if !scm.is_null() {
+                CloseServiceHandle(scm);
+                true
+            } else {
+                false
+            }
+        };
+        if can_direct {
+            uninstall_service_mode_direct();
+            return Ok(get_service_status());
+        }
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let verb = to_wide("runas");
+        let file = to_wide(&exe.to_string_lossy());
+        let args = to_wide("--uninstall-service-mode");
+        let res = unsafe {
+            ShellExecuteW(
+                null_mut(),
+                verb.as_ptr(),
+                file.as_ptr(),
+                args.as_ptr(),
+                null(),
+                0,
+            )
+        };
+        if (res as isize) <= 32 {
+            return Err("Yönetici onayı iptal edildi veya kaldırılamadı.".into());
+        }
+        for _ in 0..25 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let s = get_service_status();
+            if !s.installed {
+                return Ok(s);
+            }
+        }
+        Ok(get_service_status())
+    }
+
+    pub fn update_service_mode_password_direct(password: String) -> Result<ServiceModeConfig, String> {
+        let mut cfg = read_service_mode_config()
+            .ok_or_else(|| "Servis yapılandırması bulunamadı.".to_string())?;
+        cfg.unattended_password = if password.trim().is_empty() {
+            None
+        } else {
+            Some(password)
+        };
+        if write_service_mode_config(&cfg).is_ok() {
+            return Ok(cfg);
+        }
+        let pending = pending_service_mode_config_path();
+        let json = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
+        std::fs::write(&pending, json).map_err(|e| e.to_string())?;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let verb = to_wide("runas");
+        let file = to_wide(&exe.to_string_lossy());
+        let args = to_wide("--update-service-mode-config");
+        let res = unsafe {
+            ShellExecuteW(
+                null_mut(),
+                verb.as_ptr(),
+                file.as_ptr(),
+                args.as_ptr(),
+                null(),
+                0,
+            )
+        };
+        if (res as isize) <= 32 {
+            return Err("Şifre güncellenemedi (yönetici izni gerekli).".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        Ok(read_service_mode_config().unwrap_or(cfg))
+    }
 }
 
 #[cfg(windows)]
@@ -929,6 +1135,17 @@ mod non_win {
     }
     pub fn install_service_elevated() -> Result<ServiceStatusInfo, String> {
         Ok(get_service_status())
+    }
+    pub fn install_service_mode_from_pending() -> Result<(), String> { Ok(()) }
+    pub fn install_service_mode_elevated(_: ServiceModeConfig) -> Result<ServiceStatusInfo, String> {
+        Ok(get_service_status())
+    }
+    pub fn uninstall_service_mode_direct() {}
+    pub fn uninstall_service_mode_elevated() -> Result<ServiceStatusInfo, String> {
+        Ok(get_service_status())
+    }
+    pub fn update_service_mode_password_direct(_: String) -> Result<ServiceModeConfig, String> {
+        Err("Yalnızca Windows üzerinde desteklenir.".into())
     }
 }
 

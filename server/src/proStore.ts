@@ -33,6 +33,7 @@ export interface ProUser {
   tokenVersion: number;
   allowedFolderIds?: string[];
   allowedDeviceIds?: string[];
+  canUseSavedPassword?: boolean;
   createdAt: string;
   lastLoginAt?: string;
 }
@@ -70,6 +71,7 @@ export interface ProEnrollLink {
   folderId: string;
   customerName: string;
   machineAlias: string;
+  installType?: 'exe' | 'service';
   presetPasswordEncrypted?: string;
   callbackUrl?: string;
   callbackSecret?: string;
@@ -561,6 +563,7 @@ export function createOrganizationUser(input: {
   role: ProUserRole;
   allowedFolderIds?: string[];
   allowedDeviceIds?: string[];
+  canUseSavedPassword?: boolean;
 }): ProUser {
   const db = loadDb();
   const email = input.email.trim().toLowerCase();
@@ -578,6 +581,7 @@ export function createOrganizationUser(input: {
     tokenVersion: 1,
     allowedFolderIds: Array.isArray(input.allowedFolderIds) ? Array.from(new Set(input.allowedFolderIds)) : [],
     allowedDeviceIds: Array.isArray(input.allowedDeviceIds) ? Array.from(new Set(input.allowedDeviceIds)) : [],
+    canUseSavedPassword: Boolean(input.canUseSavedPassword),
     createdAt: new Date().toISOString(),
   };
   db.users.push(user);
@@ -595,6 +599,7 @@ export function updateOrganizationUser(
     password?: string;
     allowedFolderIds?: string[];
     allowedDeviceIds?: string[];
+    canUseSavedPassword?: boolean;
   },
 ): ProUser | null {
   const db = loadDb();
@@ -619,6 +624,9 @@ export function updateOrganizationUser(
   }
   if (Array.isArray(patch.allowedDeviceIds) && user.role === 'agent') {
     user.allowedDeviceIds = Array.from(new Set(patch.allowedDeviceIds));
+  }
+  if (typeof patch.canUseSavedPassword === 'boolean' && user.role === 'agent') {
+    user.canUseSavedPassword = patch.canUseSavedPassword;
   }
   saveDb();
   return user;
@@ -930,6 +938,7 @@ export function createProEnrollLink(input: {
   folderId: string;
   customerName: string;
   machineAlias: string;
+  installType?: 'exe' | 'service';
   code?: string;
   presetPassword?: string;
   callbackUrl?: string;
@@ -961,6 +970,7 @@ export function createProEnrollLink(input: {
     folderId: input.folderId,
     customerName: input.customerName.trim(),
     machineAlias: input.machineAlias.trim() || 'Makine',
+    installType: input.installType === 'service' ? 'service' : 'exe',
     presetPasswordEncrypted: encryptSecret(input.presetPassword),
     callbackUrl: input.callbackUrl?.trim() || undefined,
     callbackSecret: input.callbackSecret?.trim() || undefined,
@@ -984,6 +994,12 @@ export function getValidProEnrollLink(code: string): ProEnrollLink | null {
   if (!link) return null;
   if (Date.parse(link.expiresAt) <= Date.now()) return null;
   return link;
+}
+
+export function findEnrollLinkByCodeAnyTime(code: string): ProEnrollLink | null {
+  const normalized = (code || '').trim().toUpperCase();
+  if (!normalized) return null;
+  return loadDb().enrollLinks.find((l) => l.code === normalized) || null;
 }
 
 export function markProEnrollLinkUsed(code: string, aysDeskId: string): void {
