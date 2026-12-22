@@ -71,7 +71,7 @@ impl Default for BrandingConfig {
             app_name: "AysDesk".into(),
             company_name: "AYS Yazılım".into(),
             tagline: "Hızlı, güvenli ve açık kaynaklı uzak masaüstü.".into(),
-            accent_color: "#0071E3".into(),
+            accent_color: "#DC2626".into(),
             logo_data_url: None,
             server_url: "wss://aysdesk.com".into(),
             server_public_key: String::new(),

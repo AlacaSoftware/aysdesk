@@ -32,8 +32,8 @@
 .apple-input:focus {
   outline: none;
   background: #ffffff;
-  border-color: #0071e3;
-  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.14);
+  border-color: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.14);
 }
 
 .dark .apple-input {
@@ -48,8 +48,8 @@
 
 .dark .apple-input:focus {
   background: #2c2c36;
-  border-color: #0a84ff;
-  box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.22);
+  border-color: #ef4444;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.22);
 }
 
 .dark .alaca-logo-adaptive {
