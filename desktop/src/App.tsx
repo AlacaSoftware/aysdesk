@@ -3967,7 +3967,10 @@ function MainDesktopApp() {
         <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center">
+              <div
+                className="h-10 w-10 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: `${branding.accentColor}1A`, color: branding.accentColor }}
+              >
                 <ArrowLeftRight className="w-5 h-5" />
               </div>
               <div>
@@ -4005,7 +4008,8 @@ function MainDesktopApp() {
                   });
                   setReversePrompt(null);
                 }}
-                className="rounded-full bg-[#2563EB] hover:bg-[#1D4FD8] px-4 py-2 text-xs font-medium text-white"
+                style={{ backgroundColor: branding.accentColor }}
+                className="rounded-full hover:opacity-95 px-4 py-2 text-xs font-medium text-white"
               >
                 Onayla ve Çevir
               </button>
