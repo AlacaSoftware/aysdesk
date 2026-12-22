@@ -1256,3 +1256,51 @@ test('proStore: service link installType ve canUseSavedPassword yetkisi', async 
   assert.equal(srvLink.installType, 'service');
   assert.equal(findEnrollLinkByCodeAnyTime(srvLink.code)?.installType, 'service');
 });
+
+test('proStore: superadmin rolü, admin yetkilerinin kaldırılabilmesi ve silme koruması', async () => {
+  const {
+    registerProOrganization,
+    createOrganizationUser,
+    updateOrganizationUser,
+    deleteOrganizationUser,
+    resolveUserPermissions,
+  } = await import('../server/src/proStore.js');
+
+  const uniq = Date.now() + 288;
+  const org = registerProOrganization({
+    organizationName: `SuperAdmin Org ${uniq}`,
+    fullName: 'Owner',
+    phone: '05552223344',
+    email: `sa-owner-${uniq}@org.local`,
+    password: 'StrongPass!1',
+    acceptedTerms: true,
+  });
+
+  const superAdmin = createOrganizationUser({
+    organizationId: org.organization.id,
+    email: `sa-${uniq}@org.local`,
+    fullName: 'Super Admin',
+    password: 'StrongPass!2',
+    role: 'superadmin',
+  });
+  assert.equal(resolveUserPermissions(superAdmin).canManagePermissions, true);
+  assert.equal(deleteOrganizationUser(org.organization.id, superAdmin.id), false);
+
+  const adminUser = createOrganizationUser({
+    organizationId: org.organization.id,
+    email: `adm-${uniq}@org.local`,
+    fullName: 'Admin',
+    password: 'StrongPass!3',
+    role: 'admin',
+  });
+  assert.equal(resolveUserPermissions(adminUser).canUseSavedPassword, true);
+
+  const restrictedAdmin = updateOrganizationUser(org.organization.id, adminUser.id, {
+    permissions: { canUseSavedPassword: false, canConnectServices: false },
+  });
+  assert.ok(restrictedAdmin);
+  const perms = resolveUserPermissions(restrictedAdmin!);
+  assert.equal(perms.canUseSavedPassword, false);
+  assert.equal(perms.canConnectServices, false);
+  assert.equal(perms.canViewLogs, true);
+});

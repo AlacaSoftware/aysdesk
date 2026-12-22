@@ -34,16 +34,111 @@ import {
   X,
 } from 'lucide-react';
 
+type ProUserRole = 'owner' | 'superadmin' | 'admin' | 'agent';
+
+interface ProUserPermissions {
+  canUseSavedPassword: boolean;
+  canViewSavedPasswords: boolean;
+  canConnectServices: boolean;
+  canManageLinks: boolean;
+  canCreateServiceLinks: boolean;
+  canManageDevices: boolean;
+  canViewLogs: boolean;
+  canManageTeam: boolean;
+  canManagePermissions: boolean;
+  canManageIntegration: boolean;
+}
+
+const DEFAULT_ALL_PERMS: ProUserPermissions = {
+  canUseSavedPassword: true,
+  canViewSavedPasswords: true,
+  canConnectServices: true,
+  canManageLinks: true,
+  canCreateServiceLinks: true,
+  canManageDevices: true,
+  canViewLogs: true,
+  canManageTeam: true,
+  canManagePermissions: true,
+  canManageIntegration: true,
+};
+
+const DEFAULT_AGENT_PERMS: ProUserPermissions = {
+  canUseSavedPassword: false,
+  canViewSavedPasswords: false,
+  canConnectServices: false,
+  canManageLinks: false,
+  canCreateServiceLinks: false,
+  canManageDevices: false,
+  canViewLogs: false,
+  canManageTeam: false,
+  canManagePermissions: false,
+  canManageIntegration: false,
+};
+
+const PERMISSION_LABELS: Array<{ key: keyof ProUserPermissions; label: string; desc: string }> = [
+  {
+    key: 'canUseSavedPassword',
+    label: 'Kayıtlı şifre ile doğrudan bağlan',
+    desc: 'Şifresi kayıtlı cihazlara onay beklemeden doğrudan bağlanabilir.',
+  },
+  {
+    key: 'canViewSavedPasswords',
+    label: 'Kayıtlı şifreleri görüntüle ve düzenle',
+    desc: 'Cihaz şifrelerini düz metin olarak görebilir ve değiştirebilir.',
+  },
+  {
+    key: 'canConnectServices',
+    label: 'Servis kurulu cihazlara bağlan',
+    desc: 'Windows servisi olarak kurulu sunuculara bağlantı kurabilir.',
+  },
+  {
+    key: 'canManageLinks',
+    label: 'İndirme linkleri oluştur ve sil',
+    desc: 'Müşteri kurulum linki üretebilir ve mevcut linkleri silebilir.',
+  },
+  {
+    key: 'canCreateServiceLinks',
+    label: 'Servis kurulum linki oluştur',
+    desc: 'Windows servisi kurulum linki üretebilir (şifre zorunlu).',
+  },
+  {
+    key: 'canManageDevices',
+    label: 'Klasör ve cihazları yönet',
+    desc: 'Müşteri klasörü ve cihaz ekleyebilir, düzenleyebilir ve silebilir.',
+  },
+  {
+    key: 'canViewLogs',
+    label: 'Bağlantı geçmişini görüntüle',
+    desc: 'Tüm ekibin bağlantı kayıtlarını ve sürelerini inceleyebilir.',
+  },
+  {
+    key: 'canManageTeam',
+    label: 'Ekip ve kullanıcı hesaplarını yönet',
+    desc: 'Yeni kullanıcı açabilir, düzenleyebilir ve silebilir.',
+  },
+  {
+    key: 'canManagePermissions',
+    label: 'Erişim yetkilerini düzenle',
+    desc: 'Kullanıcıların klasör, cihaz ve modül yetkilerini değiştirebilir.',
+  },
+  {
+    key: 'canManageIntegration',
+    label: 'API ve Webhook entegrasyonunu yönet',
+    desc: 'Entegrasyon anahtarı ve webhook ayarlarını görüntüleyip güncelleyebilir.',
+  },
+];
+
 interface ProUserInfo {
   id: string;
   organizationId: string;
   email: string;
   fullName: string;
-  role: 'owner' | 'admin' | 'agent';
+  role: ProUserRole;
   isActive: boolean;
   allowedFolderIds?: string[];
   allowedDeviceIds?: string[];
   canUseSavedPassword?: boolean;
+  permissions?: Partial<ProUserPermissions>;
   createdAt: string;
   lastLoginAt?: string | null;
 }
@@ -65,6 +160,7 @@ interface ProDeviceItem {
   hasPassword?: boolean;
   unattendedPassword?: string | null;
   notes?: string | null;
+  isService?: boolean;
   online: boolean;
   lastEnrolledAt?: string | null;
   lastConnectedAt?: string | null;
@@ -256,8 +352,18 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   const [linkAlias, setLinkAlias] = useState('');
   const [linkPass, setLinkPass] = useState('');
   const [linkInstallType, setLinkInstallType] = useState<'exe' | 'service'>('exe');
+  const [createLinkModalOpen, setCreateLinkModalOpen] = useState(false);
   const [createdLinkUrl, setCreatedLinkUrl] = useState<string | null>(null);
-  const [permAllowSavedPassword, setPermAllowSavedPassword] = useState(false);
+  const [permFlags, setPermFlags] = useState<ProUserPermissions>({ ...DEFAULT_AGENT_PERMS });
+  const [folderPanelWidth, setFolderPanelWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('aysdesk_pro_folder_width'));
+      if (Number.isFinite(saved) && saved >= 180 && saved <= 480) return saved;
+    } catch {
+      // ignore
+    }
+    return 240;
+  });
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Ekip yönetimi
@@ -269,7 +375,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserName, setNewUserName] = useState('');
   const [newUserPass, setNewUserPass] = useState('');
-  const [newUserRole, setNewUserRole] = useState<'agent' | 'admin'>('agent');
+  const [newUserRole, setNewUserRole] = useState<'agent' | 'admin' | 'superadmin'>('agent');
   const [teamError, setTeamError] = useState<string | null>(null);
   const [resetPassUserId, setResetPassUserId] = useState<string | null>(null);
   const [resetPassValue, setResetPassValue] = useState('');
@@ -287,7 +393,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   const [editUserModal, setEditUserModal] = useState<{
     user: ProUserInfo;
     fullName: string;
-    role: 'agent' | 'admin';
+    role: 'agent' | 'admin' | 'superadmin';
     isActive: boolean;
     newPassword: string;
   } | null>(null);
@@ -303,30 +409,46 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  const isSuperAdmin = session?.user.role === 'owner' || session?.user.role === 'superadmin';
+  const actorPerms: ProUserPermissions = useMemo(() => {
+    const u = session?.user;
+    if (!u) return { ...DEFAULT_AGENT_PERMS };
+    if (u.role === 'owner' || u.role === 'superadmin') return { ...DEFAULT_ALL_PERMS };
+    const base = u.role === 'admin' ? DEFAULT_ALL_PERMS : DEFAULT_AGENT_PERMS;
+    return {
+      ...base,
+      ...(u.permissions || {}),
+      canUseSavedPassword: u.permissions?.canUseSavedPassword ?? (u.role === 'admin' ? true : Boolean(u.canUseSavedPassword)),
+    };
+  }, [session?.user]);
+  const isAdmin = isSuperAdmin || session?.user.role === 'admin';
+
   useEffect(() => {
-    const agentUsers = users.filter((u) => u.role === 'agent');
-    if (agentUsers.length === 0) {
+    const manageableUsers = users.filter((u) =>
+      isSuperAdmin ? u.role === 'admin' || u.role === 'agent' : u.role === 'agent',
+    );
+    if (manageableUsers.length === 0) {
       setPermUserId('');
       setPermFolderIds([]);
       setPermDeviceIds([]);
+      setPermFlags({ ...DEFAULT_AGENT_PERMS });
       return;
     }
-    const selected = agentUsers.find((u) => u.id === permUserId) || agentUsers[0];
+    const selected = manageableUsers.find((u) => u.id === permUserId) || manageableUsers[0];
     if (selected.id !== permUserId) {
       setPermUserId(selected.id);
     }
     setPermFolderIds(selected.allowedFolderIds || []);
     setPermDeviceIds(selected.allowedDeviceIds || []);
-  }, [users, permUserId]);
-
-  // Entegrasyon
-  const [integration, setIntegration] = useState<ProIntegrationInfo | null>(null);
-  const [editWebhookUrl, setEditWebhookUrl] = useState('');
-  const [editWebhookSecret, setEditWebhookSecret] = useState('');
-  const [testingIntegration, setTestingIntegration] = useState(false);
-  const [testResult, setTestResult] = useState<{ ok: boolean; message: string; status?: number; latencyMs?: number } | null>(null);
-
-  const isAdmin = session?.user.role === 'owner' || session?.user.role === 'admin';
+    const base = selected.role === 'admin' ? DEFAULT_ALL_PERMS : DEFAULT_AGENT_PERMS;
+    setPermFlags({
+      ...base,
+      ...(selected.permissions || {}),
+      canUseSavedPassword:
+        selected.permissions?.canUseSavedPassword ??
+        (selected.role === 'admin' ? true : Boolean(selected.canUseSavedPassword)),
+    });
+  }, [users, permUserId, isSuperAdmin]);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -373,16 +495,18 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     }
   };
 
+  // Entegrasyon
+  const [integration, setIntegration] = useState<ProIntegrationInfo | null>(null);
+  const [editWebhookUrl, setEditWebhookUrl] = useState('');
+  const [editWebhookSecret, setEditWebhookSecret] = useState('');
+  const [testingIntegration, setTestingIntegration] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string; status?: number; latencyMs?: number } | null>(null);
+
   const loadTeam = async (active: ProSession) => {
     const res = await fetch(`${api}/api/pro/users`, { headers: authHeaders(active.token) });
     if (res.ok) {
       const data = (await res.json()) as { users: ProUserInfo[] };
-      const loadedUsers = data.users || [];
-      setUsers(loadedUsers);
-      const activeAgent = loadedUsers.find((u) => u.id === permUserId) || loadedUsers.find((u) => u.role === 'agent');
-      if (activeAgent) {
-        setPermAllowSavedPassword(Boolean(activeAgent.canUseSavedPassword));
-      }
+      setUsers(data.users || []);
     }
   };
 
@@ -407,15 +531,14 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   useEffect(() => {
     if (!session) return;
     if (isDesktopPro && !api) return;
-    if (!isAdmin && (section === 'logs' || section === 'team' || section === 'integration')) {
-      setSection('devices');
-    }
+    if (section === 'logs' && !actorPerms.canViewLogs) setSection('devices');
+    if (section === 'team' && !actorPerms.canManageTeam) setSection('devices');
+    if (section === 'permissions' && !actorPerms.canManagePermissions) setSection('devices');
+    if (section === 'integration' && !actorPerms.canManageIntegration) setSection('devices');
     loadWorkspace(session);
-    if (isAdmin) {
-      loadTeam(session);
-      loadLogs(session);
-      loadIntegration(session);
-    }
+    if (actorPerms.canManageTeam || actorPerms.canManagePermissions) loadTeam(session);
+    if (actorPerms.canViewLogs) loadLogs(session);
+    if (actorPerms.canManageIntegration) loadIntegration(session);
 
     const applyPeerStatus = (aysDeskId?: string, online?: boolean) => {
       if (!aysDeskId || typeof online !== 'boolean') return;
@@ -615,7 +738,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         body: JSON.stringify({
           allowedFolderIds: permFolderIds,
           allowedDeviceIds: permDeviceIds,
-          canUseSavedPassword: permAllowSavedPassword,
+          canUseSavedPassword: permFlags.canUseSavedPassword,
+          permissions: permFlags,
         }),
       });
       if (res.ok) {
@@ -816,12 +940,15 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   };
 
   const handleDeviceConnectClick = async (folderName: string, d: ProDeviceItem) => {
-    if (isAdmin && (d.hasPassword || d.unattendedPassword) && d.unattendedPassword) {
+    if (d.isService && !actorPerms.canConnectServices) {
+      notify('Servis kurulu cihazlara bağlanma yetkiniz bulunmuyor.');
+      return;
+    }
+    if (actorPerms.canViewSavedPasswords && (d.hasPassword || d.unattendedPassword) && d.unattendedPassword) {
       setConnectPromptDevice({ device: d, folderName });
       return;
     }
-    const canUseSavedPass = !isAdmin && Boolean(session?.user?.canUseSavedPassword);
-    if (canUseSavedPass && (d.hasPassword || d.unattendedPassword) && session) {
+    if (actorPerms.canUseSavedPassword && (d.hasPassword || d.unattendedPassword) && session) {
       try {
         const res = await fetch(`${api}/api/pro/devices/${encodeURIComponent(d.id)}/saved-password`, {
           method: 'POST',
@@ -910,6 +1037,10 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   const handleCreateLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session || !linkAlias.trim()) return;
+    if (linkInstallType === 'service' && linkPass.trim().length < 4) {
+      notify('Servis kurulum linki için en az 4 karakterli şifre zorunludur.');
+      return;
+    }
     const res = await fetch(`${api}/api/pro/enroll-links`, {
       method: 'POST',
       headers: authHeaders(),
@@ -917,7 +1048,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         folderId: linkFolderId || undefined,
         customerName: linkCustomerName.trim() || undefined,
         machineAlias: linkAlias.trim(),
-        installType: isAdmin ? linkInstallType : 'exe',
+        installType: actorPerms.canCreateServiceLinks ? linkInstallType : 'exe',
         presetPassword: linkPass.trim() || undefined,
       }),
     });
@@ -928,6 +1059,9 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       setLinkPass('');
       await loadWorkspace(session);
       notify('Müşteri kurulum linki oluşturuldu.');
+    } else {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      notify(err.error || 'Link oluşturulamadı.');
     }
   };
 
@@ -1388,8 +1522,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     visible: boolean;
   }> = [
     { key: 'devices', label: 'Müşteriler & Cihazlar', count: folders.length, icon: <Monitor size={16} className="shrink-0" />, visible: true },
-    { key: 'links', label: 'İndirme Linkleri', count: recentLinks.length, icon: <Link2 size={16} className="shrink-0" />, visible: true },
-    { key: 'logs', label: 'Bağlantı Geçmişi', count: connectionLogs.length, icon: <Clock size={16} className="shrink-0" />, visible: Boolean(isAdmin) },
+    { key: 'links', label: 'İndirme Linkleri', count: recentLinks.length, icon: <Link2 size={16} className="shrink-0" />, visible: actorPerms.canManageLinks },
+    { key: 'logs', label: 'Bağlantı Geçmişi', count: connectionLogs.length, icon: <Clock size={16} className="shrink-0" />, visible: actorPerms.canViewLogs },
   ];
 
   const renderSidebarContent = (isMobileDrawer = false) => (
@@ -1527,7 +1661,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               );
             })}
 
-          {isAdmin && (
+          {(actorPerms.canManageTeam || actorPerms.canManagePermissions || actorPerms.canManageIntegration) && (
             <div style={{ marginTop: '4px' }}>
               <button
                 type="button"
@@ -1575,6 +1709,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     marginTop: '4px',
                   }}
                 >
+                  {actorPerms.canManageTeam && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1603,6 +1738,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     </span>
                     <span className="ds-muted">{users.length}</span>
                   </button>
+                  )}
+                  {actorPerms.canManagePermissions && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1628,6 +1765,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     <ShieldCheck size={15} />
                     <span>Erişim Yetkileri</span>
                   </button>
+                  )}
+                  {actorPerms.canManageIntegration && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1653,6 +1792,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     <Webhook size={15} />
                     <span>API &amp; Webhook</span>
                   </button>
+                  )}
                 </div>
               )}
             </div>
@@ -2072,8 +2212,22 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                                 }}
                               />
                               <div className="min-w-0">
-                                <div className="text-[13px] font-medium truncate">
-                                  {dev.machineAlias}
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-[13px] font-medium truncate">
+                                    {dev.machineAlias}
+                                  </span>
+                                  {dev.isService && (
+                                    <span
+                                      className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                                      style={{
+                                        backgroundColor: '#FFF7ED',
+                                        color: '#C2410C',
+                                        border: '1px solid #FDBA74',
+                                      }}
+                                    >
+                                      Servis
+                                    </span>
+                                  )}
                                 </div>
                                 <div
                                   className="text-[11px] font-mono"
@@ -2094,6 +2248,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             )}
                             <button
                               type="button"
+                              disabled={Boolean(dev.isService && !actorPerms.canConnectServices)}
+                              title={dev.isService && !actorPerms.canConnectServices ? 'Servis cihazlarına bağlanma yetkiniz yok' : undefined}
                               onClick={() => {
                                 void handleDeviceConnectClick(folder.name, dev);
                               }}
@@ -2321,9 +2477,12 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             </form>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-5 flex-1 min-h-[360px] min-w-0">
+          <div className="flex flex-col md:flex-row flex-1 min-h-[360px] min-w-0 gap-3 md:gap-0">
             {/* Sol: Müşteri & Alt Klasör Ağacı */}
-            <aside className="min-w-0 md:border-r border-[var(--border)] md:pr-4 space-y-1 overflow-y-auto">
+            <aside
+              className="min-w-0 w-full md:w-[var(--folder-w)] md:shrink-0 md:pr-3 space-y-1 overflow-y-auto"
+              style={{ '--folder-w': `${folderPanelWidth}px` } as React.CSSProperties}
+            >
               {orderedFolderTree.length === 0 ? (
                 <div className="ds-muted p-2">Henüz müşteri klasörü yok.</div>
               ) : (
@@ -2435,8 +2594,41 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               )}
             </aside>
 
+            {/* Sürüklenebilir Klasör Genişliği Ayırıcısı */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Klasör paneli genişliğini ayarla"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                const startX = e.clientX;
+                const startW = folderPanelWidth;
+                const onMove = (ev: PointerEvent) => {
+                  const nextW = Math.min(480, Math.max(180, startW + (ev.clientX - startX)));
+                  setFolderPanelWidth(nextW);
+                };
+                const onUp = (ev: PointerEvent) => {
+                  const finalW = Math.min(480, Math.max(180, startW + (ev.clientX - startX)));
+                  setFolderPanelWidth(finalW);
+                  try {
+                    localStorage.setItem('aysdesk_pro_folder_width', String(finalW));
+                  } catch {
+                    // ignore
+                  }
+                  window.removeEventListener('pointermove', onMove);
+                  window.removeEventListener('pointerup', onUp);
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+              }}
+              className="hidden md:flex w-3 shrink-0 cursor-col-resize items-center justify-center group select-none"
+              title="Klasör panelini genişletmek veya daraltmak için sürükleyin"
+            >
+              <div className="w-[1px] h-full bg-[var(--border)] group-hover:w-[3px] group-hover:bg-[var(--accent)] transition-all" />
+            </div>
+
             {/* Sağ: Seçili Müşterinin Alt Klasörleri & Makineleri */}
-            <div className="space-y-3 min-w-0">
+            <div className="space-y-3 min-w-0 flex-1 md:pl-3">
               {activeFolder ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
@@ -2589,23 +2781,49 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             return (
                               <tr key={d.id} style={{ height: '40px' }}>
                                 <td style={{ verticalAlign: 'middle' }}>
-                                  <span className="ds-badge">
+                                  <span
+                                    className="ds-badge"
+                                    style={
+                                      d.online
+                                        ? {
+                                            backgroundColor: 'rgba(21, 128, 61, 0.12)',
+                                            color: 'var(--success)',
+                                            border: '1px solid rgba(21, 128, 61, 0.28)',
+                                          }
+                                        : {
+                                            backgroundColor: 'var(--bg-alt)',
+                                            color: 'var(--text-muted)',
+                                          }
+                                    }
+                                  >
                                     {d.online && <span className="ds-status-dot" aria-hidden="true" />}
                                     <span>{d.online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
                                   </span>
                                 </td>
                                 <td style={{ verticalAlign: 'middle' }}>
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-2 flex-wrap">
                                     <span style={{ fontWeight: 600 }}>{d.machineAlias}</span>
+                                    {d.isService && (
+                                      <span
+                                        className="rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                                        style={{
+                                          backgroundColor: '#FFF7ED',
+                                          color: '#C2410C',
+                                          border: '1px solid #FDBA74',
+                                        }}
+                                      >
+                                        Servis
+                                      </span>
+                                    )}
                                     {hasPass && (
                                       <span className="ds-badge">
                                         <KeyRound size={12} aria-hidden="true" />
                                         <span>
-                                          {isAdmin && isRevealed && d.unattendedPassword
+                                          {actorPerms.canViewSavedPasswords && isRevealed && d.unattendedPassword
                                             ? d.unattendedPassword
                                             : 'Şifreli'}
                                         </span>
-                                        {isAdmin && d.unattendedPassword && (
+                                        {actorPerms.canViewSavedPasswords && d.unattendedPassword && (
                                           <button
                                             type="button"
                                             aria-label={isRevealed ? 'Şifreyi gizle' : 'Şifreyi göster'}
@@ -2645,40 +2863,46 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                                   <div className="inline-flex items-center gap-1.5">
                                     <button
                                       type="button"
+                                      disabled={Boolean(d.isService && !actorPerms.canConnectServices)}
+                                      title={d.isService && !actorPerms.canConnectServices ? 'Servis cihazlarına bağlanma yetkiniz yok' : undefined}
                                       onClick={() => handleDeviceConnectClick(activeFolder.name, d)}
                                       className="ds-btn ds-btn-primary"
                                       style={{ height: '34px', padding: '0 12px', fontSize: '14px' }}
                                     >
                                       Bağlan
                                     </button>
-                                    <button
-                                      type="button"
-                                      aria-label="Cihazı düzenle"
-                                      onClick={() =>
-                                        setEditDeviceModal({
-                                          id: d.id,
-                                          folderId: d.folderId,
-                                          aysDeskId: d.aysDeskId,
-                                          machineAlias: d.machineAlias,
-                                          unattendedPassword: d.unattendedPassword || '',
-                                          updatePassword: false,
-                                          notes: d.notes || '',
-                                        })
-                                      }
-                                      className="ds-icon-btn"
-                                      style={{ width: '34px', height: '34px' }}
-                                    >
-                                      <Pencil size={14} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      aria-label="Cihazı sil"
-                                      onClick={() => handleDeleteDevice(d.id)}
-                                      className="ds-icon-btn"
-                                      style={{ width: '34px', height: '34px', color: 'var(--danger)' }}
-                                    >
-                                      <Trash2 size={14} />
-                                    </button>
+                                    {actorPerms.canManageDevices && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          aria-label="Cihazı düzenle"
+                                          onClick={() =>
+                                            setEditDeviceModal({
+                                              id: d.id,
+                                              folderId: d.folderId,
+                                              aysDeskId: d.aysDeskId,
+                                              machineAlias: d.machineAlias,
+                                              unattendedPassword: d.unattendedPassword || '',
+                                              updatePassword: false,
+                                              notes: d.notes || '',
+                                            })
+                                          }
+                                          className="ds-icon-btn"
+                                          style={{ width: '34px', height: '34px' }}
+                                        >
+                                          <Pencil size={14} />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          aria-label="Cihazı sil"
+                                          onClick={() => handleDeleteDevice(d.id)}
+                                          className="ds-icon-btn"
+                                          style={{ width: '34px', height: '34px', color: 'var(--danger)' }}
+                                        >
+                                          <Trash2 size={14} />
+                                        </button>
+                                      </>
+                                    )}
                                   </div>
                                 </td>
                               </tr>
@@ -2700,92 +2924,29 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       )}
 
       {/* 2. İNDİRME LİNKLERİ */}
-      {section === 'links' && (
+      {section === 'links' && actorPerms.canManageLinks && (
         <div className="space-y-5">
-          <form onSubmit={handleCreateLink} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-            <div className="ds-field">
-              <label className="ds-label">Mevcut müşteri klasörü</label>
-              <select
-                value={linkFolderId}
-                onChange={(e) => setLinkFolderId(e.target.value)}
-                className="ds-select"
-                style={{ height: '40px', fontSize: '14px' }}
-              >
-                <option value="">-- Yeni müşteri adı gir --</option>
-                {folders.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+            <div>
+              <h3 className="ds-h3">İndirme linkleri ({recentLinks.length})</h3>
+              <p className="ds-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
+                Müşterileriniz için tek kullanımlık veya süreli özel kurulum linkleri oluşturun.
+              </p>
             </div>
-            {!linkFolderId && (
-              <div className="ds-field">
-                <label className="ds-label">Müşteri adı</label>
-                <input
-                  required
-                  value={linkCustomerName}
-                  onChange={(e) => setLinkCustomerName(e.target.value)}
-                  placeholder="Örn: Örnek A.Ş."
-                  className="ds-input"
-                  style={{ height: '40px', fontSize: '14px' }}
-                />
-              </div>
-            )}
-            <div className="ds-field">
-              <label className="ds-label">Makine adı</label>
-              <input
-                required
-                value={linkAlias}
-                onChange={(e) => setLinkAlias(e.target.value)}
-                placeholder="Örn: Ana Sunucu"
-                className="ds-input"
-                style={{ height: '40px', fontSize: '14px' }}
-              />
-            </div>
-            <div className="ds-field">
-              <label className="ds-label">Otomatik şifre (isteğe bağlı)</label>
-              <input
-                value={linkPass}
-                onChange={(e) => setLinkPass(e.target.value)}
-                placeholder="Boş bırakılabilir"
-                className="ds-input"
-                style={{ height: '40px', fontSize: '14px' }}
-              />
-            </div>
-            {isAdmin && (
-              <div className="ds-field">
-                <label className="ds-label">Kurulum türü</label>
-                <select
-                  value={linkInstallType}
-                  onChange={(e) => setLinkInstallType(e.target.value === 'service' ? 'service' : 'exe')}
-                  className="ds-select"
-                  style={{ height: '40px', fontSize: '14px' }}
-                >
-                  <option value="exe">EXE (Standart İstemci)</option>
-                  <option value="service">Servis (Windows Servisi)</option>
-                </select>
-              </div>
-            )}
-            <button type="submit" className="ds-btn ds-btn-primary" style={{ height: '40px', fontSize: '14px' }}>
-              Link oluştur
+            <button
+              type="button"
+              onClick={() => {
+                setCreatedLinkUrl(null);
+                setLinkInstallType('exe');
+                setCreateLinkModalOpen(true);
+              }}
+              className="ds-btn ds-btn-primary"
+              style={{ height: '38px', fontSize: '14px' }}
+            >
+              <Plus size={15} />
+              <span>Yeni Link Oluştur</span>
             </button>
-          </form>
-
-          {createdLinkUrl && (
-            <div className="p-3 border border-[var(--border)] rounded-[8px] bg-[var(--bg-alt)] flex items-center justify-between gap-2">
-              <code className="ds-inline-code truncate">{createdLinkUrl}</code>
-              <button
-                type="button"
-                onClick={() => copyText('created-link', createdLinkUrl)}
-                className="ds-btn ds-btn-secondary shrink-0"
-                style={{ height: '36px', fontSize: '14px' }}
-              >
-                {copiedKey === 'created-link' ? <Check size={15} style={{ color: 'var(--success)' }} /> : <Copy size={15} />}
-                <span>Kopyala</span>
-              </button>
-            </div>
-          )}
+          </div>
 
           <div className="ds-table-scroll">
             <table className="ds-table" style={{ fontSize: '14px' }}>
@@ -2848,8 +3009,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         </div>
       )}
 
-      {/* 2B. BAĞLANTI GEÇMİŞİ (Yalnızca Admin/Owner) */}
-      {section === 'logs' && isAdmin && (() => {
+      {/* 2B. BAĞLANTI GEÇMİŞİ */}
+      {section === 'logs' && actorPerms.canViewLogs && (() => {
         const q = logSearch.trim().toLocaleLowerCase('tr-TR');
         const filteredLogs = connectionLogs.filter((l) => {
           if (logUserFilter && l.proUserId !== logUserFilter) return false;
@@ -2989,8 +3150,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         );
       })()}
 
-      {/* 3. EKİP & HESAPLAR (Admin/Owner) */}
-      {section === 'team' && isAdmin && (
+      {/* 3. EKİP & HESAPLAR */}
+      {section === 'team' && actorPerms.canManageTeam && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -3032,31 +3193,41 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     <td style={{ verticalAlign: 'middle' }}>
                       <div className="flex items-center gap-1.5">
                         <span className="ds-badge">
-                          {u.role === 'owner' ? 'Sahip' : u.role === 'admin' ? 'Yönetici' : 'Kullanıcı'}
+                          {u.role === 'owner'
+                            ? 'Kurucu'
+                            : u.role === 'superadmin'
+                              ? 'Süper Admin'
+                              : u.role === 'admin'
+                                ? 'Yönetici'
+                                : 'Kullanıcı'}
                         </span>
                         {!u.isActive && <span className="ds-badge">Pasif</span>}
                       </div>
                     </td>
                     <td style={{ textAlign: 'right', verticalAlign: 'middle' }}>
                       <div className="inline-flex flex-wrap items-center gap-1.5 justify-end">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditUserModal({
-                              user: u,
-                              fullName: u.fullName,
-                              role: u.role === 'admin' ? 'admin' : 'agent',
-                              isActive: u.isActive,
-                              newPassword: '',
-                            })
-                          }
-                          className="ds-btn ds-btn-secondary"
-                          style={{ height: '34px', padding: '0 10px', fontSize: '14px' }}
-                        >
-                          <Pencil size={14} />
-                          <span>Düzenle</span>
-                        </button>
-                        {u.role === 'agent' && (
+                        {(!['owner', 'superadmin'].includes(u.role) || isSuperAdmin) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditUserModal({
+                                user: u,
+                                fullName: u.fullName,
+                                role: u.role === 'superadmin' ? 'superadmin' : u.role === 'admin' ? 'admin' : 'agent',
+                                isActive: u.isActive,
+                                newPassword: '',
+                              })
+                            }
+                            className="ds-btn ds-btn-secondary"
+                            style={{ height: '34px', padding: '0 10px', fontSize: '14px' }}
+                          >
+                            <Pencil size={14} />
+                            <span>Düzenle</span>
+                          </button>
+                        )}
+                        {actorPerms.canManagePermissions &&
+                          (!['owner', 'superadmin'].includes(u.role)) &&
+                          (isSuperAdmin || u.role === 'agent') && (
                           <button
                             type="button"
                             onClick={() => {
@@ -3092,17 +3263,21 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         </div>
       )}
 
-      {/* 3B. ERİŞİM YETKİLERİ SAYFASI (Admin/Owner) */}
-      {section === 'permissions' && isAdmin && (() => {
-        const agentUsers = users.filter((u) => u.role === 'agent');
-        const selectedAgent = agentUsers.find((u) => u.id === permUserId);
+      {/* 3B. ERİŞİM YETKİLERİ SAYFASI */}
+      {section === 'permissions' && actorPerms.canManagePermissions && (() => {
+        const manageableUsers = users.filter((u) =>
+          isSuperAdmin ? u.role === 'admin' || u.role === 'agent' : u.role === 'agent',
+        );
+        const selectedTarget = manageableUsers.find((u) => u.id === permUserId);
         return (
           <div className="space-y-4 min-w-0 flex-1 flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div>
                 <h3 className="ds-h3">Erişim Yetkileri</h3>
                 <p className="ds-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
-                  Destek personelini seçip klasör (tüm gelecek cihazlar dahil) veya cihaz bazlı erişim yetkisi tanımlayın.
+                  {isSuperAdmin
+                    ? 'Yönetici ve destek personellerinin tüm modül yetkilerini ve klasör/cihaz erişimlerini düzenleyin.'
+                    : 'Destek personellerinin yetkilerini ve klasör/cihaz erişimlerini düzenleyin.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -3111,28 +3286,37 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                   onChange={(e) => {
                     const nextId = e.target.value;
                     setPermUserId(nextId);
-                    const found = agentUsers.find((u) => u.id === nextId);
+                    const found = manageableUsers.find((u) => u.id === nextId);
                     setPermFolderIds(found?.allowedFolderIds || []);
                     setPermDeviceIds(found?.allowedDeviceIds || []);
-                    setPermAllowSavedPassword(Boolean(found?.canUseSavedPassword));
+                    if (found) {
+                      const base = found.role === 'admin' ? DEFAULT_ALL_PERMS : DEFAULT_AGENT_PERMS;
+                      setPermFlags({
+                        ...base,
+                        ...(found.permissions || {}),
+                        canUseSavedPassword:
+                          found.permissions?.canUseSavedPassword ??
+                          (found.role === 'admin' ? true : Boolean(found.canUseSavedPassword)),
+                      });
+                    }
                     setAclExpandedFolders({});
                   }}
                   className="ds-select"
-                  style={{ width: '240px', height: '38px', fontSize: '14px' }}
+                  style={{ width: '260px', height: '38px', fontSize: '14px' }}
                 >
-                  {agentUsers.length === 0 ? (
-                    <option value="">Destek personeli yok</option>
+                  {manageableUsers.length === 0 ? (
+                    <option value="">Düzenlenebilir kullanıcı yok</option>
                   ) : (
-                    agentUsers.map((u) => (
+                    manageableUsers.map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.fullName} ({u.email})
+                        {u.fullName} ({u.role === 'admin' ? 'Yönetici' : 'Kullanıcı'})
                       </option>
                     ))
                   )}
                 </select>
                 <button
                   type="button"
-                  disabled={!selectedAgent || savingAcl}
+                  disabled={!selectedTarget || savingAcl}
                   onClick={() => void handleSavePermissionsPage()}
                   className="ds-btn ds-btn-primary"
                   style={{ height: '38px', fontSize: '14px' }}
@@ -3142,28 +3326,44 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               </div>
             </div>
 
-            {!selectedAgent ? (
+            {!selectedTarget ? (
               <div className="ds-muted p-8 text-center border border-dashed border-[var(--border)] rounded-[8px]">
-                Yetki tanımlamak için önce &quot;Kullanıcı&quot; rolünde en az bir destek personeli oluşturun.
+                Yetki tanımlamak için önce düzenlenebilir bir kullanıcı oluşturun.
               </div>
             ) : (
               <>
-                <label className="flex items-center justify-between gap-3 p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--bg-alt)] cursor-pointer">
-                  <div className="min-w-0">
-                    <div style={{ fontWeight: 600, fontSize: '14px' }}>Kayıtlı şifre ile doğrudan bağlan</div>
-                    <div className="ds-muted" style={{ fontSize: '13px' }}>
-                      Açık olduğunda kullanıcı, şifresi kayıtlı cihazlara onay beklemeden doğrudan bağlanabilir (şifreyi göremez veya değiştiremez).
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={permAllowSavedPassword}
-                    onChange={(e) => setPermAllowSavedPassword(e.target.checked)}
-                    style={{ width: '18px', height: '18px', accentColor: 'var(--accent)', flexShrink: 0 }}
-                  />
-                </label>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {PERMISSION_LABELS.map((item) => (
+                    <label
+                      key={item.key}
+                      className="flex items-center justify-between gap-3 p-3 rounded-[8px] border border-[var(--border)] bg-[var(--bg-alt)] cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div style={{ fontWeight: 600, fontSize: '13px' }}>{item.label}</div>
+                        <div className="ds-muted" style={{ fontSize: '12px' }}>
+                          {item.desc}
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(permFlags[item.key])}
+                        onChange={(e) =>
+                          setPermFlags((prev) => ({
+                            ...prev,
+                            [item.key]: e.target.checked,
+                          }))
+                        }
+                        style={{ width: '18px', height: '18px', accentColor: 'var(--accent)', flexShrink: 0 }}
+                      />
+                    </label>
+                  ))}
+                </div>
 
-                {folders.length === 0 ? (
+                {selectedTarget.role === 'admin' ? (
+                  <div className="ds-muted p-4 text-center border border-dashed border-[var(--border)] rounded-[8px] text-xs">
+                    Yönetici (Admin) rolündeki kullanıcılar varsayılan olarak tüm müşteri klasörlerini ve cihazlarını görür; modül yetkileri yukarıdan tek tek kısıtlanabilir.
+                  </div>
+                ) : folders.length === 0 ? (
                   <div className="ds-muted p-8 text-center border border-dashed border-[var(--border)] rounded-[8px]">
                     Henüz klasör veya cihaz bulunmuyor.
                   </div>
@@ -3269,7 +3469,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       })()}
 
       {/* 4. API & WEBHOOK (ERP Entegrasyonu) */}
-      {section === 'integration' && isAdmin && integration && (
+      {section === 'integration' && actorPerms.canManageIntegration && integration && (
         <div className="space-y-4">
           <div className="ds-prose">
             <h3 className="ds-h3">Harici sistem (ERP / CRM) entegrasyonu</h3>
@@ -3444,11 +3644,12 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 <label className="block text-xs font-medium mb-1 ds-muted">Yetki Rolü</label>
                 <select
                   value={newUserRole}
-                  onChange={(e) => setNewUserRole(e.target.value as 'agent' | 'admin')}
+                  onChange={(e) => setNewUserRole(e.target.value as 'agent' | 'admin' | 'superadmin')}
                   className="ds-select"
                 >
                   <option value="agent">Kullanıcı (Destek Personeli)</option>
                   <option value="admin">Yönetici (Admin)</option>
+                  {isSuperAdmin && <option value="superadmin">Süper Admin (Tam Yetkili)</option>}
                 </select>
               </div>
             </div>
@@ -3502,19 +3703,23 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                   className="ds-input"
                 />
               </div>
-              {editUserModal.user.role !== 'owner' && (
+              {editUserModal.user.role !== 'owner' && (editUserModal.user.role !== 'superadmin' || isSuperAdmin) && (
                 <>
                   <div>
                     <label className="block text-xs font-medium mb-1 ds-muted">Yetki Rolü</label>
                     <select
                       value={editUserModal.role}
                       onChange={(e) =>
-                        setEditUserModal({ ...editUserModal, role: e.target.value as 'agent' | 'admin' })
+                        setEditUserModal({
+                          ...editUserModal,
+                          role: e.target.value as 'agent' | 'admin' | 'superadmin',
+                        })
                       }
                       className="ds-select"
                     >
                       <option value="agent">Kullanıcı (Destek Personeli)</option>
                       <option value="admin">Yönetici (Admin)</option>
+                      {isSuperAdmin && <option value="superadmin">Süper Admin (Tam Yetkili)</option>}
                     </select>
                   </div>
                   <label className="flex items-center justify-between gap-2 py-1 text-sm cursor-pointer">
@@ -3743,7 +3948,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                   ))}
                 </select>
               </div>
-              {isAdmin && (
+              {actorPerms.canViewSavedPasswords && (
                 <div className="ds-field">
                   <label className="ds-label">Erişim şifresi</label>
                   <input
@@ -3784,6 +3989,160 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 Kaydet
               </button>
             </div>
+          </form>
+        </div>
+      )}
+
+      {/* Yeni İndirme Linki Oluşturma Modalı */}
+      {createLinkModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateLink}
+            className="ds-card w-full max-w-md space-y-4"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+              <h3 className="ds-h3">Yeni İndirme Linki Oluştur</h3>
+              <button
+                type="button"
+                aria-label="Kapat"
+                onClick={() => {
+                  setCreateLinkModalOpen(false);
+                  setCreatedLinkUrl(null);
+                }}
+                className="ds-icon-btn"
+                style={{ width: '34px', height: '34px', border: 0 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {createdLinkUrl ? (
+              <div className="space-y-4">
+                <div className="p-3 border border-[var(--border)] rounded-[8px] bg-[var(--bg-alt)] space-y-2">
+                  <div className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
+                    Kurulum linki oluşturuldu
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="ds-inline-code truncate flex-1">{createdLinkUrl}</code>
+                    <button
+                      type="button"
+                      onClick={() => copyText('created-link', createdLinkUrl)}
+                      className="ds-btn ds-btn-secondary shrink-0"
+                      style={{ height: '34px', fontSize: '13px' }}
+                    >
+                      {copiedKey === 'created-link' ? (
+                        <Check size={14} style={{ color: 'var(--success)' }} />
+                      ) : (
+                        <Copy size={14} />
+                      )}
+                      <span>{copiedKey === 'created-link' ? 'Kopyalandı' : 'Kopyala'}</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                  <button
+                    type="button"
+                    onClick={() => setCreatedLinkUrl(null)}
+                    className="ds-btn ds-btn-secondary"
+                  >
+                    Yeni Link Oluştur
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateLinkModalOpen(false);
+                      setCreatedLinkUrl(null);
+                    }}
+                    className="ds-btn ds-btn-primary"
+                  >
+                    Kapat
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-3">
+                  <div className="ds-field">
+                    <label className="ds-label">Mevcut müşteri klasörü</label>
+                    <select
+                      value={linkFolderId}
+                      onChange={(e) => setLinkFolderId(e.target.value)}
+                      className="ds-select"
+                    >
+                      <option value="">-- Yeni müşteri adı gir --</option>
+                      {folders.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {!linkFolderId && (
+                    <div className="ds-field">
+                      <label className="ds-label">Müşteri adı</label>
+                      <input
+                        required
+                        value={linkCustomerName}
+                        onChange={(e) => setLinkCustomerName(e.target.value)}
+                        placeholder="Örn: Örnek A.Ş."
+                        className="ds-input"
+                      />
+                    </div>
+                  )}
+                  <div className="ds-field">
+                    <label className="ds-label">Makine adı</label>
+                    <input
+                      required
+                      value={linkAlias}
+                      onChange={(e) => setLinkAlias(e.target.value)}
+                      placeholder="Örn: Ana Sunucu"
+                      className="ds-input"
+                    />
+                  </div>
+                  {actorPerms.canCreateServiceLinks && (
+                    <div className="ds-field">
+                      <label className="ds-label">Kurulum türü</label>
+                      <select
+                        value={linkInstallType}
+                        onChange={(e) => setLinkInstallType(e.target.value === 'service' ? 'service' : 'exe')}
+                        className="ds-select"
+                      >
+                        <option value="exe">EXE (Standart İstemci)</option>
+                        <option value="service">Servis (Windows Servisi)</option>
+                      </select>
+                    </div>
+                  )}
+                  <div className="ds-field">
+                    <label className="ds-label">
+                      {linkInstallType === 'service'
+                        ? 'Otomatik erişim şifresi (Zorunlu, en az 4 karakter)'
+                        : 'Otomatik şifre (isteğe bağlı)'}
+                    </label>
+                    <input
+                      required={linkInstallType === 'service'}
+                      minLength={linkInstallType === 'service' ? 4 : undefined}
+                      value={linkPass}
+                      onChange={(e) => setLinkPass(e.target.value)}
+                      placeholder={linkInstallType === 'service' ? 'En az 4 karakterli şifre' : 'Boş bırakılabilir'}
+                      className="ds-input"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                  <button
+                    type="button"
+                    onClick={() => setCreateLinkModalOpen(false)}
+                    className="ds-btn ds-btn-secondary"
+                  >
+                    Vazgeç
+                  </button>
+                  <button type="submit" className="ds-btn ds-btn-primary">
+                    Link Oluştur
+                  </button>
+                </div>
+              </>
+            )}
           </form>
         </div>
       )}

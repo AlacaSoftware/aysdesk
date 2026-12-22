@@ -7,7 +7,74 @@ import type {
   HostOrgConsent,
 } from '@aysdesk/shared';
 
-export type ProUserRole = 'owner' | 'admin' | 'agent';
+export type ProUserRole = 'owner' | 'superadmin' | 'admin' | 'agent';
+
+export interface ProUserPermissions {
+  canUseSavedPassword: boolean;
+  canViewSavedPasswords: boolean;
+  canConnectServices: boolean;
+  canManageLinks: boolean;
+  canCreateServiceLinks: boolean;
+  canManageDevices: boolean;
+  canViewLogs: boolean;
+  canManageTeam: boolean;
+  canManagePermissions: boolean;
+  canManageIntegration: boolean;
+}
+
+export const ALL_TRUE_PERMISSIONS: ProUserPermissions = {
+  canUseSavedPassword: true,
+  canViewSavedPasswords: true,
+  canConnectServices: true,
+  canManageLinks: true,
+  canCreateServiceLinks: true,
+  canManageDevices: true,
+  canViewLogs: true,
+  canManageTeam: true,
+  canManagePermissions: true,
+  canManageIntegration: true,
+};
+
+export const AGENT_DEFAULT_PERMISSIONS: ProUserPermissions = {
+  canUseSavedPassword: false,
+  canViewSavedPasswords: false,
+  canConnectServices: false,
+  canManageLinks: false,
+  canCreateServiceLinks: false,
+  canManageDevices: false,
+  canViewLogs: false,
+  canManageTeam: false,
+  canManagePermissions: false,
+  canManageIntegration: false,
+};
+
+export function isSuperAdminRole(role: ProUserRole): boolean {
+  return role === 'owner' || role === 'superadmin';
+}
+
+export function resolveUserPermissions(user: Pick<ProUser, 'role' | 'canUseSavedPassword' | 'permissions'>): ProUserPermissions {
+  if (isSuperAdminRole(user.role)) {
+    return { ...ALL_TRUE_PERMISSIONS };
+  }
+  if (user.role === 'admin') {
+    const merged: ProUserPermissions = {
+      ...ALL_TRUE_PERMISSIONS,
+      ...(user.permissions || {}),
+    };
+    if (user.permissions?.canUseSavedPassword === undefined && user.canUseSavedPassword !== undefined) {
+      merged.canUseSavedPassword = Boolean(user.canUseSavedPassword);
+    }
+    return merged;
+  }
+  const merged: ProUserPermissions = {
+    ...AGENT_DEFAULT_PERMISSIONS,
+    ...(user.permissions || {}),
+  };
+  if (user.permissions?.canUseSavedPassword === undefined) {
+    merged.canUseSavedPassword = Boolean(user.canUseSavedPassword);
+  }
+  return merged;
+}
 
 export interface ProOrganization {
   id: string;
@@ -34,6 +101,7 @@ export interface ProUser {
   allowedFolderIds?: string[];
   allowedDeviceIds?: string[];
   canUseSavedPassword?: boolean;
+  permissions?: Partial<ProUserPermissions>;
   createdAt: string;
   lastLoginAt?: string;
 }
@@ -59,6 +127,7 @@ export interface ProDevice {
   appVersion?: string;
   encryptedPassword?: string;
   notes?: string;
+  isService?: boolean;
   lastEnrolledAt?: string;
   lastConnectedAt?: string;
   createdAt: string;
@@ -564,24 +633,37 @@ export function createOrganizationUser(input: {
   allowedFolderIds?: string[];
   allowedDeviceIds?: string[];
   canUseSavedPassword?: boolean;
+  permissions?: Partial<ProUserPermissions>;
 }): ProUser {
   const db = loadDb();
   const email = input.email.trim().toLowerCase();
   if (db.users.some((u) => u.email === email)) {
     throw new Error('Bu e-posta adresi zaten bir organizasyona kayıtlıdır. Bir e-posta yalnızca tek bir organizasyonda kullanılabilir.');
   }
+  const resolvedRole: ProUserRole = input.role === 'owner' ? 'admin' : input.role;
+  const basePerms: ProUserPermissions =
+    resolvedRole === 'superadmin'
+      ? { ...ALL_TRUE_PERMISSIONS }
+      : resolvedRole === 'admin'
+        ? { ...ALL_TRUE_PERMISSIONS, ...(input.permissions || {}) }
+        : {
+            ...AGENT_DEFAULT_PERMISSIONS,
+            ...(input.permissions || {}),
+            canUseSavedPassword: input.permissions?.canUseSavedPassword ?? Boolean(input.canUseSavedPassword),
+          };
   const user: ProUser = {
     id: crypto.randomUUID(),
     organizationId: input.organizationId,
     email,
     fullName: input.fullName.trim() || email,
-    role: input.role === 'owner' ? 'admin' : input.role,
+    role: resolvedRole,
     passwordHash: hashPassword(input.password),
     isActive: true,
     tokenVersion: 1,
     allowedFolderIds: Array.isArray(input.allowedFolderIds) ? Array.from(new Set(input.allowedFolderIds)) : [],
     allowedDeviceIds: Array.isArray(input.allowedDeviceIds) ? Array.from(new Set(input.allowedDeviceIds)) : [],
-    canUseSavedPassword: Boolean(input.canUseSavedPassword),
+    canUseSavedPassword: basePerms.canUseSavedPassword,
+    permissions: basePerms,
     createdAt: new Date().toISOString(),
   };
   db.users.push(user);
@@ -600,6 +682,7 @@ export function updateOrganizationUser(
     allowedFolderIds?: string[];
     allowedDeviceIds?: string[];
     canUseSavedPassword?: boolean;
+    permissions?: Partial<ProUserPermissions>;
   },
 ): ProUser | null {
   const db = loadDb();
@@ -611,7 +694,7 @@ export function updateOrganizationUser(
   if (patch.role && user.role !== 'owner') {
     user.role = patch.role === 'owner' ? 'admin' : patch.role;
   }
-  if (typeof patch.isActive === 'boolean' && user.role !== 'owner') {
+  if (typeof patch.isActive === 'boolean' && !isSuperAdminRole(user.role)) {
     user.isActive = patch.isActive;
     if (!patch.isActive) user.tokenVersion += 1;
   }
@@ -625,8 +708,25 @@ export function updateOrganizationUser(
   if (Array.isArray(patch.allowedDeviceIds) && user.role === 'agent') {
     user.allowedDeviceIds = Array.from(new Set(patch.allowedDeviceIds));
   }
-  if (typeof patch.canUseSavedPassword === 'boolean' && user.role === 'agent') {
-    user.canUseSavedPassword = patch.canUseSavedPassword;
+  if (!isSuperAdminRole(user.role)) {
+    const currentPerms = resolveUserPermissions(user);
+    if (patch.permissions && typeof patch.permissions === 'object') {
+      const nextPerms: ProUserPermissions = { ...currentPerms };
+      for (const k of Object.keys(ALL_TRUE_PERMISSIONS) as (keyof ProUserPermissions)[]) {
+        if (typeof patch.permissions[k] === 'boolean') {
+          nextPerms[k] = patch.permissions[k] as boolean;
+        }
+      }
+      user.permissions = nextPerms;
+      user.canUseSavedPassword = nextPerms.canUseSavedPassword;
+    } else if (typeof patch.canUseSavedPassword === 'boolean') {
+      const nextPerms: ProUserPermissions = {
+        ...currentPerms,
+        canUseSavedPassword: patch.canUseSavedPassword,
+      };
+      user.permissions = nextPerms;
+      user.canUseSavedPassword = patch.canUseSavedPassword;
+    }
   }
   saveDb();
   return user;
@@ -637,7 +737,7 @@ export function canUserAccessDevice(
   device: Pick<ProDevice, 'id' | 'folderId'>,
   orgFolders: ProFolder[],
 ): boolean {
-  if (user.role === 'owner' || user.role === 'admin') return true;
+  if (user.role === 'owner' || user.role === 'superadmin' || user.role === 'admin') return true;
   const devSet = new Set(user.allowedDeviceIds || []);
   if (devSet.has(device.id)) return true;
 
@@ -660,7 +760,7 @@ export function filterWorkspaceForUser(
   folders: ProFolder[],
   devices: ProDevice[],
 ): { folders: ProFolder[]; devices: ProDevice[] } {
-  if (user.role === 'owner' || user.role === 'admin') {
+  if (user.role === 'owner' || user.role === 'superadmin' || user.role === 'admin') {
     return { folders, devices };
   }
   const visibleDevices = devices.filter((d) => canUserAccessDevice(user, d, folders));
@@ -696,7 +796,7 @@ export function filterWorkspaceForUser(
 
 export function deleteOrganizationUser(orgId: string, userId: string): boolean {
   const db = loadDb();
-  const idx = db.users.findIndex((u) => u.id === userId && u.organizationId === orgId && u.role !== 'owner');
+  const idx = db.users.findIndex((u) => u.id === userId && u.organizationId === orgId && !isSuperAdminRole(u.role));
   if (idx < 0) return false;
   db.users.splice(idx, 1);
   saveDb();
@@ -832,6 +932,7 @@ export function upsertOrganizationDevice(input: {
   unattendedPassword?: string;
   updatePassword?: boolean;
   notes?: string;
+  isService?: boolean;
   enrolledAt?: string;
 }): ProDevice {
   const db = loadDb();
@@ -851,6 +952,7 @@ export function upsertOrganizationDevice(input: {
       existing.encryptedPassword = encryptSecret(input.unattendedPassword);
     }
     if (input.notes !== undefined) existing.notes = input.notes.trim().slice(0, 20) || undefined;
+    if (typeof input.isService === 'boolean') existing.isService = input.isService;
     if (input.enrolledAt) existing.lastEnrolledAt = input.enrolledAt;
     existing.updatedAt = now;
     saveDb();
@@ -868,6 +970,7 @@ export function upsertOrganizationDevice(input: {
     appVersion: input.appVersion?.trim() || undefined,
     encryptedPassword: encryptSecret(input.unattendedPassword),
     notes: input.notes?.trim().slice(0, 20) || undefined,
+    isService: Boolean(input.isService),
     lastEnrolledAt: input.enrolledAt,
     createdAt: now,
     updatedAt: now,

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="96" fill="#FFFFFF" />
+  <rect x="8" y="8" width="496" height="496" rx="88" stroke="#E5E7EB" stroke-width="12" />
+  <path
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M156 80H334L448 408L344 464L224 352L154 464H66L152 292L76 224L174 252L244 126L156 80ZM322 236L258 302L330 338L322 236Z"
+    fill="#DC2626"
+  />
+</svg>

@@ -22,6 +22,7 @@ import {
   getActiveProUserFromToken,
   getOrganizationById,
   getValidProEnrollLink,
+  isSuperAdminRole,
   listOrganizationConnectionLogs,
   listOrganizationDevices,
   listOrganizationEnrollLinks,
@@ -30,6 +31,7 @@ import {
   markProEnrollLinkUsed,
   normalizeAysId,
   registerProOrganization,
+  resolveUserPermissions,
   signProToken,
   updateOrganizationDevice,
   updateOrganizationIntegration,
@@ -38,6 +40,7 @@ import {
   verifyPassword,
   type ProOrganization,
   type ProUser,
+  type ProUserPermissions,
   type ProUserRole,
 } from './proStore.js';
 import { validateWebhookUrl } from './security.js';
@@ -102,6 +105,7 @@ export interface ProRoutesDeps {
 }
 
 function sanitizeUser(u: ProUser) {
+  const perms = resolveUserPermissions(u);
   return {
     id: u.id,
     organizationId: u.organizationId,
@@ -111,7 +115,8 @@ function sanitizeUser(u: ProUser) {
     isActive: u.isActive,
     allowedFolderIds: u.allowedFolderIds || [],
     allowedDeviceIds: u.allowedDeviceIds || [],
-    canUseSavedPassword: u.role === 'owner' || u.role === 'admin' || Boolean(u.canUseSavedPassword),
+    canUseSavedPassword: perms.canUseSavedPassword,
+    permissions: perms,
     createdAt: u.createdAt,
     lastLoginAt: u.lastLoginAt || null,
   };
@@ -209,12 +214,19 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     next();
   };
 
-  const requireAdmin = (req: AuthedProRequest, res: Response, next: NextFunction) => {
-    if (!req.proUser || (req.proUser.role !== 'owner' && req.proUser.role !== 'admin')) {
-      res.status(403).json({ error: 'Bu işlem için yönetici yetkisi gerekir.' });
-      return;
-    }
-    next();
+  const requirePerm = (key: keyof ProUserPermissions) => {
+    return (req: AuthedProRequest, res: Response, next: NextFunction) => {
+      if (!req.proUser) {
+        res.status(401).json({ error: 'Oturum gerekli.' });
+        return;
+      }
+      const perms = resolveUserPermissions(req.proUser);
+      if (!perms[key]) {
+        res.status(403).json({ error: 'Bu işlem için yetkiniz bulunmuyor.' });
+        return;
+      }
+      next();
+    };
   };
 
   const requireIntegrationKey = (req: IntegrationRequest, res: Response, next: NextFunction) => {
@@ -374,7 +386,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
 
   app.get('/api/pro/workspace', requireProAuth, (req: AuthedProRequest, res) => {
     const orgId = req.proOrg!.id;
-    const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
+    const actorPerms = resolveUserPermissions(req.proUser!);
     const onlineSet = deps.getOnlinePeerIds();
     const allFolders = listOrganizationFolders(orgId);
     const allDevices = listOrganizationDevices(orgId);
@@ -400,8 +412,9 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
           windowsUser: d.windowsUser || null,
           appVersion: d.appVersion || null,
           hasPassword: Boolean(d.encryptedPassword),
-          unattendedPassword: isAdmin ? decryptSecret(d.encryptedPassword) || null : null,
+          unattendedPassword: actorPerms.canViewSavedPasswords ? decryptSecret(d.encryptedPassword) || null : null,
           notes: d.notes || null,
+          isService: Boolean(d.isService),
           online: onlineSet.has(d.aysDeskId),
           lastEnrolledAt: d.lastEnrolledAt || null,
           lastConnectedAt: d.lastConnectedAt || null,
@@ -440,13 +453,8 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     });
   });
 
-  // Bağlantı loglarını yalnızca admin yetkisindekiler (owner/admin) görüntüleyebilir
-  app.get('/api/pro/logs', requireProAuth, (req: AuthedProRequest, res) => {
-    const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
-    if (!isAdmin) {
-      res.status(403).json({ error: 'Bağlantı geçmişini yalnızca yöneticiler görüntüleyebilir.' });
-      return;
-    }
+  // Bağlantı loglarını canViewLogs yetkisine sahip kullanıcılar görüntüleyebilir
+  app.get('/api/pro/logs', requireProAuth, requirePerm('canViewLogs'), (req: AuthedProRequest, res) => {
 
     const userId = typeof req.query.userId === 'string' && req.query.userId.trim()
       ? req.query.userId.trim()
@@ -476,7 +484,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     res.json({ logs, users });
   });
 
-  app.post('/api/pro/folders', requireProAuth, (req: AuthedProRequest, res) => {
+  app.post('/api/pro/folders', requireProAuth, requirePerm('canManageDevices'), (req: AuthedProRequest, res) => {
     const body = req.body as { name?: string; parentId?: string | null; externalCode?: string };
     if (!body?.name?.trim()) {
       res.status(400).json({ error: 'Klasör / müşteri adı zorunludur.' });
@@ -492,7 +500,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     res.json(folder);
   });
 
-  app.delete('/api/pro/folders/:id', requireProAuth, (req: AuthedProRequest, res) => {
+  app.delete('/api/pro/folders/:id', requireProAuth, requirePerm('canManageDevices'), (req: AuthedProRequest, res) => {
     const ok = deleteOrganizationFolder(req.proOrg!.id, String(req.params.id || ''));
     if (!ok) {
       res.status(404).json({ error: 'Klasör bulunamadı.' });
@@ -502,7 +510,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     res.json({ ok: true });
   });
 
-  app.post('/api/pro/devices', requireProAuth, (req: AuthedProRequest, res) => {
+  app.post('/api/pro/devices', requireProAuth, requirePerm('canManageDevices'), (req: AuthedProRequest, res) => {
     const body = req.body as {
       folderId?: string;
       folderName?: string;
@@ -536,8 +544,8 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     res.json(dev);
   });
 
-  app.patch('/api/pro/devices/:id', requireProAuth, (req: AuthedProRequest, res) => {
-    const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
+  app.patch('/api/pro/devices/:id', requireProAuth, requirePerm('canManageDevices'), (req: AuthedProRequest, res) => {
+    const actorPerms = resolveUserPermissions(req.proUser!);
     const body = req.body as {
       folderId?: string;
       aysDeskId?: string;
@@ -551,8 +559,8 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       aysDeskId: body?.aysDeskId,
       machineAlias: body?.machineAlias,
       notes: body?.notes,
-      unattendedPassword: isAdmin ? body?.unattendedPassword : undefined,
-      updatePassword: isAdmin ? Boolean(body?.updatePassword) : false,
+      unattendedPassword: actorPerms.canViewSavedPasswords ? body?.unattendedPassword : undefined,
+      updatePassword: actorPerms.canViewSavedPasswords ? Boolean(body?.updatePassword) : false,
     });
     if (!updated) {
       res.status(404).json({ error: 'Cihaz bulunamadı.' });
@@ -565,12 +573,13 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       aysDeskId: updated.aysDeskId,
       machineAlias: updated.machineAlias,
       hasPassword: Boolean(updated.encryptedPassword),
-      unattendedPassword: isAdmin ? decryptSecret(updated.encryptedPassword) || null : null,
+      unattendedPassword: actorPerms.canViewSavedPasswords ? decryptSecret(updated.encryptedPassword) || null : null,
       notes: updated.notes || null,
+      isService: Boolean(updated.isService),
     });
   });
 
-  app.delete('/api/pro/devices/:id', requireProAuth, (req: AuthedProRequest, res) => {
+  app.delete('/api/pro/devices/:id', requireProAuth, requirePerm('canManageDevices'), (req: AuthedProRequest, res) => {
     const ok = deleteOrganizationDevice(req.proOrg!.id, String(req.params.id || ''));
     if (!ok) {
       res.status(404).json({ error: 'Cihaz bulunamadı.' });
@@ -581,11 +590,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
   });
 
   app.post('/api/pro/devices/:id/saved-password', requireProAuth, (req: AuthedProRequest, res) => {
-    const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
-    if (!isAdmin && !req.proUser!.canUseSavedPassword) {
-      res.status(403).json({ error: 'Kayıtlı şifre ile doğrudan bağlanma yetkiniz bulunmuyor.' });
-      return;
-    }
+    const actorPerms = resolveUserPermissions(req.proUser!);
     const orgId = req.proOrg!.id;
     const allFolders = listOrganizationFolders(orgId);
     const allDevices = listOrganizationDevices(orgId);
@@ -598,13 +603,21 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       res.status(403).json({ error: 'Bu cihaza erişim yetkiniz bulunmuyor.' });
       return;
     }
+    if (device.isService && !actorPerms.canConnectServices) {
+      res.status(403).json({ error: 'Servis kurulu cihazlara bağlanma yetkiniz bulunmuyor.' });
+      return;
+    }
+    if (!actorPerms.canUseSavedPassword) {
+      res.status(403).json({ error: 'Kayıtlı şifre ile doğrudan bağlanma yetkiniz bulunmuyor.' });
+      return;
+    }
     res.json({
       unattendedPassword: decryptSecret(device.encryptedPassword) || null,
     });
   });
 
-  app.post('/api/pro/enroll-links', requireProAuth, (req: AuthedProRequest, res) => {
-    const isAdmin = req.proUser!.role === 'owner' || req.proUser!.role === 'admin';
+  app.post('/api/pro/enroll-links', requireProAuth, requirePerm('canManageLinks'), (req: AuthedProRequest, res) => {
+    const actorPerms = resolveUserPermissions(req.proUser!);
     const body = req.body as {
       folderId?: string;
       customerName?: string;
@@ -618,9 +631,15 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       return;
     }
     const installType = body.installType === 'service' ? 'service' : 'exe';
-    if (installType === 'service' && !isAdmin) {
-      res.status(403).json({ error: 'Servis kurulum linki oluşturma yetkisi yalnızca yöneticilere aittir.' });
-      return;
+    if (installType === 'service') {
+      if (!actorPerms.canCreateServiceLinks) {
+        res.status(403).json({ error: 'Servis kurulum linki oluşturma yetkiniz bulunmuyor.' });
+        return;
+      }
+      if (!body.presetPassword?.trim() || body.presetPassword.trim().length < 4) {
+        res.status(400).json({ error: 'Servis kurulum linki için en az 4 karakterli şifre zorunludur.' });
+        return;
+      }
     }
     const folders = listOrganizationFolders(req.proOrg!.id);
     let folder = body.folderId ? folders.find((f) => f.id === body.folderId) : undefined;
@@ -654,7 +673,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     });
   });
 
-  app.delete('/api/pro/enroll-links/:code', requireProAuth, (req: AuthedProRequest, res) => {
+  app.delete('/api/pro/enroll-links/:code', requireProAuth, requirePerm('canManageLinks'), (req: AuthedProRequest, res) => {
     const ok = deleteProEnrollLink(req.proOrg!.id, String(req.params.code || ''));
     if (!ok) {
       res.status(404).json({ error: 'İndirme linki bulunamadı.' });
@@ -664,13 +683,18 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     res.json({ ok: true });
   });
 
-  // Ekip / Kullanıcı Yönetimi (Admin & Owner)
-  app.get('/api/pro/users', requireProAuth, requireAdmin, (req: AuthedProRequest, res) => {
+  // Ekip / Kullanıcı Yönetimi
+  app.get('/api/pro/users', requireProAuth, (req: AuthedProRequest, res) => {
+    const perms = resolveUserPermissions(req.proUser!);
+    if (!perms.canManageTeam && !perms.canManagePermissions) {
+      res.status(403).json({ error: 'Ekip veya yetki listesini görüntüleme yetkiniz yok.' });
+      return;
+    }
     const users = listOrganizationUsers(req.proOrg!.id).map(sanitizeUser);
     res.json({ users });
   });
 
-  app.post('/api/pro/users', requireProAuth, requireAdmin, (req: AuthedProRequest, res) => {
+  app.post('/api/pro/users', requireProAuth, requirePerm('canManageTeam'), (req: AuthedProRequest, res) => {
     const body = req.body as {
       email?: string;
       fullName?: string;
@@ -679,9 +703,14 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       allowedFolderIds?: string[];
       allowedDeviceIds?: string[];
       canUseSavedPassword?: boolean;
+      permissions?: Partial<ProUserPermissions>;
     };
     if (!body?.email?.trim() || !body?.password || body.password.length < 6) {
       res.status(400).json({ error: 'Geçerli e-posta ve en az 6 karakterli şifre zorunludur.' });
+      return;
+    }
+    if (body.role === 'superadmin' && !isSuperAdminRole(req.proUser!.role)) {
+      res.status(403).json({ error: 'Süper Admin rolünde kullanıcıyı yalnızca Süper Admin oluşturabilir.' });
       return;
     }
     try {
@@ -694,6 +723,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
         allowedFolderIds: body.allowedFolderIds,
         allowedDeviceIds: body.allowedDeviceIds,
         canUseSavedPassword: body.canUseSavedPassword,
+        permissions: body.permissions,
       });
       res.json({ user: sanitizeUser(created) });
     } catch (err) {
@@ -701,7 +731,22 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     }
   });
 
-  app.patch('/api/pro/users/:id', requireProAuth, requireAdmin, (req: AuthedProRequest, res) => {
+  app.patch('/api/pro/users/:id', requireProAuth, (req: AuthedProRequest, res) => {
+    const actorPerms = resolveUserPermissions(req.proUser!);
+    if (!actorPerms.canManageTeam && !actorPerms.canManagePermissions) {
+      res.status(403).json({ error: 'Kullanıcı veya yetki düzenleme izniniz yok.' });
+      return;
+    }
+    const targetId = String(req.params.id || '');
+    const targetUser = listOrganizationUsers(req.proOrg!.id).find((u) => u.id === targetId);
+    if (!targetUser) {
+      res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
+      return;
+    }
+    if (isSuperAdminRole(targetUser.role) && !isSuperAdminRole(req.proUser!.role)) {
+      res.status(403).json({ error: 'Admin kullanıcılar Süper Admin hesabını veya yetkilerini değiştiremez.' });
+      return;
+    }
     const body = req.body as {
       fullName?: string;
       role?: ProUserRole;
@@ -710,8 +755,27 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       allowedFolderIds?: string[];
       allowedDeviceIds?: string[];
       canUseSavedPassword?: boolean;
+      permissions?: Partial<ProUserPermissions>;
     };
-    const updated = updateOrganizationUser(req.proOrg!.id, String(req.params.id || ''), body || {});
+    if (body?.role === 'superadmin' && !isSuperAdminRole(req.proUser!.role)) {
+      res.status(403).json({ error: 'Süper Admin rolünü yalnızca Süper Admin atayabilir.' });
+      return;
+    }
+    if (
+      (body?.permissions !== undefined ||
+        body?.canUseSavedPassword !== undefined ||
+        body?.allowedFolderIds !== undefined ||
+        body?.allowedDeviceIds !== undefined) &&
+      !actorPerms.canManagePermissions
+    ) {
+      res.status(403).json({ error: 'Erişim yetkilerini düzenleme izniniz yok.' });
+      return;
+    }
+    if (targetUser.role === 'admin' && body?.permissions && !isSuperAdminRole(req.proUser!.role)) {
+      res.status(403).json({ error: 'Admin rolündeki kullanıcıların yetkilerini yalnızca Süper Admin değiştirebilir.' });
+      return;
+    }
+    const updated = updateOrganizationUser(req.proOrg!.id, targetId, body || {});
     if (!updated) {
       res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
       return;
@@ -720,17 +784,27 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     res.json({ user: sanitizeUser(updated) });
   });
 
-  app.delete('/api/pro/users/:id', requireProAuth, requireAdmin, (req: AuthedProRequest, res) => {
-    const ok = deleteOrganizationUser(req.proOrg!.id, String(req.params.id || ''));
+  app.delete('/api/pro/users/:id', requireProAuth, requirePerm('canManageTeam'), (req: AuthedProRequest, res) => {
+    const targetId = String(req.params.id || '');
+    const targetUser = listOrganizationUsers(req.proOrg!.id).find((u) => u.id === targetId);
+    if (!targetUser) {
+      res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
+      return;
+    }
+    if (isSuperAdminRole(targetUser.role)) {
+      res.status(403).json({ error: 'Süper Admin veya kurucu hesap silinemez.' });
+      return;
+    }
+    const ok = deleteOrganizationUser(req.proOrg!.id, targetId);
     if (!ok) {
-      res.status(400).json({ error: 'Kullanıcı silinemedi (sahip hesap silinemez).' });
+      res.status(400).json({ error: 'Kullanıcı silinemedi.' });
       return;
     }
     res.json({ ok: true });
   });
 
   // Organizasyon Entegrasyon Ayarları (API Key & Webhook)
-  app.get('/api/pro/org/integration', requireProAuth, requireAdmin, (req: AuthedProRequest, res) => {
+  app.get('/api/pro/org/integration', requireProAuth, requirePerm('canManageIntegration'), (req: AuthedProRequest, res) => {
     const org = getOrganizationById(req.proOrg!.id)!;
     res.json({
       organizationId: org.id,
@@ -741,7 +815,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     });
   });
 
-  app.patch('/api/pro/org/integration', requireProAuth, requireAdmin, (req: AuthedProRequest, res) => {
+  app.patch('/api/pro/org/integration', requireProAuth, requirePerm('canManageIntegration'), (req: AuthedProRequest, res) => {
     const body = req.body as { name?: string; webhookUrl?: string; webhookSecret?: string; rotateApiKey?: boolean };
     if (typeof body?.webhookUrl === 'string' && body.webhookUrl.trim()) {
       const check = validateWebhookUrl(body.webhookUrl);
@@ -764,7 +838,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     });
   });
 
-  app.post('/api/pro/org/integration/test', requireProAuth, requireAdmin, async (req: AuthedProRequest, res) => {
+  app.post('/api/pro/org/integration/test', requireProAuth, requirePerm('canManageIntegration'), async (req: AuthedProRequest, res) => {
     const org = getOrganizationById(req.proOrg!.id)!;
     const body = req.body as { webhookUrl?: string; webhookSecret?: string };
     const targetUrl = (body?.webhookUrl ?? org.webhookUrl ?? '').trim();
@@ -1037,6 +1111,7 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
       appVersion: body.appVersion,
       unattendedPassword: effectivePassword || undefined,
       updatePassword: Boolean(effectivePassword),
+      isService: link.installType === 'service',
       enrolledAt: nowIso,
     });
     markProEnrollLinkUsed(link.code, aysDeskId);
