@@ -206,6 +206,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   const [regAcceptedTerms, setRegAcceptedTerms] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [showRegPass, setShowRegPass] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [directCode, setDirectCode] = useState('');
@@ -286,6 +288,10 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     newPassword: string;
   } | null>(null);
   const [savingEditUser, setSavingEditUser] = useState(false);
+  const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   useEffect(() => {
     if (!toast) return;
@@ -643,6 +649,36 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       notify('Kullanıcı bilgileri güncellendi.');
     } finally {
       setSavingEditUser(false);
+    }
+  };
+
+  const handleDeleteOwnAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session) return;
+    setDeleteAccountError(null);
+    if (!deleteAccountPassword) {
+      setDeleteAccountError('İşlemi onaylamak için şifrenizi girin.');
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      const res = await fetch(`${api}/api/pro/auth/account`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+        body: JSON.stringify({ password: deleteAccountPassword }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setDeleteAccountError(data.error || 'Hesap silinemedi.');
+        return;
+      }
+      setDeleteAccountModalOpen(false);
+      setDeleteAccountPassword('');
+      handleLogout();
+    } catch {
+      setDeleteAccountError('Sunucuya ulaşılamadı.');
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -1022,21 +1058,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   // =========================================================================
   if (!session) {
     return (
-      <div style={{ width: '100%', maxWidth: '640px', margin: '0 auto', padding: 'var(--space-24) var(--container-pad)' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
-          <button
-            type="button"
-            onClick={() => {
-              setRegError(null);
-              setRegisterModalOpen(true);
-            }}
-            className="ds-btn ds-btn-secondary"
-            style={{ height: '38px', fontSize: '13px' }}
-          >
-            <UserPlus size={15} />
-            <span>Yeni Organizasyon Oluştur</span>
-          </button>
-        </div>
+      <div className="ds-pro-login" style={{ width: '100%', maxWidth: '640px', margin: '0 auto', padding: 'var(--space-24) var(--container-pad)' }}>
 
         <form onSubmit={handleLogin} className="ds-card" style={{ maxWidth: '440px', margin: '0 auto', gap: 'var(--space-16)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1074,15 +1096,27 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
 
           <div className="ds-field">
             <label htmlFor="pro-pass" className="ds-label">Şifre</label>
-            <input
-              id="pro-pass"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="ds-input"
-            />
+            <div className="ds-pass-wrap">
+              <input
+                id="pro-pass"
+                type={showLoginPass ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="ds-input"
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                className="ds-pass-toggle"
+                onClick={() => setShowLoginPass((v) => !v)}
+                aria-label={showLoginPass ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                aria-pressed={showLoginPass}
+              >
+                {showLoginPass ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
 
           <button
@@ -1123,6 +1157,23 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             </div>
           )}
         </form>
+
+        {!isDesktopPro && (
+          <div className="ds-pro-register">
+            <span>Ekibiniz henüz kayıtlı değil mi?</span>
+            <button
+              type="button"
+              onClick={() => {
+                setRegError(null);
+                setRegisterModalOpen(true);
+              }}
+              className="ds-btn ds-btn-secondary"
+            >
+              <UserPlus size={16} aria-hidden="true" />
+              <span>Yeni Organizasyon Oluştur</span>
+            </button>
+          </div>
+        )}
 
         {registerModalOpen && (
           <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
@@ -1215,7 +1266,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     <label htmlFor="reg-pass" className="ds-label">Şifre (en az 6)</label>
                     <input
                       id="reg-pass"
-                      type="password"
+                      type={showRegPass ? 'text' : 'password'}
                       required
                       minLength={6}
                       value={regPassword}
@@ -1228,7 +1279,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     <label htmlFor="reg-pass2" className="ds-label">Şifre Tekrarı</label>
                     <input
                       id="reg-pass2"
-                      type="password"
+                      type={showRegPass ? 'text' : 'password'}
                       required
                       minLength={6}
                       value={regPasswordConfirm}
@@ -1238,6 +1289,15 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     />
                   </div>
                 </div>
+                <button
+                  type="button"
+                  className="ds-pass-show"
+                  onClick={() => setShowRegPass((v) => !v)}
+                  aria-pressed={showRegPass}
+                >
+                  {showRegPass ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                  <span>{showRegPass ? 'Şifreleri gizle' : 'Şifreleri göster'}</span>
+                </button>
 
                 <div
                   className="rounded-[8px] border border-[var(--border)] p-3 text-xs space-y-1.5 max-h-36 overflow-y-auto"
@@ -1718,6 +1778,27 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
             >
               <LogOut size={15} className="shrink-0" />
               <span>Çıkış</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteAccountError(null);
+                setDeleteAccountPassword('');
+                setDeleteAccountModalOpen(true);
+              }}
+              style={{
+                gridColumn: '1 / -1',
+                background: 'transparent',
+                border: 0,
+                padding: '4px 0',
+                fontSize: '12px',
+                color: 'var(--text-muted)',
+                textDecoration: 'underline',
+                cursor: 'pointer',
+              }}
+            >
+              Hesabımı kalıcı olarak sil
             </button>
           </div>
         )}
@@ -3462,6 +3543,73 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Hesabı Kalıcı Olarak Silme Modalı (Apple 5.1.1(v)) */}
+      {deleteAccountModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleDeleteOwnAccount}
+            className="ds-card w-full max-w-md space-y-4"
+            style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+              <h3 className="ds-h3" style={{ color: 'var(--danger)' }}>
+                Hesabı Kalıcı Olarak Sil
+              </h3>
+              <button
+                type="button"
+                aria-label="Kapat"
+                onClick={() => setDeleteAccountModalOpen(false)}
+                className="ds-icon-btn"
+                style={{ width: '34px', height: '34px', border: 0 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="ds-muted" style={{ fontSize: '13px', lineHeight: 1.5 }}>
+              {session.user.role === 'owner'
+                ? 'Organizasyon sahibi olduğunuz için hesabınızı sildiğinizde organizasyonunuz, kayıtlı cihazlar, kurulum linkleri ve tüm alt kullanıcı hesapları kalıcı olarak silinecektir. Bu işlem geri alınamaz.'
+                : 'Pro kullanıcı hesabınız ve erişim yetkileriniz kalıcı olarak silinecektir. Bu işlem geri alınamaz.'}
+            </p>
+            {deleteAccountError && (
+              <p role="alert" className="ds-field-error">
+                {deleteAccountError}
+              </p>
+            )}
+            <div className="ds-field">
+              <label htmlFor="del-acc-pass" className="ds-label">
+                Onaylamak için şifrenizi girin
+              </label>
+              <input
+                id="del-acc-pass"
+                type="password"
+                required
+                value={deleteAccountPassword}
+                onChange={(e) => setDeleteAccountPassword(e.target.value)}
+                placeholder="••••••••"
+                className="ds-input"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+              <button
+                type="button"
+                onClick={() => setDeleteAccountModalOpen(false)}
+                className="ds-btn ds-btn-secondary"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="submit"
+                disabled={deletingAccount}
+                className="ds-btn ds-btn-primary"
+                style={{ backgroundColor: 'var(--danger)', borderColor: 'var(--danger)' }}
+              >
+                {deletingAccount ? 'Siliniyor...' : 'Hesabımı Kalıcı Sil'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

@@ -1154,3 +1154,59 @@ test('proStore: telefon/KVKK kaydı ve aynı e-postanın yalnızca tek bir organ
     });
   }, /tek bir organizasyonda/);
 });
+
+test('proStore: deleteProAccount şifre doğrular, agent kendini ve owner tüm organizasyonu kalıcı siler', async () => {
+  const {
+    registerProOrganization,
+    createOrganizationUser,
+    deleteProAccount,
+    listOrganizationUsers,
+    getOrganizationById,
+  } = await import('../server/src/proStore.js');
+
+  const uniq = Date.now() + 99;
+  const ownerEmail = `del-owner-${uniq}@org.local`;
+  const agentEmail = `del-agent-${uniq}@org.local`;
+
+  const org = registerProOrganization({
+    organizationName: `Silinecek Org ${uniq}`,
+    fullName: 'Owner',
+    phone: '05550001122',
+    email: ownerEmail,
+    password: 'StrongPass!1',
+    acceptedTerms: true,
+  });
+
+  const agent = createOrganizationUser({
+    organizationId: org.organization.id,
+    email: agentEmail,
+    fullName: 'Agent',
+    password: 'AgentPass!1',
+    role: 'agent',
+  });
+
+  // Hatalı şifre reddedilmeli
+  assert.throws(() => deleteProAccount(org.organization.id, agent.id, 'WrongPass'), /Şifre hatalı/);
+
+  // Agent hesabını sildiğinde yalnız kendisi silinir, organizasyon kalır
+  const resAgent = deleteProAccount(org.organization.id, agent.id, 'AgentPass!1');
+  assert.equal(resAgent.deletedOrganization, false);
+  assert.equal(listOrganizationUsers(org.organization.id).length, 1);
+  assert.ok(getOrganizationById(org.organization.id));
+
+  // Owner hesabını sildiğinde organizasyon ve kullanıcıları kalıcı silinir, e-posta tekrar serbest kalır
+  const resOwner = deleteProAccount(org.organization.id, org.user.id, 'StrongPass!1');
+  assert.equal(resOwner.deletedOrganization, true);
+  assert.equal(getOrganizationById(org.organization.id), null);
+  assert.equal(listOrganizationUsers(org.organization.id).length, 0);
+
+  const reCreated = registerProOrganization({
+    organizationName: `Yeni Org ${uniq}`,
+    fullName: 'Owner 2',
+    phone: '05550001122',
+    email: ownerEmail,
+    password: 'StrongPass!2',
+    acceptedTerms: true,
+  });
+  assert.equal(reCreated.user.email, ownerEmail);
+});
