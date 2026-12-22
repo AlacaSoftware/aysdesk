@@ -1830,7 +1830,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       return f.devices.some(
         (d) =>
           d.machineAlias.toLowerCase().includes(q) ||
-          d.aysDeskId.includes(q.replace(/\s+/g, '')),
+          d.aysDeskId.includes(q.replace(/\s+/g, '')) ||
+          (d.notes || '').toLowerCase().includes(q),
       );
     });
 
@@ -2035,7 +2036,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             key={dev.id}
                             className="flex items-center justify-between gap-2 px-2.5 py-2"
                           >
-                            <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
                               <span
                                 className="w-2 h-2 rounded-full shrink-0"
                                 style={{
@@ -2054,6 +2055,15 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                                 </div>
                               </div>
                             </div>
+                            {dev.notes && (
+                              <span
+                                className="text-[11px] truncate max-w-[120px] shrink-0 text-right"
+                                style={{ color: 'var(--text-muted)' }}
+                                title={dev.notes}
+                              >
+                                {dev.notes}
+                              </span>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -2232,7 +2242,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
       </aside>
 
       {/* Sağ Ana İçerik Alanı */}
-      <div className="flex-1 min-w-0 max-w-full min-h-0 flex flex-col p-3 sm:p-6 gap-4" style={{ backgroundColor: 'var(--bg)' }}>
+      <div className="flex-1 min-w-0 max-w-full min-h-0 overflow-y-auto flex flex-col p-3 sm:p-6 gap-4" style={{ backgroundColor: 'var(--bg)' }}>
 
       {/* 1. MÜŞTERİLER & CİHAZLAR */}
       {section === 'devices' && (
@@ -2513,8 +2523,9 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                       />
                       <input
                         value={devNotes}
-                        onChange={(e) => setDevNotes(e.target.value)}
-                        placeholder="Not (isteğe bağlı)"
+                        onChange={(e) => setDevNotes(e.target.value.slice(0, 20))}
+                        maxLength={20}
+                        placeholder="Açıklama (en fazla 20 karakter)"
                         className="ds-input"
                         style={{ height: '40px', fontSize: '14px' }}
                       />
@@ -2550,6 +2561,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             <th>Durum</th>
                             <th>Cihaz</th>
                             <th>Adres</th>
+                            <th>Açıklama</th>
                             <th style={{ textAlign: 'right' }}>İşlem</th>
                           </tr>
                         </thead>
@@ -2602,6 +2614,15 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                                 </td>
                                 <td style={{ verticalAlign: 'middle', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                                   {formatCode(d.aysDeskId)}
+                                </td>
+                                <td style={{ verticalAlign: 'middle', maxWidth: '160px' }}>
+                                  {d.notes ? (
+                                    <span className="ds-muted truncate block" style={{ fontSize: '13px' }} title={d.notes}>
+                                      {d.notes}
+                                    </span>
+                                  ) : (
+                                    <span className="ds-muted" style={{ fontSize: '12px', opacity: 0.5 }}>—</span>
+                                  )}
                                 </td>
                                 <td style={{ verticalAlign: 'middle', textAlign: 'right' }}>
                                   <div className="inline-flex items-center gap-1.5">
@@ -3685,10 +3706,12 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 </div>
               )}
               <div className="ds-field">
-                <label className="ds-label">Not</label>
+                <label className="ds-label">Açıklama (en fazla 20 karakter)</label>
                 <input
                   value={editDeviceModal.notes}
-                  onChange={(e) => setEditDeviceModal({ ...editDeviceModal, notes: e.target.value })}
+                  maxLength={20}
+                  onChange={(e) => setEditDeviceModal({ ...editDeviceModal, notes: e.target.value.slice(0, 20) })}
+                  placeholder="Kısa açıklama"
                   className="ds-input"
                 />
               </div>
