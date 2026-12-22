@@ -43,6 +43,7 @@ interface ProUserInfo {
   isActive: boolean;
   allowedFolderIds?: string[];
   allowedDeviceIds?: string[];
+  canUseSavedPassword?: boolean;
   createdAt: string;
   lastLoginAt?: string | null;
 }
@@ -83,6 +84,7 @@ interface ProEnrollLinkItem {
   folderId: string;
   customerName: string;
   machineAlias: string;
+  installType?: 'exe' | 'service';
   downloadUrl: string;
   expiresAt: string;
   usedAt?: string | null;
@@ -253,7 +255,9 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
   const [linkFolderId, setLinkFolderId] = useState('');
   const [linkAlias, setLinkAlias] = useState('');
   const [linkPass, setLinkPass] = useState('');
+  const [linkInstallType, setLinkInstallType] = useState<'exe' | 'service'>('exe');
   const [createdLinkUrl, setCreatedLinkUrl] = useState<string | null>(null);
+  const [permAllowSavedPassword, setPermAllowSavedPassword] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Ekip yönetimi
@@ -373,7 +377,12 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     const res = await fetch(`${api}/api/pro/users`, { headers: authHeaders(active.token) });
     if (res.ok) {
       const data = (await res.json()) as { users: ProUserInfo[] };
-      setUsers(data.users || []);
+      const loadedUsers = data.users || [];
+      setUsers(loadedUsers);
+      const activeAgent = loadedUsers.find((u) => u.id === permUserId) || loadedUsers.find((u) => u.role === 'agent');
+      if (activeAgent) {
+        setPermAllowSavedPassword(Boolean(activeAgent.canUseSavedPassword));
+      }
     }
   };
 
@@ -606,6 +615,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         body: JSON.stringify({
           allowedFolderIds: permFolderIds,
           allowedDeviceIds: permDeviceIds,
+          canUseSavedPassword: permAllowSavedPassword,
         }),
       });
       if (res.ok) {
@@ -805,11 +815,28 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     }
   };
 
-  const handleDeviceConnectClick = (folderName: string, d: ProDeviceItem) => {
-    // Kayıtlı şifrelerle yalnızca Admin bağlanabilir; şifreli cihazda Admin'e seçim sunulur
+  const handleDeviceConnectClick = async (folderName: string, d: ProDeviceItem) => {
     if (isAdmin && (d.hasPassword || d.unattendedPassword) && d.unattendedPassword) {
       setConnectPromptDevice({ device: d, folderName });
       return;
+    }
+    const canUseSavedPass = !isAdmin && Boolean(session?.user?.canUseSavedPassword);
+    if (canUseSavedPass && (d.hasPassword || d.unattendedPassword) && session) {
+      try {
+        const res = await fetch(`${api}/api/pro/devices/${encodeURIComponent(d.id)}/saved-password`, {
+          method: 'POST',
+          headers: authHeaders(),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { unattendedPassword?: string | null };
+          if (data.unattendedPassword) {
+            onConnect(d.aysDeskId, data.unattendedPassword, `${folderName} — ${d.machineAlias}`);
+            return;
+          }
+        }
+      } catch {
+        // fallback to approval request
+      }
     }
     onConnect(d.aysDeskId, undefined, `${folderName} — ${d.machineAlias}`);
   };
@@ -890,6 +917,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
         folderId: linkFolderId || undefined,
         customerName: linkCustomerName.trim() || undefined,
         machineAlias: linkAlias.trim(),
+        installType: isAdmin ? linkInstallType : 'exe',
         presetPassword: linkPass.trim() || undefined,
       }),
     });
@@ -2067,18 +2095,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                if (isAdmin && dev.unattendedPassword) {
-                                  setConnectPromptDevice({
-                                    device: dev,
-                                    folderName: folder.name,
-                                  });
-                                } else {
-                                  onConnect(
-                                    dev.aysDeskId,
-                                    undefined,
-                                    `${folder.name} · ${dev.machineAlias}`,
-                                  );
-                                }
+                                void handleDeviceConnectClick(folder.name, dev);
                               }}
                               className="ds-btn ds-btn-primary shrink-0"
                               style={{ height: '28px', padding: '0 10px', fontSize: '12px' }}
@@ -2736,6 +2753,20 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 style={{ height: '40px', fontSize: '14px' }}
               />
             </div>
+            {isAdmin && (
+              <div className="ds-field">
+                <label className="ds-label">Kurulum türü</label>
+                <select
+                  value={linkInstallType}
+                  onChange={(e) => setLinkInstallType(e.target.value === 'service' ? 'service' : 'exe')}
+                  className="ds-select"
+                  style={{ height: '40px', fontSize: '14px' }}
+                >
+                  <option value="exe">EXE (Standart İstemci)</option>
+                  <option value="service">Servis (Windows Servisi)</option>
+                </select>
+              </div>
+            )}
             <button type="submit" className="ds-btn ds-btn-primary" style={{ height: '40px', fontSize: '14px' }}>
               Link oluştur
             </button>
@@ -2761,6 +2792,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <thead>
                 <tr>
                   <th>Kod</th>
+                  <th>Tür</th>
                   <th>Müşteri</th>
                   <th>Makine</th>
                   <th>Durum</th>
@@ -2771,6 +2803,9 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                 {recentLinks.map((l) => (
                   <tr key={l.code} style={{ height: '40px' }}>
                     <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, verticalAlign: 'middle' }}>{l.code}</td>
+                    <td style={{ verticalAlign: 'middle' }}>
+                      <span className="ds-badge">{l.installType === 'service' ? 'Servis' : 'EXE'}</span>
+                    </td>
                     <td style={{ verticalAlign: 'middle' }}>{l.customerName}</td>
                     <td style={{ verticalAlign: 'middle' }}>{l.machineAlias}</td>
                     <td style={{ verticalAlign: 'middle' }}>
@@ -3079,6 +3114,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                     const found = agentUsers.find((u) => u.id === nextId);
                     setPermFolderIds(found?.allowedFolderIds || []);
                     setPermDeviceIds(found?.allowedDeviceIds || []);
+                    setPermAllowSavedPassword(Boolean(found?.canUseSavedPassword));
                     setAclExpandedFolders({});
                   }}
                   className="ds-select"
@@ -3110,11 +3146,28 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <div className="ds-muted p-8 text-center border border-dashed border-[var(--border)] rounded-[8px]">
                 Yetki tanımlamak için önce &quot;Kullanıcı&quot; rolünde en az bir destek personeli oluşturun.
               </div>
-            ) : folders.length === 0 ? (
-              <div className="ds-muted p-8 text-center border border-dashed border-[var(--border)] rounded-[8px]">
-                Henüz klasör veya cihaz bulunmuyor.
-              </div>
             ) : (
+              <>
+                <label className="flex items-center justify-between gap-3 p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--bg-alt)] cursor-pointer">
+                  <div className="min-w-0">
+                    <div style={{ fontWeight: 600, fontSize: '14px' }}>Kayıtlı şifre ile doğrudan bağlan</div>
+                    <div className="ds-muted" style={{ fontSize: '13px' }}>
+                      Açık olduğunda kullanıcı, şifresi kayıtlı cihazlara onay beklemeden doğrudan bağlanabilir (şifreyi göremez veya değiştiremez).
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={permAllowSavedPassword}
+                    onChange={(e) => setPermAllowSavedPassword(e.target.checked)}
+                    style={{ width: '18px', height: '18px', accentColor: 'var(--accent)', flexShrink: 0 }}
+                  />
+                </label>
+
+                {folders.length === 0 ? (
+                  <div className="ds-muted p-8 text-center border border-dashed border-[var(--border)] rounded-[8px]">
+                    Henüz klasör veya cihaz bulunmuyor.
+                  </div>
+                ) : (
               <div className="ds-table-scroll flex-1 min-h-0 overflow-y-auto border border-[var(--border)] rounded-[8px]">
                 <table className="ds-table" style={{ fontSize: '14px' }}>
                   <thead>
@@ -3208,6 +3261,8 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
                   </tbody>
                 </table>
               </div>
+                )}
+              </>
             )}
           </div>
         );

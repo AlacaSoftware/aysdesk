@@ -7,6 +7,7 @@ interface EnrollInfo {
   code?: string;
   customerName?: string;
   machineAlias?: string | null;
+  installType?: 'exe' | 'service';
   expiresAt?: string;
   latestVersion?: string;
   hasTemplateExe?: boolean;
@@ -96,7 +97,8 @@ export const EnrollDownloadPage: React.FC<Props> = ({ code }) => {
                 </ButtonLink>
               )}
               <p className="ds-muted" style={{ marginTop: 'var(--space-8)' }}>
-                {info.latestVersion ? `Sürüm: v${info.latestVersion} · ` : ''}Kurulumsuz tek dosya (.exe)
+                {info.latestVersion ? `Sürüm: v${info.latestVersion} · ` : ''}
+                {info.installType === 'service' ? 'Windows Servisi Kurulum Paketi (.exe)' : 'Kurulumsuz tek dosya (.exe)'}
               </p>
             </div>
 

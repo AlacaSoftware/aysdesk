@@ -64,6 +64,13 @@ fn get_branding() -> BrandingConfig {
 fn get_device_id() -> String {
     if detect_pro_mode() {
         config::get_pro_device_id()
+    } else if is_service_host_mode() || is_service_installer_mode() {
+        if let Some(cfg) = service_helper::read_service_mode_config() {
+            if cfg.device_id.len() == 9 {
+                return cfg.device_id;
+            }
+        }
+        config::get_stable_device_id()
     } else {
         config::get_stable_device_id()
     }
@@ -97,12 +104,33 @@ fn get_windows_username() -> String {
         .unwrap_or_default()
 }
 
+fn is_service_host_mode() -> bool {
+    std::env::args().any(|a| a.eq_ignore_ascii_case("--service-host"))
+}
+
+fn is_service_installer_mode() -> bool {
+    if std::env::args().any(|a| a.eq_ignore_ascii_case("--service-installer")) {
+        return true;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(stem) = exe.file_stem().and_then(|s| s.to_str()) {
+            let lower = stem.to_ascii_lowercase();
+            if lower.starts_with("aysdesk-srv-") || lower.starts_with("aysdeskservice") {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn extract_enroll_code_from_exe_name() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
     let stem = exe.file_stem()?.to_str()?;
-    // Örn: AysDesk-K7M9P2X4 veya AysDesk-K7M9P2X4 (1)
+    // Örn: AysDesk-SRV-K7M9P2X4, AysDesk-K7M9P2X4 veya AysDesk-K7M9P2X4 (1)
     let stripped = stem
-        .strip_prefix("AysDesk-")
+        .strip_prefix("AysDesk-SRV-")
+        .or_else(|| stem.strip_prefix("aysdesk-srv-"))
+        .or_else(|| stem.strip_prefix("AysDesk-"))
         .or_else(|| stem.strip_prefix("aysdesk-"))?;
     let token: String = stripped
         .chars()
@@ -441,6 +469,67 @@ fn get_service_status() -> service_helper::ServiceStatusInfo {
 #[tauri::command]
 async fn install_system_service() -> Result<service_helper::ServiceStatusInfo, String> {
     tokio::task::spawn_blocking(service_helper::install_service_elevated)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ServiceInstallerInfoPayload {
+    is_service_installer: bool,
+    is_service_host: bool,
+    enroll_code: Option<String>,
+    service_status: service_helper::ServiceStatusInfo,
+    config: Option<service_helper::ServiceModeConfig>,
+    default_device_id: String,
+}
+
+#[tauri::command]
+fn get_service_installer_info() -> ServiceInstallerInfoPayload {
+    let cfg = service_helper::read_service_mode_config();
+    let default_device_id = cfg
+        .as_ref()
+        .map(|c| c.device_id.clone())
+        .filter(|id| id.len() == 9)
+        .unwrap_or_else(config::get_stable_device_id);
+    let enroll_code = extract_enroll_code_from_exe_name()
+        .or_else(|| cfg.as_ref().map(|c| c.enroll_code.clone()).filter(|c| !c.is_empty()));
+    ServiceInstallerInfoPayload {
+        is_service_installer: is_service_installer_mode(),
+        is_service_host: is_service_host_mode(),
+        enroll_code,
+        service_status: service_helper::get_service_status(),
+        config: cfg,
+        default_device_id,
+    }
+}
+
+#[tauri::command]
+fn read_service_mode_config_cmd() -> Option<service_helper::ServiceModeConfig> {
+    service_helper::read_service_mode_config()
+}
+
+#[tauri::command]
+async fn install_or_repair_service_mode(
+    cfg: service_helper::ServiceModeConfig,
+) -> Result<service_helper::ServiceStatusInfo, String> {
+    tokio::task::spawn_blocking(move || service_helper::install_service_mode_elevated(cfg))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn update_service_mode_password(
+    password: String,
+) -> Result<service_helper::ServiceModeConfig, String> {
+    tokio::task::spawn_blocking(move || service_helper::update_service_mode_password_direct(password))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn uninstall_service_mode() -> Result<service_helper::ServiceStatusInfo, String> {
+    tokio::task::spawn_blocking(service_helper::uninstall_service_mode_elevated)
         .await
         .map_err(|e| e.to_string())?
 }
@@ -904,7 +993,11 @@ fn ensure_single_instance() -> bool {
         CreateMutexW, OpenEventW, SetEvent, EVENT_MODIFY_STATE,
     };
 
-    let (mutex_str, event_str) = if detect_pro_mode() {
+    let (mutex_str, event_str) = if is_service_host_mode() {
+        ("Global\\AysDesk_ServiceHost_SingleInstance_Mutex\0", "Global\\AysDesk_ServiceHost_ShowWindow_Event\0")
+    } else if is_service_installer_mode() {
+        ("Local\\AysDesk_ServiceInstaller_Mutex\0", "Local\\AysDesk_ServiceInstaller_ShowWindow_Event\0")
+    } else if detect_pro_mode() {
         ("Local\\AysDeskPro_SingleInstance_Mutex\0", "Local\\AysDeskPro_ShowWindow_Event\0")
     } else {
         ("Local\\AysDesk_SingleInstance_Mutex\0", "Local\\AysDesk_ShowWindow_Event\0")
@@ -973,6 +1066,12 @@ fn start_show_window_listener(app: AppHandle) {
 
 #[cfg(windows)]
 fn configure_webview_data_dir() {
+    if is_service_host_mode() {
+        let folder = service_helper::service_mode_dir().join("WebView2Service");
+        let _ = fs::create_dir_all(&folder);
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &folder);
+        return;
+    }
     if let Some(base) = dirs::data_local_dir() {
         let folder = if detect_pro_mode() {
             base.join("AysDeskPro").join("WebView2")
@@ -991,6 +1090,24 @@ fn main() {
     }
     if std::env::args().any(|a| a == "--secure-agent") {
         service_helper::run_secure_agent();
+        return;
+    }
+    if std::env::args().any(|a| a == "--install-service-mode") {
+        let _ = service_helper::install_service_mode_from_pending();
+        return;
+    }
+    if std::env::args().any(|a| a == "--uninstall-service-mode") {
+        service_helper::uninstall_service_mode_direct();
+        return;
+    }
+    if std::env::args().any(|a| a == "--update-service-mode-config") {
+        let pending = service_helper::pending_service_mode_config_path();
+        if let Ok(raw) = std::fs::read_to_string(&pending) {
+            if let Ok(cfg) = serde_json::from_str::<service_helper::ServiceModeConfig>(&raw) {
+                let _ = service_helper::write_service_mode_config(&cfg);
+            }
+            let _ = std::fs::remove_file(&pending);
+        }
         return;
     }
     if std::env::args().any(|a| a == "--install-service") {
@@ -1013,15 +1130,19 @@ fn main() {
     tauri::Builder::default()
         .setup(|app| {
             let branding = load_effective_branding();
-            let start_bg = std::env::args().any(|a| a == "--background");
-            let pro_mode = detect_pro_mode();
+            let service_host_mode = is_service_host_mode();
+            let service_installer_mode = is_service_installer_mode();
+            let start_bg = service_host_mode || std::env::args().any(|a| a == "--background");
+            let pro_mode = !service_host_mode && !service_installer_mode && detect_pro_mode();
             let pro_icon = if pro_mode { build_pro_icon() } else { None };
             if let Some(w) = app.get_webview_window("main") {
                 #[cfg(windows)]
                 if let Ok(hwnd) = w.hwnd() {
                     win_input::set_main_app_hwnd(hwnd.0 as isize);
                 }
-                let title = if pro_mode {
+                let title = if service_installer_mode {
+                    format!("AysDesk Servis Kurulumu — {}", branding.powered_by_text)
+                } else if pro_mode {
                     format!("AysDesk Professional — {}", branding.powered_by_text)
                 } else {
                     format!("{} — {}", branding.app_name, branding.powered_by_text)
@@ -1031,7 +1152,9 @@ fn main() {
                     let _ = w.set_icon(ic.clone());
                 }
                 let _ = w.unmaximize();
-                if pro_mode {
+                if service_installer_mode {
+                    let _ = w.set_size(LogicalSize::new(520.0, 560.0));
+                } else if pro_mode {
                     let _ = w.set_size(LogicalSize::new(1040.0, 680.0));
                 } else {
                     let _ = w.set_size(LogicalSize::new(780.0, 520.0));
@@ -1041,6 +1164,9 @@ fn main() {
                     let _ = w.hide();
                 }
             }
+
+            // Servis host ve servis kurulum modunda sistem tepsisi açma
+            if !service_host_mode && !service_installer_mode {
 
             // Sistem tepsisi (sağ alt bildirim alanı / arka plan servisi — Standart ve Pro ayrı)
             let show_label = if pro_mode {
@@ -1103,17 +1229,21 @@ fn main() {
                 tray_builder = tray_builder.icon(icon.clone());
             }
             let _ = tray_builder.build(app)?;
+            }
             #[cfg(windows)]
-            start_show_window_listener(app.handle().clone());
-            #[cfg(windows)]
-            register_uri_protocol();
+            if !service_host_mode {
+                start_show_window_listener(app.handle().clone());
+                if !service_installer_mode {
+                    register_uri_protocol();
+                }
+            }
             updater::cleanup_old_update_binary();
             Ok(())
         })
         .on_window_event(|win, event| {
             if win.label() == "main" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    if !QUITTING.load(Ordering::SeqCst) {
+                    if !is_service_installer_mode() && !QUITTING.load(Ordering::SeqCst) {
                         // Pencere kapatıldığında sistem tepsisine gizlenip arka planda çalışmaya devam et
                         api.prevent_close();
                         let _ = win.hide();
@@ -1152,6 +1282,11 @@ fn main() {
             close_current_window,
             get_service_status,
             install_system_service,
+            get_service_installer_info,
+            read_service_mode_config_cmd,
+            install_or_repair_service_mode,
+            update_service_mode_password,
+            uninstall_service_mode,
             is_window_hidden,
             sync_clipboard_seq,
             poll_clipboard,

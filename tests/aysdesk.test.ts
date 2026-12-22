@@ -1210,3 +1210,49 @@ test('proStore: deleteProAccount şifre doğrular, agent kendini ve owner tüm o
   });
   assert.equal(reCreated.user.email, ownerEmail);
 });
+
+test('proStore: service link installType ve canUseSavedPassword yetkisi', async () => {
+  const {
+    registerProOrganization,
+    createOrganizationUser,
+    updateOrganizationUser,
+    createProEnrollLink,
+    findEnrollLinkByCodeAnyTime,
+    ensureFolder,
+  } = await import('../server/src/proStore.js');
+
+  const uniq = Date.now() + 177;
+  const org = registerProOrganization({
+    organizationName: `Servis Org ${uniq}`,
+    fullName: 'Owner',
+    phone: '05551112233',
+    email: `srv-owner-${uniq}@org.local`,
+    password: 'StrongPass!1',
+    acceptedTerms: true,
+  });
+
+  const agent = createOrganizationUser({
+    organizationId: org.organization.id,
+    email: `srv-agent-${uniq}@org.local`,
+    fullName: 'Agent',
+    password: 'AgentPass!1',
+    role: 'agent',
+  });
+  assert.equal(Boolean(agent.canUseSavedPassword), false);
+
+  const updated = updateOrganizationUser(org.organization.id, agent.id, {
+    canUseSavedPassword: true,
+  });
+  assert.equal(updated?.canUseSavedPassword, true);
+
+  const folder = ensureFolder({ organizationId: org.organization.id, name: 'Sunucular' });
+  const srvLink = createProEnrollLink({
+    organizationId: org.organization.id,
+    folderId: folder.id,
+    customerName: folder.name,
+    machineAlias: 'DB-SRV-01',
+    installType: 'service',
+  });
+  assert.equal(srvLink.installType, 'service');
+  assert.equal(findEnrollLinkByCodeAnyTime(srvLink.code)?.installType, 'service');
+});
