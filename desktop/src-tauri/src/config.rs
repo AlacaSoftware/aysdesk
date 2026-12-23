@@ -301,3 +301,16 @@ pub fn get_pro_device_id() -> String {
         .unwrap_or_else(|| "aysdesk-pro".into());
     fnv1a_nine_digit(&format!("AYSDESK-PRO-HOST-{}", host))
 }
+
+/// AysDesk Sistem Servisi (--service-host) için normal AysDesk ve AysDesk Pro ile çakışmayan bağımsız 9 haneli ID.
+pub fn get_service_device_id() -> String {
+    #[cfg(windows)]
+    if let Some(guid) = read_windows_machine_guid() {
+        return fnv1a_nine_digit(&format!("AYSDESK-SERVICE-V2-{}", guid));
+    }
+    let host = hostname::get()
+        .ok()
+        .and_then(|s| s.into_string().ok())
+        .unwrap_or_else(|| "aysdesk-service".into());
+    fnv1a_nine_digit(&format!("AYSDESK-SERVICE-HOST-{}", host))
+}

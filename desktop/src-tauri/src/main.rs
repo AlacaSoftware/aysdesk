@@ -70,7 +70,7 @@ fn get_device_id() -> String {
                 return cfg.device_id;
             }
         }
-        config::get_stable_device_id()
+        config::get_service_device_id()
     } else {
         config::get_stable_device_id()
     }
@@ -662,14 +662,14 @@ fn get_service_installer_info() -> ServiceInstallerInfoPayload {
         .as_ref()
         .map(|c| c.device_id.clone())
         .filter(|id| id.len() == 9)
-        .unwrap_or_else(config::get_stable_device_id);
+        .unwrap_or_else(config::get_service_device_id);
     let enroll_code = extract_enroll_code_from_exe_name()
         .or_else(|| cfg.as_ref().map(|c| c.enroll_code.clone()).filter(|c| !c.is_empty()));
     ServiceInstallerInfoPayload {
         is_service_installer: is_service_installer_mode(),
         is_service_host: is_service_host_mode(),
         enroll_code,
-        service_status: service_helper::get_service_status(),
+        service_status: service_helper::get_host_service_status(),
         config: cfg,
         default_device_id,
     }
@@ -1255,8 +1255,12 @@ fn configure_webview_data_dir() {
 }
 
 fn main() {
-    if std::env::args().any(|a| a == "--service") {
-        service_helper::run_windows_service();
+    if std::env::args().any(|a| a == "--lock-service" || a == "--service") {
+        service_helper::run_lock_service();
+        return;
+    }
+    if std::env::args().any(|a| a == "--host-service") {
+        service_helper::run_host_service();
         return;
     }
     if std::env::args().any(|a| a == "--secure-agent") {

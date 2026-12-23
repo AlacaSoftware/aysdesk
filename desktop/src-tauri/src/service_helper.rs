@@ -109,7 +109,9 @@ mod imp {
     };
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
 
-    const SERVICE_NAME: &str = "AysDeskService";
+    const LOCK_SERVICE_NAME: &str = "AysDeskLockService";
+    const HOST_SERVICE_NAME: &str = "AysDeskHostService";
+    const LEGACY_SERVICE_NAME: &str = "AysDeskService";
     const PIPE_PATH: &str = r"\\.\pipe\AysDeskSecureAgent";
     const DESKTOP_READOBJECTS: u32 = 0x0001;
     const DESKTOP_WRITEOBJECTS: u32 = 0x0080;
@@ -654,8 +656,8 @@ mod imp {
         }
     }
 
-    unsafe extern "system" fn service_main(_argc: u32, _argv: *mut *mut u16) {
-        let svc_w = to_wide(SERVICE_NAME);
+    unsafe extern "system" fn lock_service_main(_argc: u32, _argv: *mut *mut u16) {
+        let svc_w = to_wide(LOCK_SERVICE_NAME);
         let sh = RegisterServiceCtrlHandlerExW(
             svc_w.as_ptr(),
             Some(service_ctrl_handler),
@@ -669,7 +671,6 @@ mod imp {
         report_service_status(SERVICE_RUNNING, 0, 0);
 
         let mut agent_proc: Option<HANDLE> = None;
-        let mut host_proc: Option<HANDLE> = None;
         let mut active_sid: u32 = u32::MAX;
 
         while !SERVICE_STOPPING.load(Ordering::Relaxed) {
@@ -695,7 +696,35 @@ mod imp {
                 }
             }
 
-            // Servis modu aktifse arka plan WebRTC/WebSocket hostunu da aktif oturumda canlı tut
+            std::thread::sleep(std::time::Duration::from_millis(600));
+        }
+
+        if let Some(hp) = agent_proc.take() {
+            TerminateProcess(hp, 0);
+            CloseHandle(hp);
+        }
+        report_service_status(SERVICE_STOPPED, 0, 0);
+    }
+
+    unsafe extern "system" fn host_service_main(_argc: u32, _argv: *mut *mut u16) {
+        let svc_w = to_wide(HOST_SERVICE_NAME);
+        let sh = RegisterServiceCtrlHandlerExW(
+            svc_w.as_ptr(),
+            Some(service_ctrl_handler),
+            null_mut(),
+        );
+        if sh.is_null() {
+            return;
+        }
+        STATUS_HANDLE_RAW.store(sh as isize, Ordering::Release);
+        report_service_status(SERVICE_START_PENDING, 0, 2000);
+        report_service_status(SERVICE_RUNNING, 0, 0);
+
+        let mut host_proc: Option<HANDLE> = None;
+        let mut active_sid: u32 = u32::MAX;
+
+        while !SERVICE_STOPPING.load(Ordering::Relaxed) {
+            let console_sid = WTSGetActiveConsoleSessionId();
             let service_host_enabled = read_service_mode_config().map(|c| c.enabled).unwrap_or(false);
             let mut host_alive = false;
             if let Some(hp) = host_proc {
@@ -714,6 +743,7 @@ mod imp {
                     }
                     if let Some(hp) = spawn_process_in_session(console_sid, "--service-host") {
                         host_proc = Some(hp);
+                        active_sid = console_sid;
                     }
                 }
             } else if let Some(hp) = host_proc.take() {
@@ -728,19 +758,32 @@ mod imp {
             TerminateProcess(hp, 0);
             CloseHandle(hp);
         }
-        if let Some(hp) = agent_proc.take() {
-            TerminateProcess(hp, 0);
-            CloseHandle(hp);
-        }
         report_service_status(SERVICE_STOPPED, 0, 0);
     }
 
-    pub fn run_windows_service() {
-        let svc_w = to_wide(SERVICE_NAME);
+    pub fn run_lock_service() {
+        let svc_w = to_wide(LOCK_SERVICE_NAME);
         let table = [
             SERVICE_TABLE_ENTRYW {
                 lpServiceName: svc_w.as_ptr() as *mut _,
-                lpServiceProc: Some(service_main),
+                lpServiceProc: Some(lock_service_main),
+            },
+            SERVICE_TABLE_ENTRYW {
+                lpServiceName: null_mut(),
+                lpServiceProc: None,
+            },
+        ];
+        unsafe {
+            StartServiceCtrlDispatcherW(table.as_ptr());
+        }
+    }
+
+    pub fn run_host_service() {
+        let svc_w = to_wide(HOST_SERVICE_NAME);
+        let table = [
+            SERVICE_TABLE_ENTRYW {
+                lpServiceName: svc_w.as_ptr() as *mut _,
+                lpServiceProc: Some(host_service_main),
             },
             SERVICE_TABLE_ENTRYW {
                 lpServiceName: null_mut(),
@@ -784,28 +827,43 @@ mod imp {
         }
     }
 
-    fn service_target_exe_path() -> std::path::PathBuf {
+    fn service_target_exe_path(exe_name: &str) -> std::path::PathBuf {
         // Yönetici yazma izinli Program Files dizini kullanılır (ProgramData LPE önlenir)
         let base = std::env::var_os("ProgramFiles")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Program Files"));
-        base.join("AysDesk").join("AysDeskService.exe")
+        base.join("AysDesk").join(exe_name)
     }
 
-    pub fn install_service_direct() -> Result<(), String> {
+    fn install_named_service(
+        service_name: &str,
+        display_name: &str,
+        exe_file_name: &str,
+        service_flag: &str,
+        enable_sas: bool,
+    ) -> Result<(), String> {
         let current = std::env::current_exe().map_err(|e| e.to_string())?;
-        let dest = service_target_exe_path();
+        let dest = service_target_exe_path(exe_file_name);
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        // Çalışan eski servis varsa durdurup ikiliyi güncelleyebilmek için önce durdur
-        let scm_w = to_wide(SERVICE_NAME);
-        let disp_w = to_wide("AysDesk Sistem Servisi");
+        let scm_w = to_wide(service_name);
+        let disp_w = to_wide(display_name);
         unsafe {
             let scm = OpenSCManagerW(null(), null(), SC_MANAGER_ALL_ACCESS);
             if scm.is_null() {
                 return Err("Servis yöneticisi açılamadı (Yönetici izni gerekli).".into());
             }
+            // Eski birleşik servis varsa durdurup kaldır ki pipe/dosya çakışması olmasın
+            let legacy_w = to_wide(LEGACY_SERVICE_NAME);
+            let legacy_svc = OpenServiceW(scm, legacy_w.as_ptr(), SERVICE_ALL_ACCESS);
+            if !legacy_svc.is_null() {
+                let mut st: SERVICE_STATUS = zeroed();
+                ControlService(legacy_svc, SERVICE_CONTROL_STOP, &mut st);
+                DeleteService(legacy_svc);
+                CloseServiceHandle(legacy_svc);
+            }
+
             let existing = OpenServiceW(scm, scm_w.as_ptr(), SERVICE_ALL_ACCESS);
             if !existing.is_null() {
                 let mut st: SERVICE_STATUS = zeroed();
@@ -835,9 +893,11 @@ mod imp {
                     return Err(format!("Servis dosyası kopyalanamadı: {}", e));
                 }
             }
-            enable_software_sas_policy();
+            if enable_sas {
+                enable_software_sas_policy();
+            }
 
-            let bin_cmd = format!("\"{}\" --service", dest.display());
+            let bin_cmd = format!("\"{}\" {}", dest.display(), service_flag);
             let bin_w = to_wide(&bin_cmd);
 
             let svc = OpenServiceW(scm, scm_w.as_ptr(), SERVICE_ALL_ACCESS);
@@ -887,8 +947,8 @@ mod imp {
         Ok(())
     }
 
-    pub fn uninstall_service_direct() {
-        let svc_w = to_wide(SERVICE_NAME);
+    fn uninstall_named_service(service_name: &str) {
+        let svc_w = to_wide(service_name);
         unsafe {
             let scm = OpenSCManagerW(null(), null(), SC_MANAGER_ALL_ACCESS);
             if scm.is_null() {
@@ -905,10 +965,10 @@ mod imp {
         }
     }
 
-    pub fn get_service_status() -> ServiceStatusInfo {
+    fn query_named_service_status(service_name: &str, check_pipe: bool) -> ServiceStatusInfo {
         let mut installed = false;
         let mut running = false;
-        let svc_w = to_wide(SERVICE_NAME);
+        let svc_w = to_wide(service_name);
         unsafe {
             let scm = OpenSCManagerW(null(), null(), SC_MANAGER_CONNECT);
             if !scm.is_null() {
@@ -932,7 +992,7 @@ mod imp {
                 CloseServiceHandle(scm);
             }
         }
-        if !running {
+        if check_pipe && !running {
             if let Some(h) = connect_pipe_client() {
                 if write_all_handle(h, &[CMD_PING]).is_ok() {
                     let mut ack = [0u8; 1];
@@ -949,6 +1009,28 @@ mod imp {
             running,
             secure_desktop: !is_input_desktop_accessible(),
         }
+    }
+
+    pub fn install_service_direct() -> Result<(), String> {
+        install_named_service(
+            LOCK_SERVICE_NAME,
+            "AysDesk Kilit Ekranı Servisi",
+            "AysDeskLockService.exe",
+            "--lock-service",
+            true,
+        )
+    }
+
+    pub fn uninstall_service_direct() {
+        uninstall_named_service(LOCK_SERVICE_NAME);
+    }
+
+    pub fn get_service_status() -> ServiceStatusInfo {
+        query_named_service_status(LOCK_SERVICE_NAME, true)
+    }
+
+    pub fn get_host_service_status() -> ServiceStatusInfo {
+        query_named_service_status(HOST_SERVICE_NAME, false)
     }
 
     pub fn install_service_elevated() -> Result<ServiceStatusInfo, String> {
@@ -994,12 +1076,27 @@ mod imp {
             }
             let _ = std::fs::remove_file(&pending);
         }
-        install_service_direct()
+        install_named_service(
+            HOST_SERVICE_NAME,
+            "AysDesk Sistem Servisi",
+            "AysDeskHostService.exe",
+            "--host-service",
+            false,
+        )
     }
 
     pub fn install_service_mode_elevated(cfg: ServiceModeConfig) -> Result<ServiceStatusInfo, String> {
-        if write_service_mode_config(&cfg).is_ok() && install_service_direct().is_ok() {
-            return Ok(get_service_status());
+        if write_service_mode_config(&cfg).is_ok()
+            && install_named_service(
+                HOST_SERVICE_NAME,
+                "AysDesk Sistem Servisi",
+                "AysDeskHostService.exe",
+                "--host-service",
+                false,
+            )
+            .is_ok()
+        {
+            return Ok(get_host_service_status());
         }
         let pending = pending_service_mode_config_path();
         let json = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
@@ -1024,17 +1121,17 @@ mod imp {
         }
         for _ in 0..35 {
             std::thread::sleep(std::time::Duration::from_millis(250));
-            let s = get_service_status();
+            let s = get_host_service_status();
             if s.running && read_service_mode_config().map(|c| c.enabled).unwrap_or(false) {
                 return Ok(s);
             }
         }
-        Ok(get_service_status())
+        Ok(get_host_service_status())
     }
 
     pub fn uninstall_service_mode_direct() {
         remove_service_mode_config();
-        uninstall_service_direct();
+        uninstall_named_service(HOST_SERVICE_NAME);
     }
 
     pub fn uninstall_service_mode_elevated() -> Result<ServiceStatusInfo, String> {
@@ -1050,7 +1147,7 @@ mod imp {
         };
         if can_direct {
             uninstall_service_mode_direct();
-            return Ok(get_service_status());
+            return Ok(get_host_service_status());
         }
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let verb = to_wide("runas");
@@ -1071,12 +1168,12 @@ mod imp {
         }
         for _ in 0..25 {
             std::thread::sleep(std::time::Duration::from_millis(250));
-            let s = get_service_status();
+            let s = get_host_service_status();
             if !s.installed {
                 return Ok(s);
             }
         }
-        Ok(get_service_status())
+        Ok(get_host_service_status())
     }
 
     pub fn update_service_mode_password_direct(password: String) -> Result<ServiceModeConfig, String> {
@@ -1127,10 +1224,14 @@ mod non_win {
     pub fn pipe_inject_input_json(_: &[u8], _: &DisplayBounds) -> bool { false }
     pub fn trigger_ctrl_alt_del() -> bool { false }
     pub fn run_secure_agent() {}
-    pub fn run_windows_service() {}
+    pub fn run_lock_service() {}
+    pub fn run_host_service() {}
     pub fn install_service_direct() -> Result<(), String> { Ok(()) }
     pub fn uninstall_service_direct() {}
     pub fn get_service_status() -> ServiceStatusInfo {
+        ServiceStatusInfo { installed: false, running: false, secure_desktop: false }
+    }
+    pub fn get_host_service_status() -> ServiceStatusInfo {
         ServiceStatusInfo { installed: false, running: false, secure_desktop: false }
     }
     pub fn install_service_elevated() -> Result<ServiceStatusInfo, String> {
