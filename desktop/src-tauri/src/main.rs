@@ -576,8 +576,8 @@ async fn open_viewer_popout(
     app: AppHandle,
     popout_key: String,
     title: String,
-    x: Option<i32>,
-    y: Option<i32>,
+    x: Option<f64>,
+    y: Option<f64>,
     payload_json: Option<String>,
 ) -> Result<String, String> {
     let safe_key: String = popout_key
@@ -610,7 +610,9 @@ async fn open_viewer_popout(
         .decorations(true);
 
     let builder = if let (Some(px), Some(py)) = (x, y) {
-        builder.position((px - 140).max(0) as f64, (py - 20).max(0) as f64)
+        let ix = if px.is_finite() { px.round() as i32 } else { 140 };
+        let iy = if py.is_finite() { py.round() as i32 } else { 20 };
+        builder.position((ix - 140).max(0) as f64, (iy - 20).max(0) as f64)
     } else {
         builder.center()
     };
@@ -630,6 +632,18 @@ async fn open_viewer_popout(
     }
     let _ = win.set_focus();
     Ok(label)
+}
+
+#[tauri::command]
+fn dock_viewer_popout(app: AppHandle, payload_json: String) -> Result<(), String> {
+    app.emit_to("main", "viewer-dock-back", payload_json)
+        .map_err(|e| e.to_string())?;
+    if let Some(main_win) = app.get_webview_window("main") {
+        let _ = main_win.unminimize();
+        let _ = main_win.show();
+        let _ = main_win.set_focus();
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -911,8 +925,11 @@ fn stop_remote_cursor(app: AppHandle) {
     }
 }
 
+static HOST_TOOLBAR_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 #[tauri::command]
 async fn open_host_toolbar(app: AppHandle, peer_label: String, control_enabled: bool) {
+    let gen = HOST_TOOLBAR_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     if let Some(old) = app.get_webview_window("host-toolbar") {
         let _ = old.destroy();
     }
@@ -936,6 +953,12 @@ async fn open_host_toolbar(app: AppHandle, peer_label: String, control_enabled: 
     .shadow(false)
     .build()
     {
+        if HOST_TOOLBAR_GEN.load(Ordering::SeqCst) != gen {
+            let _ = win.hide();
+            let _ = win.close();
+            let _ = win.destroy();
+            return;
+        }
         if let Ok(Some(mon)) = win.primary_monitor() {
             let sf = mon.scale_factor();
             let mon_w = mon.size().width as f64 / sf;
@@ -975,6 +998,7 @@ fn update_host_toolbar(app: AppHandle, control_enabled: bool) {
 
 #[tauri::command]
 fn close_host_toolbar(app: AppHandle) {
+    HOST_TOOLBAR_GEN.fetch_add(1, Ordering::SeqCst);
     #[cfg(windows)]
     win_input::set_host_toolbar_hwnd(0);
     if let Some(old) = app.get_webview_window("host-toolbar") {
@@ -1496,6 +1520,7 @@ fn main() {
             set_window_mode,
             take_popout_payload,
             open_viewer_popout,
+            dock_viewer_popout,
             close_current_window,
             get_service_status,
             install_system_service,

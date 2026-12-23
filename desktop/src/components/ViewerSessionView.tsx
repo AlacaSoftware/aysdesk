@@ -99,6 +99,7 @@ interface Props {
     },
   ) => void;
   onClosed: (tabId: string, reason?: string) => void;
+  onDockToMain?: () => void;
   showToast: (msg: string) => void;
   registerHandle: (tabId: string, api: ViewerTabHandle | null) => void;
 }
@@ -137,6 +138,7 @@ export const ViewerSessionView: React.FC<Props> = ({
   onRememberDevice,
   onTabMetaChange,
   onClosed,
+  onDockToMain,
   showToast,
   registerHandle,
 }) => {
@@ -1051,6 +1053,16 @@ export const ViewerSessionView: React.FC<Props> = ({
           >
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
+          {onDockToMain && (
+            <button
+              type="button"
+              onClick={onDockToMain}
+              title="Pencereyi ana AysDesk sekmelerine geri al"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-medium"
+            >
+              Sekmeye Geri Al
+            </button>
+          )}
           <button
             onClick={disconnect}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#FF3B30] hover:bg-[#e5332a] px-3 py-1 text-xs font-medium"
