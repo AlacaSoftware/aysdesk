@@ -800,7 +800,7 @@ mod imp {
         }
         // Çalışan eski servis varsa durdurup ikiliyi güncelleyebilmek için önce durdur
         let scm_w = to_wide(SERVICE_NAME);
-        let disp_w = to_wide("AysDesk Sistem Servisi (Kilit Ekranı & UAC)");
+        let disp_w = to_wide("AysDesk Sistem Servisi");
         unsafe {
             let scm = OpenSCManagerW(null(), null(), SC_MANAGER_ALL_ACCESS);
             if scm.is_null() {
