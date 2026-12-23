@@ -237,6 +237,139 @@ fn apply_process_app_user_model_id() {
 }
 
 #[cfg(windows)]
+fn ensure_taskbar_ico_file(pro_mode: bool, service_mode: bool) -> Option<String> {
+    let base = dirs::data_local_dir()?;
+    let (dir_name, file_name) = if service_mode {
+        ("AysDeskService", "aysdesk-service.ico")
+    } else if pro_mode {
+        ("AysDeskPro", "aysdesk-pro.ico")
+    } else {
+        ("AysDesk", "aysdesk.ico")
+    };
+    let dir = base.join(dir_name);
+    let _ = fs::create_dir_all(&dir);
+    let path = dir.join(file_name);
+
+    if pro_mode {
+        let png: &[u8] = include_bytes!("../icons/icon-pro.png");
+        let len = png.len() as u32;
+        let mut ico = Vec::with_capacity(22 + png.len());
+        ico.extend_from_slice(&[0, 0, 1, 0, 1, 0]);
+        ico.extend_from_slice(&[0, 0, 0, 0, 1, 0, 32, 0]);
+        ico.extend_from_slice(&len.to_le_bytes());
+        ico.extend_from_slice(&22u32.to_le_bytes());
+        ico.extend_from_slice(png);
+        let _ = fs::write(&path, &ico);
+    } else {
+        let ico: &[u8] = include_bytes!("../icons/icon.ico");
+        let _ = fs::write(&path, ico);
+    }
+    Some(path.to_string_lossy().into_owned())
+}
+
+#[cfg(windows)]
+fn apply_window_taskbar_properties(
+    hwnd: isize,
+    app_id: &str,
+    relaunch_cmd: &str,
+    display_name: &str,
+    icon_resource: Option<&str>,
+) {
+    use std::ffi::c_void;
+    use std::ptr::null_mut;
+
+    #[repr(C)]
+    struct Guid {
+        data1: u32,
+        data2: u16,
+        data3: u16,
+        data4: [u8; 8],
+    }
+
+    #[repr(C)]
+    struct PropertyKey {
+        fmtid: Guid,
+        pid: u32,
+    }
+
+    #[repr(C)]
+    struct PropVariant {
+        vt: u16,
+        r1: u16,
+        r2: u16,
+        r3: u16,
+        ptr_val: *const u16,
+        _pad: usize,
+    }
+
+    #[repr(C)]
+    struct IPropertyStoreVtbl {
+        query_interface: usize,
+        add_ref: usize,
+        release: unsafe extern "system" fn(*mut c_void) -> u32,
+        get_count: usize,
+        get_at: usize,
+        get_value: usize,
+        set_value: unsafe extern "system" fn(*mut c_void, *const PropertyKey, *const PropVariant) -> i32,
+        commit: unsafe extern "system" fn(*mut c_void) -> i32,
+    }
+
+    #[repr(C)]
+    struct IPropertyStore {
+        vtbl: *const IPropertyStoreVtbl,
+    }
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHGetPropertyStoreForWindow(hwnd: isize, riid: *const Guid, ppv: *mut *mut c_void) -> i32;
+    }
+
+    const IID_IPROPERTYSTORE: Guid = Guid {
+        data1: 0x886d8eeb,
+        data2: 0x8cf2,
+        data3: 0x4446,
+        data4: [0x8d, 0x02, 0xcd, 0xba, 0x1d, 0xbd, 0xcf, 0x99],
+    };
+
+    const APPUSERMODEL_FMTID: Guid = Guid {
+        data1: 0x9f4c2855,
+        data2: 0x9f79,
+        data3: 0x4b39,
+        data4: [0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3],
+    };
+
+    let set_str_prop = |store: *mut IPropertyStore, pid: u32, val: &str| unsafe {
+        let mut wide: Vec<u16> = val.encode_utf16().collect();
+        wide.push(0);
+        let key = PropertyKey { fmtid: APPUSERMODEL_FMTID, pid };
+        let pv = PropVariant {
+            vt: 31, // VT_LPWSTR
+            r1: 0,
+            r2: 0,
+            r3: 0,
+            ptr_val: wide.as_ptr(),
+            _pad: 0,
+        };
+        let _ = ((*(*store).vtbl).set_value)(store as *mut c_void, &key, &pv);
+    };
+
+    unsafe {
+        let mut raw_store: *mut c_void = null_mut();
+        if SHGetPropertyStoreForWindow(hwnd, &IID_IPROPERTYSTORE, &mut raw_store) == 0 && !raw_store.is_null() {
+            let store = raw_store as *mut IPropertyStore;
+            set_str_prop(store, 5, app_id);
+            set_str_prop(store, 2, relaunch_cmd);
+            set_str_prop(store, 4, display_name);
+            if let Some(ico) = icon_resource {
+                set_str_prop(store, 3, ico);
+            }
+            let _ = ((*(*store).vtbl).commit)(raw_store);
+            let _ = ((*(*store).vtbl).release)(raw_store);
+        }
+    }
+}
+
+#[cfg(windows)]
 fn register_uri_protocol() {
     use std::ptr::null_mut;
     use windows_sys::Win32::System::Registry::{
@@ -1186,6 +1319,39 @@ fn main() {
                 #[cfg(windows)]
                 if let Ok(hwnd) = w.hwnd() {
                     win_input::set_main_app_hwnd(hwnd.0 as isize);
+                    if !service_host_mode {
+                        let exe_str = std::env::current_exe()
+                            .map(|p| p.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        let ico_path = ensure_taskbar_ico_file(pro_mode, service_installer_mode);
+                        let ico_res = ico_path.as_deref().map(|p| format!("{},0", p));
+                        let (app_id, relaunch_cmd, disp_name) = if service_installer_mode {
+                            (
+                                "AlacaSoftware.AysDeskService",
+                                format!("\"{}\" --service-installer", exe_str),
+                                "AysDesk Servis Yönetimi".to_string(),
+                            )
+                        } else if pro_mode {
+                            (
+                                "AlacaSoftware.AysDeskPro",
+                                format!("\"{}\" --pro", exe_str),
+                                "AysDesk Pro".to_string(),
+                            )
+                        } else {
+                            (
+                                "AlacaSoftware.AysDesk",
+                                format!("\"{}\"", exe_str),
+                                branding.app_name.clone(),
+                            )
+                        };
+                        apply_window_taskbar_properties(
+                            hwnd.0 as isize,
+                            app_id,
+                            &relaunch_cmd,
+                            &disp_name,
+                            ico_res.as_deref(),
+                        );
+                    }
                 }
                 let title = if service_installer_mode {
                     "AysDesk Servis Yönetimi".to_string()
