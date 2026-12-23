@@ -2169,7 +2169,7 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               return (
                 <div
                   key={folder.id}
-                  className="rounded-[8px] border border-[var(--border)] overflow-hidden"
+                  className="rounded-[8px] border border-[var(--border)] overflow-hidden shrink-0"
                   style={{ backgroundColor: 'var(--bg)' }}
                 >
                   <button
