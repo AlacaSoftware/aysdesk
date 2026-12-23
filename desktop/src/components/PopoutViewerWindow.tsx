@@ -282,6 +282,46 @@ export const PopoutViewerWindow: React.FC<{ popoutKey: string }> = ({ popoutKey 
   }
   if (!payload) return null;
 
+  const dockBackToMain = async () => {
+    const h = handleRef.current;
+    const activeSid = h?.getSessionId() || '';
+    let dockPayload: PopoutPayload = { ...payload };
+    if (h && activeSid && wsRef.current?.readyState === WebSocket.OPEN) {
+      const handoffToken =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      wsRef.current.send(
+        JSON.stringify({
+          type: 'session-handoff-prepare',
+          sessionId: activeSid,
+          handoffToken,
+        }),
+      );
+      const snap = h.detachForPopout();
+      dockPayload = {
+        ...dockPayload,
+        label: snap.targetName || payload.label,
+        password: snap.passwordUsed || payload.password,
+        handoffSessionId: activeSid,
+        handoffToken,
+        targetAvatar: snap.targetAvatar,
+        perms: snap.perms,
+        canUsePrivacy: snap.canUsePrivacy,
+        chatLogs: snap.chatLogs,
+        preChatLogs: snap.preChatLogs,
+      };
+    } else if (h) {
+      h.disconnect();
+    }
+    try {
+      await window.aysDesktop?.dockViewerPopout?.(JSON.stringify(dockPayload));
+      closePopoutWindow();
+    } catch {
+      setToastText('Ana pencereye geri alınamadı.');
+    }
+  };
+
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#111113] text-white">
       <ViewerSessionView
@@ -317,6 +357,7 @@ export const PopoutViewerWindow: React.FC<{ popoutKey: string }> = ({ popoutKey 
           if (reason) setToastText(reason);
           window.setTimeout(closePopoutWindow, reason ? 800 : 40);
         }}
+        onDockToMain={window.aysDesktop?.dockViewerPopout ? () => { void dockBackToMain(); } : undefined}
         showToast={(msg) => {
           setToastText(msg);
           window.setTimeout(() => setToastText(''), 3000);

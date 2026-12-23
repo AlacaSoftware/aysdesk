@@ -95,6 +95,8 @@ declare global {
       isProMode?: () => Promise<boolean>;
       openViewerPopout?: (popoutKey: string, title: string, x?: number, y?: number, payloadJson?: string) => Promise<string>;
       takePopoutPayload?: (popoutKey: string) => Promise<string | null>;
+      dockViewerPopout?: (payloadJson: string) => Promise<void>;
+      onViewerDockBack?: (cb: (payloadJson: string) => void) => () => void;
       closeCurrentWindow?: () => Promise<void>;
       getServiceStatus?: () => Promise<{ installed: boolean; running: boolean; secureDesktop: boolean }>;
       installSystemService?: () => Promise<{ installed: boolean; running: boolean; secureDesktop: boolean }>;
@@ -170,6 +172,13 @@ interface ViewerTabEntry {
   password?: string;
   proToken?: string;
   preAcceptedSessionId?: string;
+  handoffSessionId?: string;
+  handoffToken?: string;
+  initialTargetAvatar?: PopoutPayload['targetAvatar'];
+  initialPerms?: PopoutPayload['perms'];
+  initialCanUsePrivacy?: boolean;
+  initialChatLogs?: PopoutPayload['chatLogs'];
+  initialPreChatLogs?: PopoutPayload['preChatLogs'];
   sessionId: string;
   status: 'pending' | 'active';
   unreadChat: number;
@@ -867,6 +876,40 @@ function MainDesktopApp() {
       showToast(detail ? `Ayrı pencere açılamadı: ${detail}` : 'Ayrı pencere açılamadı.');
     }
   };
+
+  useEffect(() => {
+    const off = window.aysDesktop?.onViewerDockBack?.((payloadJson) => {
+      try {
+        const p = JSON.parse(payloadJson) as PopoutPayload;
+        const tabId = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const cleanId = formatAysId(p.targetId).replace(/\D/g, '');
+        const newTab: ViewerTabEntry = {
+          tabId,
+          targetId: cleanId,
+          label: p.label || formatAysId(cleanId),
+          password: p.password,
+          proToken: p.proToken,
+          handoffSessionId: p.handoffSessionId,
+          handoffToken: p.handoffToken,
+          initialTargetAvatar: p.targetAvatar,
+          initialPerms: p.perms,
+          initialCanUsePrivacy: p.canUsePrivacy,
+          initialChatLogs: p.chatLogs,
+          initialPreChatLogs: p.preChatLogs,
+          sessionId: p.handoffSessionId || '',
+          status: p.handoffSessionId ? 'active' : 'pending',
+          unreadChat: 0,
+        };
+        setViewerTabs((prev) => [...prev, newTab]);
+        setActiveTabId(tabId);
+      } catch {
+        // ignore malformed dock payload
+      }
+    });
+    return () => {
+      off?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!dragTabState) return;
@@ -1598,6 +1641,10 @@ function MainDesktopApp() {
           await new Promise((r) => setTimeout(r, 120));
           if (sessionIdRef.current === req.sessionId && wasInSessionRef.current) {
             await window.aysDesktop?.openHostToolbar(peerLabel, permsRef.current.controlInput);
+            if (sessionIdRef.current !== req.sessionId || !wasInSessionRef.current) {
+              await window.aysDesktop?.closeHostToolbar();
+              await window.aysDesktop?.stopRemoteCursor();
+            }
           } else {
             await window.aysDesktop?.stopRemoteCursor();
             await window.aysDesktop?.closeHostToolbar();
@@ -3708,7 +3755,14 @@ function MainDesktopApp() {
           targetId={tab.targetId}
           initialLabel={tab.label !== formatAysId(tab.targetId) ? tab.label : undefined}
           initialPassword={tab.password}
+          handoffSessionId={tab.handoffSessionId}
+          handoffToken={tab.handoffToken}
           preAcceptedSessionId={tab.preAcceptedSessionId}
+          initialTargetAvatar={tab.initialTargetAvatar}
+          initialPerms={tab.initialPerms}
+          initialCanUsePrivacy={tab.initialCanUsePrivacy}
+          initialChatLogs={tab.initialChatLogs}
+          initialPreChatLogs={tab.initialPreChatLogs}
           isActive={activeTabId === tab.tabId}
           branding={branding}
           effectiveDisplayName={effectiveDisplayName}

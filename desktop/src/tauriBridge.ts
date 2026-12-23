@@ -236,10 +236,31 @@ export function initTauriBridge(): void {
     getStartupEnrollCode: () => tauri.core.invoke<string | null>('get_startup_enroll_code'),
     getStartupConnectUri: () => tauri.core.invoke<string | null>('get_startup_connect_uri'),
     isProMode: () => tauri.core.invoke<boolean>('is_pro_mode'),
-    openViewerPopout: (popoutKey: string, title: string, x?: number, y?: number, payloadJson?: string) =>
-      tauri.core.invoke<string>('open_viewer_popout', { popoutKey, title, x, y, payloadJson }),
+    openViewerPopout: (popoutKey: string, title: string, x?: number, y?: number, payloadJson?: string) => {
+      const rx = typeof x === 'number' && Number.isFinite(x) ? Math.round(x) : undefined;
+      const ry = typeof y === 'number' && Number.isFinite(y) ? Math.round(y) : undefined;
+      return tauri.core.invoke<string>('open_viewer_popout', { popoutKey, title, x: rx, y: ry, payloadJson });
+    },
     takePopoutPayload: (popoutKey: string) =>
       tauri.core.invoke<string | null>('take_popout_payload', { popoutKey }),
+    dockViewerPopout: (payloadJson: string) =>
+      tauri.core.invoke<void>('dock_viewer_popout', { payloadJson }),
+    onViewerDockBack: (cb: (payloadJson: string) => void) => {
+      let cancelled = false;
+      let unlisten: (() => void) | undefined;
+      tauri.event
+        .listen<string>('viewer-dock-back', (event) => {
+          if (!cancelled && typeof event.payload === 'string') cb(event.payload);
+        })
+        .then((fn) => {
+          if (cancelled) fn();
+          else unlisten = fn;
+        });
+      return () => {
+        cancelled = true;
+        unlisten?.();
+      };
+    },
     closeCurrentWindow: () => tauri.core.invoke<void>('close_current_window'),
     getServiceStatus: () =>
       tauri.core.invoke<{ installed: boolean; running: boolean; secureDesktop: boolean }>(
