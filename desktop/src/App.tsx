@@ -3022,7 +3022,7 @@ function MainDesktopApp() {
                           if (s) setServiceStatus(s);
                           showToast(
                             s?.running
-                              ? 'Kilit ekranı servisi etkinleştirildi.'
+                              ? 'AysDesk sistem servisi etkinleştirildi.'
                               : 'Servis kurulumu tamamlanamadı.',
                           );
                         } catch (err) {
@@ -3033,7 +3033,7 @@ function MainDesktopApp() {
                       }}
                       className="rounded-full bg-[#FF9500]/15 text-[#B26200] hover:bg-[#FF9500]/25 px-2.5 py-0.5 text-[10px] font-semibold transition"
                     >
-                      {installingService ? 'Kuruluyor...' : 'Kilit Ekranı Servisini Aç'}
+                      {installingService ? 'Kuruluyor...' : 'Sistem Servisini Kur'}
                     </button>
                   )}
                   {branding.lockServerConfig && <Lock className="w-3.5 h-3.5 shrink-0" />}
@@ -4095,12 +4095,12 @@ function MainDesktopApp() {
                       <div className="rounded-2xl bg-[#F5F5F7] p-3.5 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-[#1D1D1F]">
-                            Kilit Ekranı Servisi
+                            AysDesk Sistem Servisi
                           </div>
                           <div className="text-[11px] text-[#6E6E73]">
                             {serviceStatus?.running
                               ? 'Aktif — Ekran kilitliyken ve Ctrl+Alt+Del ile çalışır.'
-                              : 'Kilit ekranında kontrol için tek seferlik kurulum gerekir.'}
+                              : 'Arka plan ve kilit ekranı erişimi için tek seferlik kurulum gerekir.'}
                           </div>
                         </div>
                         {serviceStatus?.running ? (
