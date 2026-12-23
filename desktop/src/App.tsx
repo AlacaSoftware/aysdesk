@@ -340,6 +340,7 @@ function MainDesktopApp() {
     secureDesktop: boolean;
   } | null>(null);
   const [installingService, setInstallingService] = useState(false);
+  const [lockServicePromptOpen, setLockServicePromptOpen] = useState(false);
   const [dragTabState, setDragTabState] = useState<{
     tab: ViewerTabEntry;
     startX: number;
@@ -1070,12 +1071,17 @@ function MainDesktopApp() {
         setEditPublicKey(cfg.serverPublicKey);
         setHostname(host);
         window.aysDesktop.getAppVersion?.().then((v) => v && setAppVersion(v)).catch(() => {});
-        window.aysDesktop.getServiceStatus?.().then((s) => setServiceStatus(s)).catch(() => {});
+        const lockStatus = await window.aysDesktop.getServiceStatus?.().catch(() => null);
+        if (lockStatus) setServiceStatus(lockStatus);
+        let isServiceApp = false;
         try {
           const sInfo = await window.aysDesktop.getServiceInstallerInfo?.();
           if (sInfo) {
             setServiceInstallerInfo(sInfo);
-            setServiceStatus(sInfo.serviceStatus);
+            isServiceApp = Boolean(sInfo.isServiceInstaller || sInfo.isServiceHost);
+            if (isServiceApp) {
+              setServiceStatus(sInfo.serviceStatus);
+            }
             if (sInfo.config?.unattendedPassword) {
               setServicePassInput(sInfo.config.unattendedPassword);
             }
@@ -1088,6 +1094,10 @@ function MainDesktopApp() {
           }
         } catch {
           // ignore
+        }
+        const isProApp = await window.aysDesktop.isProMode?.().catch(() => false);
+        if (!isServiceApp && !isProApp && lockStatus && !lockStatus.running) {
+          setLockServicePromptOpen(true);
         }
 
         // Açılışta tek sefer güncelleme kontrolü (yalnızca Ayarlar içinde gösterilir, arka planda otomatik zorlamaz)
@@ -2827,6 +2837,17 @@ function MainDesktopApp() {
               <span>{proUserBanner.fullName}</span>
             </span>
           )}
+          {!proMode && serviceStatus && !serviceStatus.running && (
+            <button
+              type="button"
+              onClick={() => setLockServicePromptOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 px-3 py-1 text-xs font-medium text-amber-800 dark:text-amber-200 transition-colors"
+              title="Kilit ekranı ve UAC ekranlarında kontrol için kilit ekranı servisini kurun"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#FF9500]" />
+              Kilit ekranı servisi aktif değil
+            </button>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1 text-xs font-medium text-[#6E6E73]">
             <span
               className={`h-2 w-2 rounded-full ${wsConnected ? 'bg-[#34C759]' : 'bg-[#FF9500]'}`}
@@ -2891,14 +2912,6 @@ function MainDesktopApp() {
           )
         ) : (
         <>
-        {(serviceInstallerInfo?.config?.enabled || serviceStatus?.installed) && (
-          <div className="shrink-0 flex items-center gap-2.5 rounded-2xl bg-amber-500/12 border border-amber-500/35 px-4 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-200">
-            <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600" />
-            <span>
-              Bu cihazda AysDesk Servisi kurulu ve arka planda çalışıyor. Servis şifresi ve kaldırma/onarım işlemleri için Servis Yönetimi aracını kullanın.
-            </span>
-          </div>
-        )}
         <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
           {/* Bu Cihazın Kodu */}
           <div className="apple-card p-4 flex flex-col justify-between">
@@ -3022,7 +3035,7 @@ function MainDesktopApp() {
                           if (s) setServiceStatus(s);
                           showToast(
                             s?.running
-                              ? 'AysDesk sistem servisi etkinleştirildi.'
+                              ? 'AysDesk kilit ekranı servisi etkinleştirildi.'
                               : 'Servis kurulumu tamamlanamadı.',
                           );
                         } catch (err) {
@@ -3033,7 +3046,7 @@ function MainDesktopApp() {
                       }}
                       className="rounded-full bg-[#FF9500]/15 text-[#B26200] hover:bg-[#FF9500]/25 px-2.5 py-0.5 text-[10px] font-semibold transition"
                     >
-                      {installingService ? 'Kuruluyor...' : 'Sistem Servisini Kur'}
+                      {installingService ? 'Kuruluyor...' : 'Kilit Ekranı Servisini Kur'}
                     </button>
                   )}
                   {branding.lockServerConfig && <Lock className="w-3.5 h-3.5 shrink-0" />}
@@ -4095,7 +4108,7 @@ function MainDesktopApp() {
                       <div className="rounded-2xl bg-[#F5F5F7] p-3.5 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-[#1D1D1F]">
-                            AysDesk Sistem Servisi
+                            Kilit Ekranı Servisi
                           </div>
                           <div className="text-[11px] text-[#6E6E73]">
                             {serviceStatus?.running
@@ -4116,7 +4129,7 @@ function MainDesktopApp() {
                               try {
                                 const s = await window.aysDesktop?.installSystemService?.();
                                 if (s) setServiceStatus(s);
-                                showToast(s?.running ? 'Sistem servisi başlatıldı.' : 'Servis başlatılamadı.');
+                                showToast(s?.running ? 'Kilit ekranı servisi başlatıldı.' : 'Servis başlatılamadı.');
                               } catch (err) {
                                 showToast(err instanceof Error ? err.message : 'Servis kurulumu başarısız');
                               } finally {
@@ -4582,6 +4595,61 @@ function MainDesktopApp() {
                 className="rounded-full bg-[#34C759] text-white py-2.5 text-xs font-semibold"
               >
                 Kabul Et
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Kilit Ekranı Servisi Kurulum İstemi */}
+      {lockServicePromptOpen && !proMode && (
+        <div className="fixed inset-0 z-[58] bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-[24px] bg-white dark:bg-[#1C1C1E] p-5 shadow-2xl space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-[#1D1D1F] dark:text-white">
+                  Kilit Ekranı Servisi Kurulsun mu?
+                </h4>
+                <p className="text-[11px] text-[#86868B]">
+                  Opsiyonel · UAC ve Windows kilit ekranı kontrolü
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-[#6E6E73] dark:text-[#AEAEB2] leading-relaxed">
+              Windows kilit ekranında (şifre girişi) ve yönetici onayı (UAC) pencerelerinde uzaktan kontrol sağlayabilmek için <b>AysDesk Kilit Ekranı Servisi</b> gereklidir. İsterseniz daha sonra da kurabilirsiniz.
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setLockServicePromptOpen(false)}
+                className="rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] py-2 text-xs font-medium text-[#1D1D1F] dark:text-white"
+              >
+                Daha Sonra
+              </button>
+              <button
+                type="button"
+                disabled={installingService}
+                onClick={async () => {
+                  setInstallingService(true);
+                  try {
+                    const st = await window.aysDesktop?.installSystemService?.();
+                    if (st) setServiceStatus(st);
+                    if (st?.running) {
+                      showToast('AysDesk kilit ekranı servisi etkinleştirildi.');
+                      setLockServicePromptOpen(false);
+                    } else {
+                      showToast('Kilit ekranı servisi kurulamadı veya UAC onayı verilmedi.');
+                    }
+                  } finally {
+                    setInstallingService(false);
+                  }
+                }}
+                className="rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white py-2 text-xs font-semibold disabled:opacity-60"
+              >
+                {installingService ? 'Kuruluyor...' : 'Servisi Kur'}
               </button>
             </div>
           </div>
