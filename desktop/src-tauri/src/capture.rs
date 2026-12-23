@@ -221,7 +221,7 @@ pub fn capture_monitor_jpeg(
         let encoder = Encoder::new(&mut *jpeg, q);
         encoder.encode(rgb, dst_w as u16, dst_h as u16, ColorType::Rgb).ok()?;
 
-        if jpeg.len() > 420 * 1024 && q > 48 {
+        if jpeg.len() > 550 * 1024 && q > 48 {
             jpeg.clear();
             let enc2 = Encoder::new(&mut *jpeg, 48);
             enc2.encode(rgb, dst_w as u16, dst_h as u16, ColorType::Rgb).ok()?;

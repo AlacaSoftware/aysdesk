@@ -538,9 +538,12 @@ export const ViewerSessionView: React.FC<Props> = ({
 
       const pc = createPc(targetId, msg.sessionId);
       pc.addTransceiver('video', { direction: 'recvonly' });
-      const dc = pc.createDataChannel('aysdesk-control');
+      const dc = pc.createDataChannel('aysdesk-control', { ordered: true });
       dc.binaryType = 'arraybuffer';
       dcRef.current = dc;
+      const fdc = pc.createDataChannel('aysdesk-frames', { ordered: false, maxRetransmits: 0 });
+      fdc.binaryType = 'arraybuffer';
+      framesDcRef.current = fdc;
       const handleFramePacket = async (data: ArrayBuffer | Blob) => {
         const buf = data instanceof ArrayBuffer ? data : await data.arrayBuffer();
         const assembled = frameAssemblerRef.current.push(buf);
@@ -550,6 +553,11 @@ export const ViewerSessionView: React.FC<Props> = ({
           lastFrameObjUrlRef.current = nextUrl;
           setRemoteFrameUrl(nextUrl);
           sendControl({ type: 'frame-ack', seq: 0 });
+        }
+      };
+      fdc.onmessage = async (m) => {
+        if (m.data instanceof ArrayBuffer || m.data instanceof Blob) {
+          await handleFramePacket(m.data);
         }
       };
       dc.onmessage = async (m) => {

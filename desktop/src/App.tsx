@@ -483,8 +483,7 @@ function MainDesktopApp() {
   const autoUpdatingRef = useRef(false);
   const relayModeRef = useRef(false);
   const relayFallbackTimerRef = useRef<number | null>(null);
-  const inFlightFrameRef = useRef<number>(0);
-  const inFlightSentAtRef = useRef<number>(0);
+  const inFlightFramesRef = useRef<Map<number, number>>(new Map());
   const frameRttMsRef = useRef<number>(45);
 
   useEffect(() => {
@@ -1181,8 +1180,7 @@ function MainDesktopApp() {
     }
     hostFrameLoopStopRef.current?.();
     hostFrameLoopStopRef.current = null;
-    inFlightFrameRef.current = 0;
-    inFlightSentAtRef.current = 0;
+    inFlightFramesRef.current.clear();
     frameRttMsRef.current = 45;
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
     localStreamRef.current = null;
@@ -1404,11 +1402,22 @@ function MainDesktopApp() {
       return;
     }
     if (evt.type === 'frame-ack') {
-      if (inFlightSentAtRef.current > 0) {
-        const rtt = Math.max(5, performance.now() - inFlightSentAtRef.current);
+      const map = inFlightFramesRef.current;
+      let sentAt: number | undefined;
+      if (evt.seq && map.has(evt.seq)) {
+        sentAt = map.get(evt.seq);
+        map.delete(evt.seq);
+      } else {
+        const oldestKey = map.keys().next().value;
+        if (oldestKey !== undefined) {
+          sentAt = map.get(oldestKey);
+          map.delete(oldestKey);
+        }
+      }
+      if (sentAt && sentAt > 0) {
+        const rtt = Math.max(5, performance.now() - sentAt);
         frameRttMsRef.current = Math.round(frameRttMsRef.current * 0.7 + rtt * 0.3);
       }
-      inFlightFrameRef.current = 0;
       return;
     }
     if (evt.type === 'privacy-toggle') {
@@ -1512,6 +1521,15 @@ function MainDesktopApp() {
       ev.channel.binaryType = 'arraybuffer';
       if (ev.channel.label === 'aysdesk-frames') {
         framesDcRef.current = ev.channel;
+        const onFramesOpen = () => {
+          relayModeRef.current = false;
+          if (relayFallbackTimerRef.current) {
+            window.clearTimeout(relayFallbackTimerRef.current);
+            relayFallbackTimerRef.current = null;
+          }
+        };
+        if (ev.channel.readyState === 'open') onFramesOpen();
+        else ev.channel.onopen = onFramesOpen;
         return;
       }
       dcRef.current = ev.channel;
@@ -1612,19 +1630,30 @@ function MainDesktopApp() {
         let firstFrameSent = false;
         const pump = async () => {
           while (active && sessionIdRef.current === req.sessionId) {
-            const dcOpen = dcRef.current?.readyState === 'open';
+            const frameDc =
+              framesDcRef.current?.readyState === 'open'
+                ? framesDcRef.current
+                : dcRef.current?.readyState === 'open'
+                  ? dcRef.current
+                  : null;
+            const dcOpen = Boolean(frameDc);
             const wsOpen = wsRef.current?.readyState === WebSocket.OPEN;
             if (!dcOpen && !(relayModeRef.current && wsOpen)) {
-              await new Promise((r) => setTimeout(r, 40));
+              await new Promise((r) => setTimeout(r, 30));
               continue;
             }
-            // Frame-ACK akış kontrolü: önceki kare karşı tarafa ulaşmadan yeni kare yığma (sıfır geriden gelme!)
-            if (inFlightFrameRef.current > 0 && performance.now() - inFlightSentAtRef.current < 1200) {
-              await new Promise((r) => setTimeout(r, 8));
+            // Kayan pencere (max 2 kare) akış kontrolü: yüksek gecikmede pipeline ile akıcı FPS + bufferbloat koruması
+            const nowMs = performance.now();
+            for (const [k, ts] of inFlightFramesRef.current.entries()) {
+              if (nowMs - ts >= 600) inFlightFramesRef.current.delete(k);
+            }
+            const maxInFlight = dcOpen ? 2 : 1;
+            if (inFlightFramesRef.current.size >= maxInFlight) {
+              await new Promise((r) => setTimeout(r, 6));
               continue;
             }
-            if (dcOpen && dcRef.current && dcRef.current.bufferedAmount > 128 * 1024) {
-              await new Promise((r) => setTimeout(r, 12));
+            if (frameDc && frameDc.bufferedAmount > 192 * 1024) {
+              await new Promise((r) => setTimeout(r, 10));
               continue;
             }
             if (!dcOpen && wsRef.current && wsRef.current.bufferedAmount > 256 * 1024) {
@@ -1644,14 +1673,13 @@ function MainDesktopApp() {
             if (frame && frame.byteLength > 0) {
               firstFrameSent = true;
               const seq = frameSeq++;
-              inFlightFrameRef.current = seq;
-              inFlightSentAtRef.current = performance.now();
-              if (dcRef.current?.readyState === 'open') {
+              inFlightFramesRef.current.set(seq, performance.now());
+              if (frameDc && frameDc.readyState === 'open') {
                 const packets = packFrameChunks(seq, frame);
                 for (const pkt of packets) {
-                  if (!active || dcRef.current?.readyState !== 'open') break;
+                  if (!active || frameDc.readyState !== 'open') break;
                   try {
-                    dcRef.current.send(pkt);
+                    frameDc.send(pkt);
                   } catch {
                     break;
                   }
@@ -1665,10 +1693,10 @@ function MainDesktopApp() {
                 });
               }
               const elapsed = performance.now() - t0;
-              await new Promise((r) => setTimeout(r, Math.max(4, 24 - elapsed)));
+              await new Promise((r) => setTimeout(r, Math.max(2, 16 - elapsed)));
             } else {
               // Ekran değişmedi -> CPU ve ağı yormadan bekle
-              await new Promise((r) => setTimeout(r, 25));
+              await new Promise((r) => setTimeout(r, 20));
             }
           }
         };
@@ -1962,7 +1990,7 @@ function MainDesktopApp() {
           if (sessionIdRef.current === msg.sessionId) {
             peerIdRef.current = msg.newCallerId;
             setActivePeerId(msg.newCallerId);
-            inFlightFrameRef.current = 0;
+            inFlightFramesRef.current.clear();
             relayModeRef.current = false;
             setupHostPeerConnection(
               msg.newCallerId,
