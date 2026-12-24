@@ -803,10 +803,22 @@ export function deleteOrganizationUser(orgId: string, userId: string): boolean {
   return true;
 }
 
+export function verifyProUserPassword(
+  orgId: string,
+  userId: string,
+  password: string,
+): boolean {
+  const db = loadDb();
+  const user = db.users.find((u) => u.id === userId && u.organizationId === orgId);
+  if (!user || !password) return false;
+  return verifyPassword(password, user.passwordHash);
+}
+
 export function deleteProAccount(
   orgId: string,
   userId: string,
   password: string,
+  scope?: 'account' | 'organization',
 ): { deletedOrganization: boolean } {
   const db = loadDb();
   const user = db.users.find((u) => u.id === userId && u.organizationId === orgId);
@@ -816,7 +828,8 @@ export function deleteProAccount(
   if (!password || !verifyPassword(password, user.passwordHash)) {
     throw new Error('Şifre hatalı.');
   }
-  if (user.role === 'owner') {
+
+  const removeEntireOrg = () => {
     db.organizations = db.organizations.filter((o) => o.id !== orgId);
     db.users = db.users.filter((u) => u.organizationId !== orgId);
     db.folders = db.folders.filter((f) => f.organizationId !== orgId);
@@ -826,6 +839,32 @@ export function deleteProAccount(
     db.hostConsents = db.hostConsents.filter((h) => h.organizationId !== orgId);
     saveDb();
     return { deletedOrganization: true };
+  };
+
+  if (scope === 'organization') {
+    if (user.role !== 'owner') {
+      throw new Error('Organizasyonu yalnızca kurucu (sahip) silebilir.');
+    }
+    return removeEntireOrg();
+  }
+
+  if (scope === 'account') {
+    if (user.role === 'owner') {
+      const hasOtherUsers = db.users.some((u) => u.organizationId === orgId && u.id !== userId);
+      if (hasOtherUsers) {
+        throw new Error(
+          'Organizasyonda başka kullanıcılar bulunduğu için kurucu hesabı tek başına silinemez. Tüm organizasyonu silmek için "Organizasyonu Kalıcı Olarak Sil" seçeneğini kullanın.',
+        );
+      }
+      return removeEntireOrg();
+    }
+    db.users = db.users.filter((u) => u.id !== userId);
+    saveDb();
+    return { deletedOrganization: false };
+  }
+
+  if (user.role === 'owner') {
+    return removeEntireOrg();
   }
   db.users = db.users.filter((u) => u.id !== userId);
   saveDb();

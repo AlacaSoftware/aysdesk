@@ -1160,6 +1160,7 @@ test('proStore: deleteProAccount şifre doğrular, agent kendini ve owner tüm o
     registerProOrganization,
     createOrganizationUser,
     deleteProAccount,
+    verifyProUserPassword,
     listOrganizationUsers,
     getOrganizationById,
   } = await import('../server/src/proStore.js');
@@ -1185,17 +1186,33 @@ test('proStore: deleteProAccount şifre doğrular, agent kendini ve owner tüm o
     role: 'agent',
   });
 
+  // Şifre doğrulama
+  assert.equal(verifyProUserPassword(org.organization.id, agent.id, 'WrongPass'), false);
+  assert.equal(verifyProUserPassword(org.organization.id, agent.id, 'AgentPass!1'), true);
+
+  // Agent organizasyonu silemez (yalnızca kurucu silebilir)
+  assert.throws(
+    () => deleteProAccount(org.organization.id, agent.id, 'AgentPass!1', 'organization'),
+    /yalnızca kurucu/,
+  );
+
+  // Başka kullanıcı varken owner tek başına sadece kendi hesabını silemez
+  assert.throws(
+    () => deleteProAccount(org.organization.id, org.user.id, 'StrongPass!1', 'account'),
+    /başka kullanıcılar/,
+  );
+
   // Hatalı şifre reddedilmeli
-  assert.throws(() => deleteProAccount(org.organization.id, agent.id, 'WrongPass'), /Şifre hatalı/);
+  assert.throws(() => deleteProAccount(org.organization.id, agent.id, 'WrongPass', 'account'), /Şifre hatalı/);
 
   // Agent hesabını sildiğinde yalnız kendisi silinir, organizasyon kalır
-  const resAgent = deleteProAccount(org.organization.id, agent.id, 'AgentPass!1');
+  const resAgent = deleteProAccount(org.organization.id, agent.id, 'AgentPass!1', 'account');
   assert.equal(resAgent.deletedOrganization, false);
   assert.equal(listOrganizationUsers(org.organization.id).length, 1);
   assert.ok(getOrganizationById(org.organization.id));
 
-  // Owner hesabını sildiğinde organizasyon ve kullanıcıları kalıcı silinir, e-posta tekrar serbest kalır
-  const resOwner = deleteProAccount(org.organization.id, org.user.id, 'StrongPass!1');
+  // Owner organizasyonu sildiğinde organizasyon ve kullanıcıları kalıcı silinir, e-posta tekrar serbest kalır
+  const resOwner = deleteProAccount(org.organization.id, org.user.id, 'StrongPass!1', 'organization');
   assert.equal(resOwner.deletedOrganization, true);
   assert.equal(getOrganizationById(org.organization.id), null);
   assert.equal(listOrganizationUsers(org.organization.id).length, 0);
