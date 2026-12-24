@@ -850,15 +850,16 @@ export function deleteProAccount(
 
   if (scope === 'account') {
     if (user.role === 'owner') {
-      const hasOtherUsers = db.users.some((u) => u.organizationId === orgId && u.id !== userId);
-      if (hasOtherUsers) {
+      const hasOtherActiveUsers = db.users.some(
+        (u) => u.organizationId === orgId && u.id !== userId && u.isActive,
+      );
+      if (hasOtherActiveUsers) {
         throw new Error(
-          'Organizasyonda başka kullanıcılar bulunduğu için kurucu hesabı tek başına silinemez. Tüm organizasyonu silmek için "Organizasyonu Kalıcı Olarak Sil" seçeneğini kullanın.',
+          'Organizasyonda başka aktif kullanıcılar bulunduğu için kurucu hesabı tek başına pasife alınamaz. Tüm organizasyonu silmek için "Organizasyonu Kalıcı Olarak Sil" seçeneğini kullanın.',
         );
       }
-      return removeEntireOrg();
     }
-    db.users = db.users.filter((u) => u.id !== userId);
+    user.isActive = false;
     saveDb();
     return { deletedOrganization: false };
   }
@@ -866,7 +867,7 @@ export function deleteProAccount(
   if (user.role === 'owner') {
     return removeEntireOrg();
   }
-  db.users = db.users.filter((u) => u.id !== userId);
+  user.isActive = false;
   saveDb();
   return { deletedOrganization: false };
 }

@@ -1196,19 +1196,22 @@ test('proStore: deleteProAccount şifre doğrular, agent kendini ve owner tüm o
     /yalnızca kurucu/,
   );
 
-  // Başka kullanıcı varken owner tek başına sadece kendi hesabını silemez
+  // Başka aktif kullanıcı varken owner tek başına sadece kendi hesabını pasife alamaz
   assert.throws(
     () => deleteProAccount(org.organization.id, org.user.id, 'StrongPass!1', 'account'),
-    /başka kullanıcılar/,
+    /başka aktif kullanıcılar/,
   );
 
   // Hatalı şifre reddedilmeli
   assert.throws(() => deleteProAccount(org.organization.id, agent.id, 'WrongPass', 'account'), /Şifre hatalı/);
 
-  // Agent hesabını sildiğinde yalnız kendisi silinir, organizasyon kalır
+  // Agent hesabını sildiğinde kayıt silinmez, pasife alınır (isActive=false), organizasyon kalır
   const resAgent = deleteProAccount(org.organization.id, agent.id, 'AgentPass!1', 'account');
   assert.equal(resAgent.deletedOrganization, false);
-  assert.equal(listOrganizationUsers(org.organization.id).length, 1);
+  const usersAfterAgent = listOrganizationUsers(org.organization.id);
+  assert.equal(usersAfterAgent.length, 2);
+  const deactivatedAgent = usersAfterAgent.find((u) => u.id === agent.id);
+  assert.equal(deactivatedAgent?.isActive, false);
   assert.ok(getOrganizationById(org.organization.id));
 
   // Owner organizasyonu sildiğinde organizasyon ve kullanıcıları kalıcı silinir, e-posta tekrar serbest kalır

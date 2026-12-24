@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Ban,
   Check,
+  ChevronRight,
   Clock,
   Copy,
   Download,
@@ -354,6 +355,13 @@ function MainDesktopApp() {
     scope: 'account' | 'organization';
     step: 'password' | 'confirm';
     password: string;
+    error: string;
+    busy: boolean;
+  } | null>(null);
+  const [proChangePassModal, setProChangePassModal] = useState<{
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
     error: string;
     busy: boolean;
   } | null>(null);
@@ -3940,47 +3948,57 @@ function MainDesktopApp() {
             </div>
 
             {proUserBanner && (
-              <div className="rounded-2xl border border-[#FF3B30]/35 bg-[#FF3B30]/[0.06] p-3.5 space-y-2 text-xs">
-                <div className="font-semibold text-[#D70015] dark:text-[#FF6961]">
-                  Hesap ve Organizasyon Silme
-                </div>
-                <p className="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
-                  Bu işlemler kalıcıdır ve geri alınamaz. Devam etmek için şifre doğrulaması gerekir.
-                </p>
-                <div className="space-y-2 pt-1">
+              <div className="rounded-xl border border-black/10 dark:border-white/10 divide-y divide-black/10 dark:divide-white/10 overflow-hidden text-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProChangePassModal({
+                      currentPassword: '',
+                      newPassword: '',
+                      confirmPassword: '',
+                      error: '',
+                      busy: false,
+                    })
+                  }
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 text-left font-medium text-[#1D1D1F] dark:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors"
+                >
+                  <span>Şifremi Güncelle</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#86868B]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProDeleteModal({
+                      scope: 'account',
+                      step: 'password',
+                      password: '',
+                      error: '',
+                      busy: false,
+                    })
+                  }
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 text-left font-medium text-[#D70015] dark:text-[#FF6961] hover:bg-[#FF3B30]/[0.06] transition-colors"
+                >
+                  <span>Hesabı Kalıcı Olarak Sil</span>
+                  <ChevronRight className="w-3.5 h-3.5 opacity-70" />
+                </button>
+                {proUserBanner.role === 'owner' && (
                   <button
                     type="button"
                     onClick={() =>
                       setProDeleteModal({
-                        scope: 'account',
+                        scope: 'organization',
                         step: 'password',
                         password: '',
                         error: '',
                         busy: false,
                       })
                     }
-                    className="w-full rounded-full border border-[#FF3B30] text-[#D70015] dark:text-[#FF6961] hover:bg-[#FF3B30]/10 py-2 px-3 text-xs font-semibold transition-colors"
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 text-left font-semibold text-[#D70015] dark:text-[#FF6961] hover:bg-[#FF3B30]/[0.06] transition-colors"
                   >
-                    Hesabı Kalıcı Olarak Sil
+                    <span>Organizasyonu Kalıcı Olarak Sil</span>
+                    <ChevronRight className="w-3.5 h-3.5 opacity-70" />
                   </button>
-                  {proUserBanner.role === 'owner' && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setProDeleteModal({
-                          scope: 'organization',
-                          step: 'password',
-                          password: '',
-                          error: '',
-                          busy: false,
-                        })
-                      }
-                      className="w-full rounded-full bg-[#FF3B30] hover:bg-[#D70015] text-white py-2 px-3 text-xs font-semibold transition-colors"
-                    >
-                      Organizasyonu Kalıcı Olarak Sil
-                    </button>
-                  )}
-                </div>
+                )}
               </div>
             )}
 
@@ -4841,7 +4859,7 @@ function MainDesktopApp() {
                 <div className="rounded-xl bg-[#FF3B30]/10 border border-[#FF3B30]/35 p-3 text-xs text-[#D70015] dark:text-[#FF6961] leading-relaxed font-medium">
                   {proDeleteModal.scope === 'organization'
                     ? 'UYARI: Burada organizasyonunuz, tüm müşteri klasörleri, kayıtlı cihazlar, kurulum linkleri, bağlantı geçmişi ve tüm kullanıcı hesapları kalıcı olarak silinecektir. Bu işlemin geri dönüşü yoktur!'
-                    : 'UYARI: Burada hesap verileriniz ve erişim yetkileriniz kalıcı olarak silinecektir. Bu işlemin geri dönüşü yoktur!'}
+                    : 'UYARI: Hesabınız kalıcı olarak pasife alınacak ve bir daha giriş yapamayacaksınız. Bu işlemin geri dönüşü yoktur!'}
                 </div>
                 {proDeleteModal.error && (
                   <p className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
@@ -4912,6 +4930,133 @@ function MainDesktopApp() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Pro Şifre Güncelleme Modalı */}
+      {proChangePassModal && (
+        <div className="fixed inset-0 z-[65] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-[24px] bg-white dark:bg-[#1C1C24] p-5 shadow-2xl space-y-3.5 border border-black/10 dark:border-white/10">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-[#1D1D1F] dark:text-white">Şifremi Güncelle</h4>
+              <button
+                type="button"
+                disabled={proChangePassModal.busy}
+                onClick={() => setProChangePassModal(null)}
+                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <X className="w-4 h-4 text-[#86868B]" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!proChangePassModal.currentPassword) {
+                  setProChangePassModal((m) => (m ? { ...m, error: 'Mevcut şifrenizi girin.' } : m));
+                  return;
+                }
+                if (proChangePassModal.newPassword.length < 6) {
+                  setProChangePassModal((m) => (m ? { ...m, error: 'Yeni şifre en az 6 karakter olmalıdır.' } : m));
+                  return;
+                }
+                if (proChangePassModal.newPassword !== proChangePassModal.confirmPassword) {
+                  setProChangePassModal((m) => (m ? { ...m, error: 'Yeni şifreler birbiriyle eşleşmiyor.' } : m));
+                  return;
+                }
+                const rawSession = localStorage.getItem('aysdesk_pro_session_v1');
+                const parsed = rawSession ? (JSON.parse(rawSession) as { token?: string }) : null;
+                if (!parsed?.token) {
+                  setProChangePassModal((m) => (m ? { ...m, error: 'Aktif oturum bulunamadı.' } : m));
+                  return;
+                }
+                setProChangePassModal((m) => (m ? { ...m, busy: true, error: '' } : m));
+                try {
+                  const apiBase = (brandingRef.current.serverUrl || 'https://aysdesk.com').replace(/\/+$/, '');
+                  const res = await fetch(`${apiBase}/api/pro/auth/change-password`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${parsed.token}`,
+                    },
+                    body: JSON.stringify({
+                      currentPassword: proChangePassModal.currentPassword,
+                      newPassword: proChangePassModal.newPassword,
+                    }),
+                  });
+                  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; token?: string; error?: string };
+                  if (!res.ok) {
+                    setProChangePassModal((m) =>
+                      m ? { ...m, busy: false, error: data.error || 'Şifre güncellenemedi.' } : m,
+                    );
+                    return;
+                  }
+                  if (data.token && rawSession) {
+                    const updatedSession = { ...JSON.parse(rawSession), token: data.token };
+                    localStorage.setItem('aysdesk_pro_session_v1', JSON.stringify(updatedSession));
+                  }
+                  setProChangePassModal(null);
+                  showToast('Şifreniz başarıyla güncellendi.');
+                } catch {
+                  setProChangePassModal((m) =>
+                    m ? { ...m, busy: false, error: 'Sunucuya ulaşılamadı.' } : m,
+                  );
+                }
+              }}
+              className="space-y-2.5"
+            >
+              {proChangePassModal.error && (
+                <p className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
+                  {proChangePassModal.error}
+                </p>
+              )}
+              <input
+                type="password"
+                autoFocus
+                value={proChangePassModal.currentPassword}
+                onChange={(e) =>
+                  setProChangePassModal((m) => (m ? { ...m, currentPassword: e.target.value, error: '' } : m))
+                }
+                placeholder="Mevcut şifreniz"
+                className="w-full apple-input bg-[#F5F5F7] dark:bg-[#121218] px-3 py-2 text-xs"
+              />
+              <input
+                type="password"
+                value={proChangePassModal.newPassword}
+                onChange={(e) =>
+                  setProChangePassModal((m) => (m ? { ...m, newPassword: e.target.value, error: '' } : m))
+                }
+                placeholder="Yeni şifre (en az 6 karakter)"
+                className="w-full apple-input bg-[#F5F5F7] dark:bg-[#121218] px-3 py-2 text-xs"
+              />
+              <input
+                type="password"
+                value={proChangePassModal.confirmPassword}
+                onChange={(e) =>
+                  setProChangePassModal((m) => (m ? { ...m, confirmPassword: e.target.value, error: '' } : m))
+                }
+                placeholder="Yeni şifre (tekrar)"
+                className="w-full apple-input bg-[#F5F5F7] dark:bg-[#121218] px-3 py-2 text-xs"
+              />
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={proChangePassModal.busy}
+                  onClick={() => setProChangePassModal(null)}
+                  className="rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] py-2 text-xs font-medium"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="submit"
+                  disabled={proChangePassModal.busy}
+                  style={{ backgroundColor: branding.accentColor }}
+                  className="rounded-full text-white py-2 text-xs font-semibold disabled:opacity-60"
+                >
+                  {proChangePassModal.busy ? 'Güncelleniyor...' : 'Güncelle'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
