@@ -10,6 +10,7 @@ import {
   deleteOrganizationFolder,
   deleteOrganizationUser,
   deleteProAccount,
+  verifyProUserPassword,
   deleteProEnrollLink,
   ensureBootstrapOrganization,
   ensureFolder,
@@ -369,18 +370,34 @@ export function registerProAndIntegrationRoutes(app: Express, deps: ProRoutesDep
     res.json({ ok: true, token });
   });
 
-  app.delete('/api/pro/auth/account', requireProAuth, (req: AuthedProRequest, res) => {
+  app.post('/api/pro/auth/verify-password', requireProAuth, (req: AuthedProRequest, res) => {
     const body = req.body as { password?: string };
     if (!body?.password) {
-      res.status(400).json({ error: 'Hesap silme işlemini onaylamak için şifrenizi girin.' });
+      res.status(400).json({ error: 'Şifrenizi girin.' });
       return;
     }
+    const valid = verifyProUserPassword(req.proOrg!.id, req.proUser!.id, body.password);
+    if (!valid) {
+      res.status(403).json({ error: 'Şifre hatalı.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/pro/auth/account', requireProAuth, (req: AuthedProRequest, res) => {
+    const body = req.body as { password?: string; scope?: 'account' | 'organization' };
+    if (!body?.password) {
+      res.status(400).json({ error: 'Silme işlemini onaylamak için şifrenizi girin.' });
+      return;
+    }
+    const scope = body.scope === 'organization' || body.scope === 'account' ? body.scope : undefined;
     try {
-      const result = deleteProAccount(req.proOrg!.id, req.proUser!.id, body.password);
+      const result = deleteProAccount(req.proOrg!.id, req.proUser!.id, body.password, scope);
       res.json({ ok: true, deletedOrganization: result.deletedOrganization });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Hesap silinemedi.';
-      res.status(msg.includes('hatalı') ? 403 : 400).json({ error: msg });
+      const msg = err instanceof Error ? err.message : 'Silme işlemi başarısız.';
+      const status = msg.includes('hatalı') || msg.includes('yalnızca kurucu') ? 403 : 400;
+      res.status(status).json({ error: msg });
     }
   });
 

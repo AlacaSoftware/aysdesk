@@ -409,6 +409,15 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  useEffect(() => {
+    const onForceLogout = () => {
+      handleLogout();
+    };
+    window.addEventListener('aysdesk:pro-force-logout', onForceLogout);
+    return () => window.removeEventListener('aysdesk:pro-force-logout', onForceLogout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const isSuperAdmin = session?.user.role === 'owner' || session?.user.role === 'superadmin';
   const actorPerms: ProUserPermissions = useMemo(() => {
     const u = session?.user;
@@ -1948,26 +1957,28 @@ export const ProWorkspacePage: React.FC<ProWorkspacePageProps> = ({
               <span>Çıkış</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setDeleteAccountError(null);
-                setDeleteAccountPassword('');
-                setDeleteAccountModalOpen(true);
-              }}
-              style={{
-                gridColumn: '1 / -1',
-                background: 'transparent',
-                border: 0,
-                padding: '4px 0',
-                fontSize: '12px',
-                color: 'var(--text-muted)',
-                textDecoration: 'underline',
-                cursor: 'pointer',
-              }}
-            >
-              Hesabımı kalıcı olarak sil
-            </button>
+            {!isDesktopPro && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteAccountError(null);
+                  setDeleteAccountPassword('');
+                  setDeleteAccountModalOpen(true);
+                }}
+                style={{
+                  gridColumn: '1 / -1',
+                  background: 'transparent',
+                  border: 0,
+                  padding: '4px 0',
+                  fontSize: '12px',
+                  color: 'var(--danger)',
+                  textDecoration: 'underline',
+                  cursor: 'pointer',
+                }}
+              >
+                Hesabımı kalıcı olarak sil
+              </button>
+            )}
           </div>
         )}
 

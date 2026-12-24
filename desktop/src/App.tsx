@@ -350,6 +350,13 @@ function MainDesktopApp() {
   } | null>(null);
   const [installingService, setInstallingService] = useState(false);
   const [lockServicePromptOpen, setLockServicePromptOpen] = useState(false);
+  const [proDeleteModal, setProDeleteModal] = useState<{
+    scope: 'account' | 'organization';
+    step: 'password' | 'confirm';
+    password: string;
+    error: string;
+    busy: boolean;
+  } | null>(null);
   const [dragTabState, setDragTabState] = useState<{
     tab: ViewerTabEntry;
     startX: number;
@@ -3932,6 +3939,51 @@ function MainDesktopApp() {
               </div>
             </div>
 
+            {proUserBanner && (
+              <div className="rounded-2xl border border-[#FF3B30]/35 bg-[#FF3B30]/[0.06] p-3.5 space-y-2 text-xs">
+                <div className="font-semibold text-[#D70015] dark:text-[#FF6961]">
+                  Hesap ve Organizasyon Silme
+                </div>
+                <p className="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
+                  Bu işlemler kalıcıdır ve geri alınamaz. Devam etmek için şifre doğrulaması gerekir.
+                </p>
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setProDeleteModal({
+                        scope: 'account',
+                        step: 'password',
+                        password: '',
+                        error: '',
+                        busy: false,
+                      })
+                    }
+                    className="w-full rounded-full border border-[#FF3B30] text-[#D70015] dark:text-[#FF6961] hover:bg-[#FF3B30]/10 py-2 px-3 text-xs font-semibold transition-colors"
+                  >
+                    Hesabı Kalıcı Olarak Sil
+                  </button>
+                  {proUserBanner.role === 'owner' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProDeleteModal({
+                          scope: 'organization',
+                          step: 'password',
+                          password: '',
+                          error: '',
+                          busy: false,
+                        })
+                      }
+                      className="w-full rounded-full bg-[#FF3B30] hover:bg-[#D70015] text-white py-2 px-3 text-xs font-semibold transition-colors"
+                    >
+                      Organizasyonu Kalıcı Olarak Sil
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             </div>
             <div className="flex items-center justify-between px-5 py-3 border-t border-black/10 dark:border-white/10">
               <span className="text-[11px] text-[#8E8E93]">v{appVersion || '2.2.20'}</span>
@@ -4679,6 +4731,187 @@ function MainDesktopApp() {
                 Kabul Et
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pro Hesap / Organizasyon Kalıcı Silme Modalı (2 Adımlı: Şifre Doğrulama + Son Uyarı) */}
+      {proDeleteModal && (
+        <div className="fixed inset-0 z-[65] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-[24px] bg-white dark:bg-[#1C1C24] p-5 shadow-2xl space-y-3.5 border border-black/10 dark:border-white/10">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-[#D70015] dark:text-[#FF6961]">
+                {proDeleteModal.scope === 'organization'
+                  ? 'Organizasyonu Kalıcı Olarak Sil'
+                  : 'Hesabı Kalıcı Olarak Sil'}
+              </h4>
+              <button
+                type="button"
+                disabled={proDeleteModal.busy}
+                onClick={() => setProDeleteModal(null)}
+                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <X className="w-4 h-4 text-[#86868B]" />
+              </button>
+            </div>
+
+            {proDeleteModal.step === 'password' ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!proDeleteModal.password) {
+                    setProDeleteModal((m) => (m ? { ...m, error: 'Lütfen şifrenizi girin.' } : m));
+                    return;
+                  }
+                  const rawSession = localStorage.getItem('aysdesk_pro_session_v1');
+                  const parsed = rawSession ? (JSON.parse(rawSession) as { token?: string }) : null;
+                  if (!parsed?.token) {
+                    setProDeleteModal((m) => (m ? { ...m, error: 'Aktif oturum bulunamadı.' } : m));
+                    return;
+                  }
+                  setProDeleteModal((m) => (m ? { ...m, busy: true, error: '' } : m));
+                  try {
+                    const apiBase = (brandingRef.current.serverUrl || 'https://aysdesk.com').replace(/\/+$/, '');
+                    const res = await fetch(`${apiBase}/api/pro/auth/verify-password`, {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${parsed.token}`,
+                      },
+                      body: JSON.stringify({ password: proDeleteModal.password }),
+                    });
+                    const data = (await res.json().catch(() => ({}))) as { error?: string };
+                    if (!res.ok) {
+                      setProDeleteModal((m) =>
+                        m ? { ...m, busy: false, error: data.error || 'Şifre doğrulanamadı.' } : m,
+                      );
+                      return;
+                    }
+                    setProDeleteModal((m) =>
+                      m ? { ...m, busy: false, error: '', step: 'confirm' } : m,
+                    );
+                  } catch {
+                    setProDeleteModal((m) =>
+                      m ? { ...m, busy: false, error: 'Sunucuya ulaşılamadı.' } : m,
+                    );
+                  }
+                }}
+                className="space-y-3"
+              >
+                <p className="text-xs text-[#6E6E73] dark:text-[#AEAEB2] leading-relaxed">
+                  {proDeleteModal.scope === 'organization'
+                    ? 'Organizasyonu silme işlemine devam etmek için kurucu hesap şifrenizi girin.'
+                    : 'Hesabınızı silme işlemine devam etmek için mevcut şifrenizi girin.'}
+                </p>
+                {proDeleteModal.error && (
+                  <p className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
+                    {proDeleteModal.error}
+                  </p>
+                )}
+                <input
+                  type="password"
+                  autoFocus
+                  value={proDeleteModal.password}
+                  onChange={(e) =>
+                    setProDeleteModal((m) => (m ? { ...m, password: e.target.value, error: '' } : m))
+                  }
+                  placeholder="Şifreniz"
+                  className="w-full apple-input bg-[#F5F5F7] dark:bg-[#121218] px-3 py-2 text-xs"
+                />
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={proDeleteModal.busy}
+                    onClick={() => setProDeleteModal(null)}
+                    className="rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] py-2 text-xs font-medium"
+                  >
+                    Vazgeç
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={proDeleteModal.busy}
+                    className="rounded-full bg-[#FF3B30] hover:bg-[#D70015] text-white py-2 text-xs font-semibold disabled:opacity-60"
+                  >
+                    {proDeleteModal.busy ? 'Doğrulanıyor...' : 'Devam Et'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                <div className="rounded-xl bg-[#FF3B30]/10 border border-[#FF3B30]/35 p-3 text-xs text-[#D70015] dark:text-[#FF6961] leading-relaxed font-medium">
+                  {proDeleteModal.scope === 'organization'
+                    ? 'UYARI: Burada organizasyonunuz, tüm müşteri klasörleri, kayıtlı cihazlar, kurulum linkleri, bağlantı geçmişi ve tüm kullanıcı hesapları kalıcı olarak silinecektir. Bu işlemin geri dönüşü yoktur!'
+                    : 'UYARI: Burada hesap verileriniz ve erişim yetkileriniz kalıcı olarak silinecektir. Bu işlemin geri dönüşü yoktur!'}
+                </div>
+                {proDeleteModal.error && (
+                  <p className="text-xs font-medium text-[#D70015] dark:text-[#FF6961]">
+                    {proDeleteModal.error}
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={proDeleteModal.busy}
+                    onClick={() => setProDeleteModal(null)}
+                    className="rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] py-2 text-xs font-medium"
+                  >
+                    Vazgeç
+                  </button>
+                  <button
+                    type="button"
+                    disabled={proDeleteModal.busy}
+                    onClick={async () => {
+                      const rawSession = localStorage.getItem('aysdesk_pro_session_v1');
+                      const parsed = rawSession ? (JSON.parse(rawSession) as { token?: string }) : null;
+                      if (!parsed?.token) {
+                        setProDeleteModal((m) => (m ? { ...m, error: 'Aktif oturum bulunamadı.' } : m));
+                        return;
+                      }
+                      setProDeleteModal((m) => (m ? { ...m, busy: true, error: '' } : m));
+                      try {
+                        const apiBase = (brandingRef.current.serverUrl || 'https://aysdesk.com').replace(/\/+$/, '');
+                        const res = await fetch(`${apiBase}/api/pro/auth/account`, {
+                          method: 'DELETE',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${parsed.token}`,
+                          },
+                          body: JSON.stringify({
+                            password: proDeleteModal.password,
+                            scope: proDeleteModal.scope,
+                          }),
+                        });
+                        const data = (await res.json().catch(() => ({}))) as { error?: string };
+                        if (!res.ok) {
+                          setProDeleteModal((m) =>
+                            m ? { ...m, busy: false, error: data.error || 'Silme işlemi başarısız.' } : m,
+                          );
+                          return;
+                        }
+                        const deletedScope = proDeleteModal.scope;
+                        localStorage.removeItem('aysdesk_pro_session_v1');
+                        setProUserBanner(null);
+                        setProDeleteModal(null);
+                        setSettingsOpen(false);
+                        window.dispatchEvent(new Event('aysdesk:pro-force-logout'));
+                        showToast(
+                          deletedScope === 'organization'
+                            ? 'Organizasyon ve tüm veriler kalıcı olarak silindi.'
+                            : 'Hesabınız kalıcı olarak silindi.',
+                        );
+                      } catch {
+                        setProDeleteModal((m) =>
+                          m ? { ...m, busy: false, error: 'Sunucuya ulaşılamadı.' } : m,
+                        );
+                      }
+                    }}
+                    className="rounded-full bg-[#FF3B30] hover:bg-[#D70015] text-white py-2 text-xs font-semibold disabled:opacity-60"
+                  >
+                    {proDeleteModal.busy ? 'Siliniyor...' : 'Evet, Kalıcı Sil'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
